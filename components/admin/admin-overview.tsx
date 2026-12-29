@@ -1,5 +1,7 @@
 "use client";
 
+import { DashboardLead, DashboardSwitch, DashboardTimeline, type DashboardView } from "@/components/shared/dashboard-views";
+import { eventTitle } from "@/lib/activity";
 import { SlidingRail } from "@/components/ui/sliding-rail";
 import { useRef, useState } from "react";
 import { Activity, DoorOpen, LockKeyhole, RefreshCw, Server, ShieldCheck, Users } from "lucide-react";
@@ -29,6 +31,7 @@ export default function AdminOverview({ data, system, systemState, onNavigate, o
   onNavigate: (section: AdminOverviewDestination) => void;
   onRefresh?: () => void;
 }) {
+  const [view, setView] = useState<DashboardView>("brief");
   const [filter, setFilter] = useState("all");
   const [selectedId, setSelectedId] = useState("");
   const detail = useRef<HTMLElement>(null);
@@ -52,21 +55,44 @@ export default function AdminOverview({ data, system, systemState, onNavigate, o
     setFilter(key);
     setSelectedId("");
   };
-  return <div className="si-workspace hc">
+  const first = signals.slice().sort((a,b) => rank(a) - rank(b))[0];
+  const lead = first ? <DashboardLead label={first.priority === "high" ? "High priority" : "Needs review"}
+    title={first.title} icon={categoryIcon[first.category]} action="Review evidence"
+    onOpen={() => {
+      setFilter(first.category);
+      setSelectedId(first.id);
+      requestAnimationFrame(() => detail.current?.focus());
+    }}>{first.summary}</DashboardLead>
+    : <DashboardLead label="Administration" icon={ShieldCheck} title={current ? "No open review items" : state}
+      action={current ? "View audit log" : "Open System Health"} onOpen={() => onNavigate(current ? "audit" : "system")}>
+      {current ? "Check recent account and service activity." : "Account checks are clear. Service status is unverified."}
+    </DashboardLead>;
+  const summary = <ModuleSummaryCards layout="workload" ariaLabel="Governance summary" activeQueue={filter} onSelect={choose} cards={[
+    { queue: "accounts", label: "Active accounts", value: m.activeUsers, icon: Users, tone: "active", hint: "View Users & Staff" },
+    { queue: "access", label: "Accounts to review", value: m.attention, icon: ShieldCheck, tone: m.attention ? "attention" : "done", hint: "Suspended or need recovery" },
+    { queue: "security", label: "Failed sign-ins", value: m.failedAuthEvents24h, icon: LockKeyhole, tone: m.failedAuthEvents24h ? "attention" : "done", hint: "Login and OTP · 24 hours" },
+    { queue: "system", label: "Service alerts", value: current ? issues.length : "—", icon: Activity, tone: issues.length ? "danger" : "today", hint: current ? checks.filter(c => c.state === "unknown").length + " unverified checks" : state },
+  ]}/>;
+  return <div className="si-workspace hc hc-admin">
     <header className="si-title">
-      <div><small>Administration{data.asOf && " · " + formatHotelDateTime(data.asOf, current?.zone)}</small><h1>Haven Command</h1></div>
+      <h1 className="sr-only">Haven Command</h1>
+      <DashboardSwitch value={view} onChange={setView}/>
+      {data.asOf && <small>{formatHotelDateTime(data.asOf, current?.zone)}</small>}
       <div className="si-actions">
         <button className="si-button" onClick={() => onNavigate("rooms")}><DoorOpen size={16}/>Room configuration</button>
         <button className="si-button" onClick={() => onNavigate("security_config")}><ShieldCheck size={16}/>Security settings</button>
         {onRefresh && <button className="si-button" onClick={onRefresh}><RefreshCw size={15}/>Refresh</button>}
       </div>
     </header>
-    <ModuleSummaryCards layout="workload" ariaLabel="Governance summary" activeQueue={filter} onSelect={choose} cards={[
-      { queue: "accounts", label: "Active accounts", value: m.activeUsers, icon: Users, tone: "active", hint: "View Users & Staff" },
-      { queue: "access", label: "Accounts to review", value: m.attention, icon: ShieldCheck, tone: m.attention ? "attention" : "done", hint: "Suspended or need recovery" },
-      { queue: "security", label: "Failed sign-ins", value: m.failedAuthEvents24h, icon: LockKeyhole, tone: m.failedAuthEvents24h ? "attention" : "done", hint: "Login and OTP · 24 hours" },
-      { queue: "system", label: "Service alerts", value: current ? issues.length : "—", icon: Activity, tone: issues.length ? "danger" : "today", hint: current ? checks.filter(c => c.state === "unknown").length + " unverified checks" : state },
-    ]}/>
+    {view === "timeline" && !data.asOf && <DashboardTimeline title="Recent activity" clock={false}
+      empty={data.auditUnavailable ? "Audit history unavailable." : "No recent activity."}
+      items={data.auditUnavailable ? [] : data.recentAudit.map(event => ({
+        id: String(event.id), title: eventTitle(String(event.action)), time: event.created_at ? formatHotelDateTime(String(event.created_at), current?.zone) : undefined,
+        status: "Audit log", action: "View audit log", icon: Activity, onOpen: () => onNavigate("audit"),
+      }))} />}
+    {data.asOf ? <CommandActivity key={data.asOf} overview={data} openLog={() => onNavigate("audit")} showEvents={() => setView("timeline")}
+      lead={view === "brief" ? <div className="dash-overview">{lead}{summary}</div> : undefined}/> : view === "brief" && lead}
+    {(!data.asOf || view === "timeline") && summary}
     <div className="si-box hc-split">
       <section className="hc-pad" aria-labelledby="hc-queue">
         <div className="si-heading"><h2 id="hc-queue">Review queue · {visible.length}</h2>
@@ -104,6 +130,5 @@ export default function AdminOverview({ data, system, systemState, onNavigate, o
       {current && <div className="hc-services">{checks.map(({ key, icon: Icon, name, state, status }) =>
         <div key={key}><Icon size={17}/><strong>{name}</strong><small data-alert={state === "critical" || state === "attention"}>{status}</small></div>)}</div>}
     </section>
-    {data.asOf && <CommandActivity key={data.asOf} overview={data} openLog={() => onNavigate("audit")}/>}
   </div>;
 }

@@ -16,8 +16,10 @@ describe("Owner executive workspace layout", () => {
     expect(roles).toContain('title="Owner authority"');
     expect(dashboard).toContain('openDirectory={filters => setSection("admins"');
     const oversight = readFileSync("components/owner/owner-oversight.tsx", "utf8");
-    expect(oversight).toContain("<DepartmentMatrix");
-    expect(oversight).toContain("<RiskExplorer");
+    expect(oversight).toContain("<DepartmentSelector");
+    expect(oversight).toContain("<DepartmentFloors");
+    expect(oversight).toContain("<OversightFloors");
+    expect(oversight).toContain("<Watch");
   });
 
   it("opens the self-loading policy and payment pages without waiting for executive records", () => {

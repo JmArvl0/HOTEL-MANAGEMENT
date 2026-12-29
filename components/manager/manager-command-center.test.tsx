@@ -45,6 +45,20 @@ function renderCenter(overrides: Partial<Parameters<typeof ManagerCommandCenter>
 }
 
 describe("ManagerCommandCenter", () => {
+  it("starts in Brief and keeps the board usable when the detailed agenda is unavailable", () => {
+    const { onNavigate } = renderCenter();
+    const brief = screen.getByRole("button", { name: "Brief", pressed: true });
+    fireEvent.keyDown(brief, { key: "ArrowRight" });
+    const schedule = within(screen.getByRole("region", { name: "Next arrivals and departures" }));
+    expect(schedule.getByRole("button", { name: /HVN-2847.+2:30 PM/ })).toBeTruthy();
+    fireEvent.click(schedule.getByRole("button", { name: /HVN-2788/ }));
+    expect(schedule.getByRole("complementary").textContent).not.toMatch(/AM|PM/);
+    fireEvent.click(schedule.getByRole("button", { name: "View departures" }));
+    expect(onNavigate).toHaveBeenCalledWith("departures");
+    fireEvent.click(brief);
+    expect(screen.queryByRole("region", { name: "Next arrivals and departures" })).toBeNull();
+  });
+
   it("shows occupancy, the arrivals queue and the readiness state from the live payload", () => {
     renderCenter();
     expect(screen.getByText("78%")).toBeTruthy();
@@ -127,6 +141,19 @@ const today: FrontDeskToday = {
   roomTypes: [{ type: "Twin", ready: 0, preparing: 1, arrivals: 1 }],
   transfers: [{ id: "t1:return", reservationId: "r1", guestName: "Sample arrival", kind: "return", time: "16:00", from: "A", to: "B", passengers: 2, driver: null, status: "REQUESTED" }],
 };
+
+it("keeps security alerts above readiness, orders timed events and opens the exact transfer leg", () => {
+  const { onNavigate } = renderCenter({ agenda: { data: today, error: false, busy: false, at: 1 } });
+  fireEvent.click(screen.getByRole("button", { name: "Timeline" }));
+  const timeline = within(screen.getByRole("region", { name: "Today’s schedule" }));
+  const [arrival, trip, departure] = timeline.getAllByRole("button");
+  expect(arrival.textContent).toContain("Security alert");
+  expect(trip.textContent).toContain("4:00 PM");
+  expect(departure.textContent).toContain("Overdue checkout");
+  fireEvent.click(trip);
+  fireEvent.click(timeline.getByRole("button", { name: "Review trip" }));
+  expect(onNavigate).toHaveBeenCalledWith("transport", "t1:return");
+});
 
 it("groups a stay's flags and timing, separates overdue checkouts, opens the precise trip and room rack", () => {
   const onNavigate = vi.fn();

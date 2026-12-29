@@ -21,6 +21,47 @@ const props = { data, busy: false, error: "", refresh: vi.fn(), open: vi.fn() };
 afterEach(cleanup);
 
 describe("Haven Oversight", () => {
+  it("opens on the affected room's verified floor and remembers the floor when switching to Watch and back", () => {
+    const snapshot = oversightSnapshot({ ...input, rooms: [
+      { ...input.rooms[0], id: "ground", number: "G1", floor: 0, housekeeping: "clean" },
+      input.rooms[0],
+      { ...input.rooms[0], id: "unknown", number: "601", floor: null },
+    ] });
+    render(<OwnerOversight {...props} data={{ ...data, ...snapshot }} mode="operations" />);
+    const layout = within(screen.getByRole("group", { name: "Oversight layout" }));
+    const map = layout.getByRole("button", { name: "Floor map", pressed: true });
+    const floors = within(screen.getByRole("group", { name: "Floor" }));
+    const selected = floors.getByRole("button", { name: "Floor 3", pressed: true });
+    expect(screen.getByRole("button", { name: /Room 305 · Blocked · Needs attention/, pressed: true })).toBeTruthy();
+    expect(within(screen.getByRole("complementary")).getByRole("heading", { name: "Air conditioning" })).toBeTruthy();
+    fireEvent.keyDown(selected, { key: "ArrowLeft" });
+    expect(floors.getByRole("button", { name: "Floor 0", pressed: true })).toBeTruthy();
+    fireEvent.click(floors.getByRole("button", { name: "No floor set" }));
+    expect(screen.queryByText("Floor 6")).toBeNull();
+    fireEvent.click(layout.getByRole("button", { name: "Watch" }));
+    expect(screen.queryByRole("region", { name: "Rooms by floor" })).toBeNull();
+    fireEvent.click(map);
+    expect(screen.getByRole("button", { name: /Room 601 · Room care/, pressed: true })).toBeTruthy();
+  });
+
+  it("groups open department work by room, navigates linked details, and keeps the department read-only", () => {
+    const snapshot = oversightSnapshot({ ...input, stays: [...input.stays, { ...input.stays[0], id: "second" }] });
+    render(<OwnerOversight {...props} data={{ ...data, ...snapshot }} mode="departments" />);
+    const team = within(screen.getByRole("region", { name: "Front Desk rooms with open work" }));
+    const level = within(team.getByRole("group", { name: "Floor 3" }));
+    fireEvent.click(level.getByRole("button", { name: "Room 305 · Needs attention" }));
+    const detail = () => within(screen.getByRole("dialog"));
+    expect(detail().getByText("Garden Twin")).toBeTruthy();
+    fireEvent.click(detail().getByRole("button", { name: /Air conditioning/ }));
+    expect(detail().getByText("Maintenance · Read-only")).toBeTruthy();
+    fireEvent.click(detail().getByRole("button", { name: "Back" }));
+    expect(detail().getByText("Garden Twin")).toBeTruthy();
+    fireEvent.click(detail().getByRole("button", { name: "Done" }));
+    fireEvent.click(screen.getByRole("button", { name: "Watch" }));
+    expect(screen.queryByRole("region", { name: "Front Desk rooms with open work" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Review stay" })).toBeTruthy();
+  });
+
   it("reviews critical repairs in all three layouts with linked room information and no staff actions", () => {
     render(<OwnerOversight {...props} mode="operations" />);
     fireEvent.click(screen.getByRole("button", { name: /Critical repairs/ }));
@@ -142,7 +183,8 @@ describe("Haven Oversight", () => {
 
   it("preserves the arrival context and distinguishes an empty filtered view", () => {
     render(<OwnerOversight {...props} mode="operations" start={{ scope: "arrivals" }} />);
-    expect(screen.getByText(/Arrival today/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Watch", pressed: true })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Arrival today" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Current occupancy/ }));
     expect(screen.getByText("No matching records")).toBeTruthy();
     expect(screen.getByText("No serviceable rooms")).toBeTruthy();

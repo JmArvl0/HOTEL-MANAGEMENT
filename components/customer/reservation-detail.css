@@ -42,7 +42,28 @@
   line-height: 1.45;
 }
 .manage-stay .customer-reservation-hero { box-shadow: none; margin: 0; }
-.customer-shell .manage-stay .result-header h1 { font-size: clamp(26px, 3.5cqi, 36px); }
+.customer-shell .manage-stay .result-header h1,
+.customer-shell .manage-stay .result-room h2 {
+  font: 650 clamp(23px, 3cqi, 32px)/1.2 var(--font-sans);
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+.manage-stay .manage-state-icon {
+  display: grid; place-items: center; width: 46px; height: 46px;
+  background: var(--st-pos-bg); border: 1px solid var(--st-pos-bd); border-radius: 14px;
+}
+.manage-stay .result-header:not([data-tone=success]) .manage-state-icon {
+  background: var(--st-warn-bg); border-color: var(--st-warn-bd);
+}
+.manage-stay .result-header:not([data-tone=success]) .result-icon { color: var(--st-warn-fg); }
+.manage-stay .manage-state-icon .result-icon { margin: 0; display: block; }
+.manage-stay .result-header .booking-reference { margin: 0; }
+.manage-stay .result-header .booking-reference button { min-width: 44px; }
+.manage-stay .result-room > span {
+  padding: 6px 10px; background: var(--cp-panel-2);
+  border: 1px solid var(--cp-line); border-radius: 8px;
+}
+.manage-stay .result-dates > svg { align-self: center; justify-self: center; }
 .manage-stay .result-header p { overflow-wrap: anywhere; font-weight: 550; margin-top: 5px; }
 .manage-stay .result-header[data-tone=success] p { color: var(--cp-green); }
 .manage-stay .result-header + .crd-refund-status { margin-top: var(--result-gap); }
@@ -102,6 +123,19 @@
 }
 .manage-stay .crd-refund-status :is(p, dt, dd) { font-size: 14px; }
 .manage-stay .crd-refund-status h2 { margin: 0; font: 600 18px/1.35 var(--font-sans); }
+.stay-refund-dialog .crd-refund-tiers-mini { grid-template-columns: minmax(0,1fr); gap: 0; }
+.stay-refund-dialog .crd-refund-tier-chip {
+  flex-direction: row; align-items: baseline; flex-wrap: wrap; justify-content: space-between;
+  gap: 2px 12px; text-align: left; padding: 10px 0; border: none; border-radius: 0;
+  border-bottom: 1px solid var(--modal-line); background: transparent;
+}
+.stay-refund-dialog .crd-refund-tier-chip.active-outcome { background: transparent; border-color: var(--modal-line); }
+.stay-refund-dialog .crd-refund-tier-chip.active-outcome b { color: var(--cp-danger); }
+.stay-refund-dialog .crd-refund-modal :is(h3,h4,p,b,small,.crd-refund-help-note) {
+  font-size: 14px; line-height: 1.5; letter-spacing: normal; text-transform: none;
+}
+.stay-refund-dialog .crd-refund-modal h3 { font-size: 16px; }
+.stay-refund-dialog .crd-refund-help-note { background: none; padding: 0; border: 0; }
 .manage-stay .crd-panel[hidden] { display: none; }
 .customer-shell .manage-stay .crd-panel {
   background: var(--cp-panel);

@@ -3,6 +3,9 @@ import { BedDouble, Bell, Car, ClipboardCheck, DoorOpen, FileText, LogIn, LogOut
 import type { CommandCenterData } from "@/lib/command-center";
 import type { CommandDestination, Snapshot } from "@/components/manager/hotel-command-center";
 import type { BusinessPerformance } from "@/lib/analytics/performance";
+import { DashboardLead, DashboardSwitch, DashboardTimeline, type DashboardView } from "@/components/shared/dashboard-views";
+import { SlidingRail } from "@/components/ui/sliding-rail";
+import { boardEvents } from "@/components/manager/dashboard-schedule";
 import { ModuleSummaryCards } from "@/components/manager/module-summary-cards";
 import { BusinessPerformanceView } from "./business-performance";
 import { hotelDate, localTime, pesos, shortDate } from "./executive-display";
@@ -14,15 +17,12 @@ type SectionProps = { data: CommandCenterData; navigate: Navigate };
 
 function Authorization({ data, navigate }: SectionProps) {
   const count = data.approvals.data;
-  return <section className="si-box he-authorization" aria-label="Owner decisions">
-    <span className="he-seal"><ClipboardCheck size={21} aria-hidden /></span>
-    <div>
-      <h2>{count == null ? "Owner approvals unavailable" : count === 0 ? "No pending authorizations"
-        : count + (count === 1 ? " exception needs" : " exceptions need") + " your authorization"}</h2>
-      <small>Manager escalations · Department teams handle execution</small>
-    </div>
-    <button type="button" className={"si-button" + (count ? " primary" : "")} onClick={() => navigate("approvals")}>Review exceptions</button>
-  </section>;
+  return <DashboardLead label="Owner decisions" icon={ClipboardCheck} title={
+    count == null ? "Owner approvals unavailable" : count === 0 ? "No pending authorizations"
+      : count + (count === 1 ? " exception needs" : " exceptions need") + " your authorization"
+    } action="Review exceptions" onOpen={() => navigate("approvals")}>
+    {count == null ? "Refresh to check for escalations." : count ? "Review the Manager’s request. The department carries out your decision." : "Review previous decisions and their outcomes."}
+  </DashboardLead>;
 }
 
 /** Says so when a day-close Manager was removed, turned off or moved, before the day needs closing. */
@@ -92,10 +92,10 @@ function Watch({ data, navigate }: SectionProps) {
   const orders = data.work.data?.criticalMaintenance, stock = data.stock.data, alerts = data.alerts.data;
   return <section className="si-box" aria-label="Operational watch">
     <header className="si-heading"><h2>Operational watch</h2>
-      <div className="he-switch" role="group" aria-label="Risk filter">
+      <SlidingRail active={urgent ? "urgent" : "all"} role="group" aria-label="Risk filter">
         <button type="button" aria-pressed={!urgent} onClick={() => setUrgent(false)}>All</button>
         <button type="button" aria-pressed={urgent} onClick={() => setUrgent(true)}>High priority</button>
-      </div>
+      </SlidingRail>
     </header>
     <div className="he-watch">
       <div><strong>Critical maintenance</strong><small>{orders == null ? "Unavailable" : orders + " critical or urgent " + (orders === 1 ? "order" : "orders")}</small></div>
@@ -137,13 +137,20 @@ export default function OwnerCommandCenter({ data, performance, error, busy, onR
   data: CommandCenterData | null; performance: Snapshot<BusinessPerformance>;
   error: boolean; busy: boolean; onRefresh: () => void; onNavigate: Navigate;
 }) {
+  const [view, setView] = useState<DashboardView>("brief");
   const business = performance.data;
+  const rooms = data && <Rooms data={data} navigate={onNavigate} />;
+  const lead = view === "brief" && data && <div className="dash-overview">
+    <Authorization data={data} navigate={onNavigate} />
+    {rooms}
+  </div>;
   const today = data?.today ?? business?.today;
   const zone = data?.zone ?? "Asia/Manila";
   return <div className="si-workspace he" aria-busy={busy}>
     <header className="si-title">
-      <div><h1>Haven Executive</h1><small>{today ? hotelDate(today) + " · " + zone : "Owner overview"} · Read-only</small></div>
+      <h1 className="sr-only">Haven Executive</h1><DashboardSwitch value={view} onChange={setView}/><small>{today ? hotelDate(today) + " · " + zone : "Owner overview"} · Read-only</small>
       <div className="si-actions">
+        {view === "timeline" && <button type="button" className="si-button" onClick={() => onNavigate("approvals")}><ClipboardCheck size={16}/>Review exceptions</button>}
         <button type="button" className="si-button" onClick={() => onNavigate("reports")}><FileText size={16} />Executive reports</button>
         <button type="button" className="si-button" onClick={onRefresh} disabled={busy}><RefreshCw size={16} />{busy ? "Refreshing…" : "Refresh"}</button>
       </div>
@@ -153,12 +160,15 @@ export default function OwnerCommandCenter({ data, performance, error, busy, onR
         {performance.error && <p>Business performance is temporarily unavailable. {business && "Showing the last successful figures."}</p>}</div>
       <button type="button" className="si-button" disabled={busy} onClick={onRefresh}>Try again</button>
     </div>}
-    {data ? <><Authorization data={data} navigate={onNavigate} /><DayCloseCover data={data} navigate={onNavigate} /></> : !error && <div className="si-box he-message">Checking owner authorizations…</div>}
+    {view === "timeline" && data && <DashboardTimeline title="Next arrivals and departures" items={boardEvents(data.board.data, onNavigate)}
+      empty={data.board.data ? "No remaining arrivals or departures." : "Room schedule unavailable."}/>}
+    {data ? <DayCloseCover data={data} navigate={onNavigate} /> : !error && <div className="si-box he-message">Checking owner authorizations…</div>}
     {business && business.today !== today && <p className="he-message" role="alert">The performance and operations dates differ. Refresh to align them.</p>}
-    {business ? <BusinessPerformanceView data={business} updated={performance.at ? localTime(performance.at, zone) : undefined}
+    {!business && lead}
+    {business ? <BusinessPerformanceView lead={lead} data={business} updated={performance.at ? localTime(performance.at, zone) : undefined}
       onOpen={tab => onNavigate("forecast", tab)} /> : !performance.error && <div className="he-loading" aria-label="Loading business performance">Loading business performance…</div>}
     {data && <>
-      <Rooms data={data} navigate={onNavigate} />
+      {view === "timeline" && rooms}
       <div className="he-split"><Health data={data} navigate={onNavigate} /><Watch data={data} navigate={onNavigate} /></div>
       <Financial data={data} navigate={onNavigate} />
     </>}

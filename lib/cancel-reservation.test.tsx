@@ -13,6 +13,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { guestFolioAmounts } from "@/lib/customer";
+import { formatPeso } from "@/lib/format";
+import { ReservationHistory } from "../components/customer/reservation-history";
 import {
   cancellationWindowsFromSnapshot,
   previewCancellationRefund,
@@ -371,13 +373,20 @@ describe("cancel settles pending state (20261024080000)", () => {
     expect(settle()).toContain("payment_status=case when eligible>0 then payment_status else'failed'end");
   });
 
-  it("shows a zero balance for cancelled stays on the history card", () => {
+  it("shows a zero balance for settled cancellations in the stay pass", () => {
     // Regression: the card recomputed total-deposit math (₱63,800 "owed")
     // while detail/folio read the zeroed invoice.
     const row = { status: "cancelled", total: 63800, deposit: 0 };
     const invoice = { amount: 0, paid: 0, balance: 0, status: "cancelled", terminal_settlement: { feeAmount: 0 } };
-    expect(guestFolioAmounts({ ...row, invoice }).balance).toBe(0);
+    const summary = guestFolioAmounts({ ...row, invoice });
+    expect(summary.balance).toBe(0);
     expect(guestFolioAmounts({ ...row, invoice: null }).balance).toBeNull();
-    expect(read("components/customer/guest-reservation-card.tsx")).toContain("guestFolioAmounts(");
+    expect(read("app/(booking)/(customer)/my-reservations/page.tsx")).toContain("guestFolioAmounts(");
+    render(<ReservationHistory page={1} today="2026-12-29" stays={[{
+      id: "cancelled", reference: "HVN-1", room: "Twin", roomNumber: null,
+      arrival: "2026-12-20", departure: "2026-12-24", status: row.status,
+      group: null, guests: 2, sample: false, summary: { ...summary, submitted: null },
+    }]} />);
+    expect(within(screen.getByText("Final balance")).getByText(formatPeso(0))).toBeTruthy();
   });
 });

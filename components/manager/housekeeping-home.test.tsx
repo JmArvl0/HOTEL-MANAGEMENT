@@ -51,6 +51,23 @@ afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 const DONE = (damage_found: boolean) => ({ bed_and_linen: true, bathroom: true, trash: true, amenities: true, damage_found });
 
 describe("Housekeeping home", () => {
+  it("opens the selected Timeline room, keeping unrelated workers out and leaving the shift untouched", async () => {
+    const mock = await show({ tasks: [
+      task({ next_arrival: TODAY, next_arrival_time: "14:00" }),
+      task({ id: "second", room_number: "102" }),
+      task({ id: "someone-else", room_number: "103", assigned_user_id: "other" }),
+    ] });
+    expect(screen.getByRole("button", { name: "Brief" }).getAttribute("aria-pressed")).toBe("true");
+    click("Timeline");
+    const schedule = within(await section("Room care schedule"));
+    expect(schedule.getByRole("button", { name: /101.*2:00 PM/ })).toBeTruthy();
+    expect(schedule.queryByRole("button", { name: /103/ })).toBeNull();
+    click(/102/, schedule);
+    click("Room details", schedule);
+    expect(await screen.findByRole("dialog", { name: /Room 102/ })).toBeTruthy();
+    expect(posts(mock)).toEqual([]);
+  });
+
   it("puts the started room first and says why it matters", async () => {
     await show({ tasks: [task({ id: "t2", room_number: "102", priority: "urgent" }), task({ status: "in_progress", next_arrival: TODAY, next_arrival_time: "14:00" })] });
     const now = within(await section("Do this now"));

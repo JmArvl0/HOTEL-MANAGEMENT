@@ -95,7 +95,11 @@
   min-width:0; margin:0; max-width:none; padding:20px; display:grid; grid-template-columns:minmax(0,1fr);
   background:#142a42; color:#fff; justify-items:center; gap:16px; text-align:center; border-radius:14px;
 }
-.stay-pass-dialog .customer-checkin-qr-strip :is(.customer-checkin-qr-copy,.customer-checkin-qr-action) { justify-items:center; }
+.stay-pass-dialog .customer-checkin-qr-strip :is(.customer-checkin-qr-copy,.customer-checkin-qr-action) { justify-items:center; gap:8px; min-width:0; }
+.stay-pass-dialog .customer-checkin-qr-strip .customer-checkin-qr-action { justify-self:stretch; }
+.stay-pass-dialog .customer-checkin-qr-strip :is(.customer-checkin-qr-action > *, .btn) { min-width:0; max-width:100%; justify-content:center; }
+.stay-pass-dialog .customer-checkin-qr-strip svg { display:block; flex:none; }
+.stay-pass-dialog .customer-checkin-qr-strip .customer-checkin-qr-scan { font-weight:650; color:#fff; }
 .stay-pass-dialog .customer-checkin-qr .customer-checkin-qr-figure { width:min(100%,218px); border-radius:12px; }
 .stay-pass-dialog .customer-checkin-qr-figure img { width:100%; height:auto; min-height:0; }
 .stay-pass-dialog .customer-checkin-qr :is(.customer-checkin-qr-note,.customer-checkin-qr-scan,small,h3) {

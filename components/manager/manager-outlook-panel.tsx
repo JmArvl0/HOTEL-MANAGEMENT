@@ -40,7 +40,9 @@ function Trend({ nights, selected, select }: { nights: OutlookNight[]; selected:
     <div className={styles.days} role="group" aria-label="Select planning date">
       {nights.map(n => <button type="button" key={n.date} aria-pressed={n === selected}
         aria-label={longDay(n.date) + " · Booked " + booked(n) + " · Expected " + expected(n)} onClick={() => select(n.date)}>
-        {weekday.format(new Date(n.date))}<b>{Number(n.date.slice(-2))}</b>
+        <span className={styles.dayName}>{weekday.format(new Date(n.date))}</span>
+        <span className={styles.initial}>{weekday.format(new Date(n.date))[0]}</span>
+        <b>{Number(n.date.slice(-2))}</b>
       </button>)}
     </div>
   </div>;
@@ -55,7 +57,7 @@ function Staffing({ day }: { day: CleaningDay }) {
   </>;
 }
 
-function Week({ data, updated, onOpen }: Pick<Props, "data" | "updated" | "onOpen">) {
+export function Week({ data, updated, onOpen }: Pick<Props, "data" | "updated" | "onOpen">) {
   const [date, select] = useState("");
   const { nights, cleaning } = data;
   const selected = nights.find(night => night.date === date) ?? nights[0];
@@ -81,16 +83,16 @@ function Week({ data, updated, onOpen }: Pick<Props, "data" | "updated" | "onOpe
             <strong>{longDay(selected.date)}</strong>
             <div className={styles.metrics}>
               <span>Booked<b>{booked(selected)}</b><small>{selected.booked} of {selected.rooms} rooms</small></span>
-              <span>Expected<b>{expected(selected)}</b></span>
+                {!!estimates && <span>Expected<b>{expected(selected)}</b></span>}
             </div>
             <strong>Housekeeping</strong>
             {day ? <Staffing day={day} /> : <small>Coverage unavailable</small>}
           </div>
-          <button type="button" className="si-button" onClick={() => onOpen("handover")}>Open handover</button>
+            <button type="button" className="si-button" onClick={() => onOpen("handover")}>Open handover</button>
         </div>
       </div>
-      {estimates < nights.length && <p className="hb-note">{!nights.some(n => n.rooms) ? "No room capacity available." : estimates ? "Estimates available for " + estimates + " of " + nights.length + " nights." : "Booked rooms only. The expected line appears once there is enough history."}</p>}
       <details className={styles.table}><summary>Review schedule and compare all nights</summary>
+          {estimates < nights.length && <p className="hb-note">{!nights.some(n => n.rooms) ? "No room capacity available." : estimates ? "Estimates available for " + estimates + " of " + nights.length + " nights." : "Booked rooms only. The expected line appears once there is enough history."}</p>}
         <table><thead><tr><th>Night</th><th>Booked</th><th>Expected</th><th>Cleaning and scheduled cover</th></tr></thead>
           <tbody>{nights.map(n => {
             const shift = cleaning.find(row => row.date === n.date);
@@ -120,10 +122,10 @@ function Reviews({ reviews }: { reviews: ManagerOutlook["reviews"] }) {
   </section>;
 }
 
-type Props = { data: ManagerOutlook; finance?: ReactNode; updated?: string; onOpen: (destination: "forecast" | "handover") => void };
-export function ManagerOutlookView({ finance, ...props }: Props) {
+type Props = { data: ManagerOutlook; finance?: ReactNode; showWeek?: boolean; updated?: string; onOpen: (destination: "forecast" | "handover") => void };
+export function ManagerOutlookView({ finance, showWeek = true, ...props }: Props) {
   return <>
-    <Week {...props} />
+    {showWeek && <Week {...props} />}
     <div className="hb-split">{finance}<Reviews reviews={props.data.reviews} /></div>
   </>;
 }

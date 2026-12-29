@@ -39,6 +39,39 @@ function show(options: Partial<DeskControls> = {}, dashboard = data) {
 afterEach(cleanup);
 
 describe("Haven Today", () => {
+  it("keeps the next task after switching and opens each schedule entry in its own workflow", () => {
+    const { desk } = show();
+    expect(screen.getByRole("button", { name: "Brief" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Skip for now" }));
+    fireEvent.click(screen.getByRole("button", { name: "Timeline" }));
+    const schedule = within(screen.getByRole("region", { name: "Today’s schedule" }));
+    fireEvent.click(schedule.getByRole("button", { name: /Pickup.*Ana.*3:55 PM/ }));
+    fireEvent.click(schedule.getByRole("button", { name: "View transport" }));
+    expect(desk.actions.onOpenTransportation).toHaveBeenCalledWith("t");
+    fireEvent.click(schedule.getByRole("button", { name: /Departure.*Luis/ }));
+    fireEvent.click(schedule.getByRole("button", { name: "View booking" }));
+    expect(desk.actions.onOpenReservation).toHaveBeenCalledWith("d");
+    fireEvent.click(screen.getByRole("button", { name: "Brief" }));
+    expect(screen.getByRole("article", { name: "Do this next" }).textContent).toContain("Luis");
+  });
+
+  it("highlights a shortage first and keeps every room type available for comparison", () => {
+    show({ today: { ...today, roomTypes: [{ type: "Suite", arrivals: 1, ready: 2, preparing: 3 }, ...today.roomTypes] } });
+    const chart = within(screen.getByRole("group", { name: "Compare ready and needed rooms" }));
+    expect(chart.getByRole("button", { name: /Twin/ }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(chart.getByRole("button", { name: /Suite/ }));
+    expect(screen.getByText("2 ready · 1 needed · 3 preparing")).toBeTruthy();
+    expect(screen.getByText("Covered")).toBeTruthy();
+  });
+
+  it("keeps a security alert visible even when a room is ready", () => {
+    show({ today: { ...today, arrivals: [{ ...arrival, flags: [{ type: "security_alert", instructions: null }], hasRoom: true, roomReady: true }] } });
+    fireEvent.click(screen.getByRole("button", { name: "Timeline" }));
+    const timeline = within(screen.getByRole("region", { name: "Today’s schedule" }));
+    expect(timeline.getByRole("button", { name: /Arrival.*Security alert/ })).toBeTruthy();
+    expect(timeline.queryByText("Room ready")).toBeNull();
+  });
+
   it("consolidates arrival blockers and trips, with details and the guided next action", () => {
     const { desk } = show();
     const next = within(screen.getByRole("article", { name: "Do this next" }));

@@ -1166,6 +1166,13 @@ stay and the five most recent updates with bounded, guest-scoped reads.
 Activity keeps the verified, submitted and creation timestamp precedence used
 by the full history.
 
+My Reservations opens in Stay pass. The inline Calendar shares its selection and
+uses only matching, guest-scoped stays, including overlaps and stays on other
+pages. Only the six current page entries carry invoice and deposit summaries.
+For other dates, open the linked bill or reservation to read payment details.
+Display assigned room numbers only for checked-in or checked-out stays. The
+existing Express Pass, payment, hold and change routes enforce eligibility.
+
 The `/privacy` page gives guest-facing processing information. The appointed
 controller, retention periods, privacy contact and final notice require property
 approval before real guest onboarding. See the [guest resolution register](docs/audits/GUEST-AUDIT-RESOLUTION-REGISTER.md).
@@ -1695,6 +1702,13 @@ return leg in Transportation requests, including trips beyond the first page. A 
 a recovery action without selecting another trip. Only operational flag instructions are selected. Unknown
 balances require review. The schedule uses hotel time and keeps untimed arrivals separate.
 Clean rooms by type include assigned rooms. All final checks stay in the existing workflows.
+
+**Dashboard views (2026-12-29).** Manager, Front Desk, Housekeeping, Maintenance,
+Owner and Admin start in Brief and can switch to Timeline in place. The switch
+uses the active role's existing data and actions. Event times come from the
+records. Untimed work keeps its status and action without a guessed hour.
+Shift homes keep room and repair actions in their existing detail dialogs.
+Opening an Admin chart interval shows its matching activity records.
 
 Front Desk receives in-house lookup fields, unresolved handover counts for the current
 assignee and department, and approval steps scoped like Approvals & Escalations.
@@ -3187,6 +3201,10 @@ separate due and overdue departures, open individual transfer legs and compare r
 by room type. It falls back to the command center's limited booking preview. Individual
 balances and desk payment actions stay off the Manager agenda. The operating-day snapshot
 links to the internal night audit.
+The Brief highlights a priority alongside the interactive week. Timeline
+uses the hotel-day agenda, falling back to the limited room board when the
+agenda is missing or from a different date. The Owner timeline uses only the
+Owner board projection and opens read-only queues.
 
 **Manager week ahead.** The seven-night planner uses
 `GET /api/manager/outlook` (Manager only; every other role gets 403; errors return a short 503)
@@ -3235,6 +3253,12 @@ and Departments share a read-only review surface. The Owner guard runs before ei
 section loads. The section loader reads active queues and the room-board window, and
 only Departments requests the pending approval and accounting summaries. The existing
 Hotel Operations panel remains accessible under the operations overview.
+
+Both sections open in Floor map and switch to Watch. A link to a specific
+review queue opens Watch at that scope. Floor groupings come from linked
+room records. Missing floors stay unassigned. Departments groups the open
+work by room and floor, with each room listed once and all linked items
+available in details. Following a linked item keeps a path back to its room.
 
 - The command center and Oversight use `lib/operating-workload.ts` for serviceable
   capacity, active statuses, critical severity or urgent priority and explicit request

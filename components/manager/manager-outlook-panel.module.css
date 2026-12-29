@@ -36,6 +36,14 @@
 .days button:hover { border-color: var(--si-line); }
 .days button[aria-pressed=true] { background: var(--si-fg); color: var(--si-paper); }
 .days button[aria-pressed=true] b { color: inherit; }
+.initial { display: none; }
+@container staff-inbox (max-width: 365px) {
+  .dayName { display: none; }
+  .initial { display: block; }
+  .trend { padding-left: 39px; }
+  .gridLine { left: -39px; }
+  .gridLine::after { left: 39px; }
+}
 .selection { padding: 18px; display: grid; gap: 14px; border-left: var(--hb-border); }
 .selection > div { display: grid; gap: 6px; align-content: start; }
 .selection strong { font-weight: 630; }
@@ -52,6 +60,19 @@
 .review svg { vertical-align: -2px; }
 .review span, .review p { font-weight: 450; color: var(--si-muted); }
 .review p { padding: 4px 0 12px; }
+/* In the Brief the chart shares the first row with the shift decision. */
+:global(.hb-lead) .layout { grid-template-columns: minmax(0,1fr); }
+:global(.hb-lead) .plot { padding: 12px 16px; }
+:global(.hb-lead) .selection { border: 0; border-top: var(--hb-border); padding: 12px 16px; gap: 8px; }
+:global(.hb-lead) .selection > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+:global(.hb-lead) .metrics { display: contents; }
+:global(.hb-lead) .metrics span { display: inline-flex; align-items: baseline; gap: 5px; flex-wrap: wrap; flex: none; }
+:global(.hb-lead) .metrics b { font-size: 15px; }
+:global(.hb-lead) .selection button { justify-self: start; }
+:global(.hb-lead) .graph { height: 100px; }
+@container staff-inbox (max-width: 1160px) {
+  :global(.hb-lead) .table { overflow-x: auto; }
+}
 @container staff-inbox (max-width: 800px) {
   .layout { grid-template-columns: 1fr; }
   .selection { border: none; border-top: var(--hb-border); }

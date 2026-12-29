@@ -1,15 +1,18 @@
-import { GuestReservationCard } from "@/components/customer/guest-reservation-card";
+import { ReservationHistory, type HistoryStay } from "@/components/customer/reservation-history";
+import { roomPhotosFor } from "@/lib/room-images";
+import { roomOfGroup } from "@/lib/group-booking";
 import Link from "next/link";
 import { CalendarDays, Search } from "lucide-react";
 import { HavenEmptyState } from "@/components/ui";
 import { ReservationHistoryFooter } from "@/components/customer/reservation-history-footer";
 import { ReservationHistoryToolbar } from "@/components/customer/reservation-history-toolbar";
-import { getGuestReservations, getRoomCatalog } from "@/lib/booking";
+import { getGuestReservations, getRoomCatalog, hotelToday } from "@/lib/booking";
 import {
   filterReservationHistory,
   getGuestHistoryInvoices,
   getGuestSubmittedDeposits,
   groupReservations,
+  guestFolioAmounts,
   type ReservationCategory,
   type ReservationHistoryStatus,
 } from "@/lib/customer";
@@ -17,12 +20,12 @@ import { requireCustomerSession } from "@/lib/customer-auth";
 import { BookingHoldsSection } from "@/components/customer/booking-holds-section";
 import { paginateTableRows } from "@/lib/table-pagination";
 
-const statusFilters: { value: ReservationHistoryStatus; label: string; heading: string; category?: ReservationCategory }[] = [
-  { value: "all", label: "All reservations", heading: "All reservations" },
-  { value: "current", label: "Current stay", heading: "Current stay", category: "current" },
-  { value: "upcoming", label: "Upcoming", heading: "Upcoming reservations", category: "upcoming" },
-  { value: "completed", label: "Past stays", heading: "Past stays", category: "past" },
-  { value: "cancelled", label: "Cancelled", heading: "Cancelled stays & no-shows", category: "cancelled" },
+const statusFilters: { value: ReservationHistoryStatus; label: string; category?: ReservationCategory }[] = [
+  { value: "all", label: "All" },
+  { value: "current", label: "Current", category: "current" },
+  { value: "upcoming", label: "Upcoming", category: "upcoming" },
+  { value: "completed", label: "Past", category: "past" },
+  { value: "cancelled", label: "Cancelled", category: "cancelled" },
 ];
 
 const first = (value: string | string[] | undefined) => Array.isArray(value) ? value[0] : value;
@@ -43,92 +46,78 @@ export default async function MyReservationsPage({
   const status = statusFilters.some((filter) => filter.value === requestedStatus) ? requestedStatus : "all";
   const requestedSort = first(raw.sort) ?? "recommended";
   const sort = ["recommended", "stay-oldest", "stay-newest", "booked-newest"].includes(requestedSort) ? requestedSort : "recommended";
-  const visible = filterReservationHistory(reservations, { query, status, sort });
+  const today = hotelToday();
+  const visible = filterReservationHistory(reservations, { query, status, sort }, today);
   const { rows: pageRows, ...pagination } = paginateTableRows(visible, Number(first(raw.page) ?? 1), 6);
   const [submittedDeposits, invoices] = await Promise.all([
     getGuestSubmittedDeposits(session.user.id, pageRows.filter(row => row.status === "pending").map(row => row.id)),
     getGuestHistoryInvoices(session.user.id, pageRows.map(row => row.id)),
   ]);
-  const totals = groupReservations(reservations);
+  const totals = groupReservations(reservations, today);
   const hasActiveFilters = Boolean(query || status !== "all" || sort !== "recommended");
-  const activeFilter = statusFilters.find((filter) => filter.value === status)!;
-  const groupedRows = groupReservations(pageRows);
-  const sections = status === "all" && sort === "recommended"
-    ? statusFilters.flatMap(({ heading, category }) => category && groupedRows[category].length
-      ? [{ heading, rows: groupedRows[category] }] : [])
-    : [{ heading: activeFilter.heading, rows: pageRows }];
+  const sizeByGroup = new Map<string, number>();
+  for (const { booking_group_id: group } of reservations) {
+    if (group) sizeByGroup.set(group, (sizeByGroup.get(group) ?? 0) + 1);
+  }
+  const covers = new Map(catalog.map(type => [type.name, type.photos.find(photo => photo.trim())]));
+  const pageIds = new Set(pageRows.map(row => row.id));
+  // Calendar dates span every match. Keep the invoice and deposit reads bounded
+  // to this page, and never serialize raw guest, payment or policy records.
+  const stays: HistoryStay[] = visible.map(row => {
+    const onPage = pageIds.has(row.id);
+    const cover = covers.get(row.room_type);
+    const size = row.booking_group_id && sizeByGroup.get(row.booking_group_id);
+    const amounts = onPage ? guestFolioAmounts({ ...row, invoice: invoices.get(row.id) ?? null }) : null;
+    return {
+      id: row.id,
+      reference: row.confirmation_number || row.id,
+      room: row.room_type,
+      roomNumber: ["checked_in", "checked_out"].includes(row.status) && row.room_number ? String(row.room_number) : null,
+      guests: row.guests,
+      group: size && size > 1 && row.group_position ? roomOfGroup(row.group_position, size) : null,
+      arrival: row.check_in,
+      departure: row.check_out,
+      status: row.status,
+      photo: cover || roomPhotosFor([], row.room_type, { localSamples: true })[0],
+      sample: !cover,
+      summary: amounts && {
+        total: amounts.total,
+        balance: amounts.balance,
+        closed: amounts.closed,
+        submitted: submittedDeposits.get(row.id) ?? null,
+      },
+    };
+  });
   return (
-    <div className="customer-reservations-page">
-      <section className="customer-page-title split">
-        <div>
-          <h1>My reservations</h1>
-          <p>Review your dates, manage a stay or find a past booking.</p>
-        </div>
-        <Link className="btn btn-accent" href="/account/find-room">Book another stay</Link>
-      </section>
-
-      <BookingHoldsSection userId={session.user.id} />
-
-      {reservations.length === 0 ? (
-        <HavenEmptyState
-          variant="customer"
-          icon={<CalendarDays />}
-          title="No stays yet"
-          body="Your reservations will appear here after a deposit is submitted."
-          action={<Link className="btn btn-accent" href="/account/find-room">Find a room</Link>}
+    <ReservationHistory
+      today={today} stays={stays} page={pagination.page}
+      holds={<BookingHoldsSection userId={session.user.id} />}
+      toolbar={reservations.length > 0 && (
+        <ReservationHistoryToolbar
+          key={`${query}:${status}:${sort}`}
+          initialQuery={query}
+          initialStatus={status}
+          initialSort={sort}
+          statusOptions={statusFilters.map(filter => ({
+            value: filter.value,
+            label: filter.label,
+            count: filter.category ? totals[filter.category].length : reservations.length,
+          }))}
         />
-      ) : (
-        <>
-          <ReservationHistoryToolbar
-            key={`${query}:${status}:${sort}`}
-            initialQuery={query}
-            initialStatus={status}
-            initialSort={sort}
-            statusOptions={statusFilters.map((filter) => ({
-              value: filter.value,
-              label: filter.label,
-              count: filter.category ? totals[filter.category].length : reservations.length,
-            }))}
-          />
-
-          {visible.length === 0 ? (
-            <HavenEmptyState
-              variant="customer"
-              icon={<Search />}
-              title="No reservations match your search"
-              body="Try another reference, room name, or reservation status."
-              action={<Link className="btn btn-soft" href="/my-reservations">Clear filters</Link>}
-            />
-          ) : (
-            <div className="customer-reservation-groups">
-              {sections.map(({ heading, rows }) => (
-                <section className="reservation-history-section" key={heading}>
-                  <header><h2>{heading}</h2></header>
-                  <div className="reservation-history-list">
-                    {rows.map(reservation => (
-                      <GuestReservationCard
-                        key={reservation.id}
-                        reservation={reservation}
-                        invoice={invoices.get(reservation.id) ?? null}
-                        submittedDeposit={submittedDeposits.get(reservation.id)}
-                        groupSize={reservation.booking_group_id ? reservations.filter(other => other.booking_group_id === reservation.booking_group_id).length : undefined}
-                        photos={catalog.find(room => room.name === reservation.room_type)?.photos}
-                      />
-                    ))}
-                  </div>
-                </section>
-              ))}
-              <ReservationHistoryFooter
-                query={query}
-                status={status}
-                sort={sort}
-                {...pagination}
-                hasActiveFilters={hasActiveFilters}
-              />
-            </div>
-          )}
-        </>
       )}
-    </div>
+      empty={!reservations.length ? (
+        <HavenEmptyState variant="customer" icon={<CalendarDays />} title="No stays yet"
+          body="Your first reservation will appear here."
+          action={<Link className="btn btn-accent" href="/account/find-room">Find a room</Link>} />
+      ) : !visible.length && (
+        <HavenEmptyState variant="customer" icon={<Search />} title="No matching reservations"
+          body="Try another reference, room or guest name."
+          action={<Link className="btn btn-soft" href="/my-reservations">Clear filters</Link>} />
+      )}
+      footer={(pagination.pageCount > 1 || hasActiveFilters) && (
+        <ReservationHistoryFooter query={query} status={status} sort={sort}
+          {...pagination} hasActiveFilters={hasActiveFilters} />
+      )}
+    />
   );
 }
