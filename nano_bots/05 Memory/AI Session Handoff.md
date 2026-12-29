@@ -1,5 +1,14 @@
 # AI Session Handoff
 
+## Room Types & Photos and Promos & Stay Rules (2026-12-29)
+
+[[2026-12-29 - Room Studio and Booking Rules Brief]] was developed on
+`codex/catalog-studio-brief` in `.worktrees/haven-approvals-brief`. Manager,
+Owner and Admin share Studio and Brief with Calendar. All 5,025 tests, 170
+focused rechecks, typecheck, lint, production build and offline Edge passed.
+Temporary prototypes and screenshots removed. Live accounts, storage and
+database writes were not exercised. Deployment remains on hold.
+
 ## Hotel Operations and Staff & Duty (2026-12-28)
 
 [[2026-12-28 - Operations Brief and Team Board]] is implemented on

@@ -20,7 +20,7 @@ export type StayRuleTerms = {
 };
 export type StayRule = StayRuleTerms & {
   id: string; status: "pending" | "active" | "rejected" | "retired";
-  reason: string; decision_reason: string | null; created_at: string;
+  reason: string; decision_reason: string | null; created_at: string; decided_at?: string | null;
 };
 /** Why a stay is not allowed. */
 export type StayBlock = { reason: "STAY_CLOSED_TO_ARRIVAL"; date: string } | { reason: "STAY_MIN_NIGHTS"; minimum: number };

@@ -1,0 +1,183 @@
+/* Room Studio dialogs reuse the portal's theme and focus behavior. */
+.haven-modal-portal .dialog.studio-tools[role="dialog"] .modal-content {
+  --btn-primary-bg: #354edb;
+  --btn-primary-fg: #fff;
+  --btn-primary-hover: #233cba;
+  --rst-border: color-mix(in srgb, var(--modal-control) 52%, var(--modal-line));
+  --rst-gap: clamp(16px, 2vw, 24px);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.haven-modal-portal .dialog.studio-tools .modal-content.modal-xl { width: min(952px, 100%); }
+.haven-modal-portal .dialog.studio-tools[role="dialog"] .modal-header {
+  align-items: center; padding: 18px var(--rst-gap); border-bottom: 1px solid var(--modal-line);
+}
+.haven-modal-portal .dialog.studio-tools[role="dialog"] .modal-title {
+  font-size: 21px; letter-spacing: -.035em; line-height: 1.3;
+}
+.haven-modal-portal .dialog.studio-tools[role="dialog"] .modal-description {
+  margin-top: 4px; color: var(--modal-muted); font-size: 14px;
+}
+.haven-modal-portal .dialog.studio-tools[role="dialog"] .modal-body {
+  padding: var(--rst-gap); font-size: 15px;
+}
+.haven-modal-portal .dialog.studio-tools[role="dialog"] .modal-footer:not([hidden]) {
+  padding: 15px var(--rst-gap) max(15px, env(safe-area-inset-bottom)); gap: 9px;
+  display: flex; flex-flow: row wrap; justify-content: flex-end; border-top: 1px solid var(--modal-line);
+}
+.haven-modal-portal .dialog.studio-tools[role="dialog"] .modal-content :is(.modal-footer, .modal-body) .btn {
+  width: auto; flex: none; min-width: 0; min-height: 42px; height: auto;
+  border-radius: 10px; font-size: 14px; font-weight: 600; line-height: 1.35; padding: 9px 14px;
+}
+.haven-modal-portal .dialog.studio-tools[role="dialog"] .modal-content .btn.btn-accent {
+  background: var(--btn-primary-bg); color: white;
+}
+.haven-modal-portal .dialog.studio-tools[role="dialog"] .modal-content .btn.btn-accent:hover:enabled { background: var(--btn-primary-hover); }
+.studio-tools :is(.rst-stack, .rst-field, .rst-grid, .rst-pair, .rst-photo-order) {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; align-items: start; align-content: start;
+}
+.studio-tools :is(.rst-pair, .rst-grid) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--rst-gap); }
+.studio-tools .rst-pair { gap: 12px; }
+.studio-tools .rst-flex { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; min-width: 0; }
+.studio-tools :is(.rst-check, .rst-field, .rst-group legend, .rst-field .form-label) {
+  color: var(--modal-ink); font-size: 14px; line-height: 1.45; font-weight: 600;
+  margin: 0; gap: 7px;
+}
+.studio-tools .rst-check { display: flex; align-items: start; gap: 10px; font-weight: 500; cursor: pointer; }
+.studio-tools .rst-check input, .studio-tools .rst-days input, .studio-tools .rst-colors input {
+  flex: none; width: 16px; height: 16px; margin: 2px 0; accent-color: #354edb;
+}
+.studio-tools .rst-stack small, .studio-tools .rst-flex span, .studio-tools .rst-thumb {
+  color: var(--modal-muted); font-size: 13px; font-weight: 460; line-height: 1.45;
+}
+.studio-tools .rst-stack small.form-error { color: var(--modal-bad); }
+.studio-tools .rst-empty {
+  display: grid; justify-items: center; align-content: center; gap: 9px; padding: 34px 18px;
+  border-radius: 11px; background: var(--modal-soft); color: var(--modal-muted); text-align: center;
+}
+.studio-tools .rst-empty strong { color: var(--modal-ink); font-size: 17px; }
+.studio-tools .rst-flex.rst-edit-photos { padding: 10px; gap: 12px; border-radius: 11px; background: var(--modal-soft); }
+.studio-tools .rst-edit-photos img { width: 76px; height: 56px; object-fit: cover; border-radius: 8px; }
+.studio-tools .rst-note, .studio-tools .rst-error {
+  padding: 12px 14px; background: var(--modal-soft); color: var(--modal-muted);
+  margin: 0; border-radius: 11px; font-size: 14px; line-height: 1.5;
+}
+.studio-tools .rst-error { background: var(--modal-bad-soft); color: var(--modal-bad); margin-bottom: 14px; }
+.studio-tools .rst-note small { color: inherit; }
+.studio-tools summary { color: var(--modal-info); cursor: pointer; font-size: 14px; font-weight: 600; }
+.studio-tools :is(button, input, textarea, summary):focus-visible { outline: 2px solid var(--modal-info); outline-offset: 3px; }
+.haven-modal-portal .studio-tools .modal-content .rst-field .form-input {
+  min-width: 0; width: 100%; min-height: 42px; height: auto; font-size: 15px;
+  font-weight: 450; border: 1px solid var(--rst-border); background: var(--modal-paper);
+  padding: 9px 12px; color: var(--modal-ink); border-radius: 10px; resize: vertical;
+}
+.haven-modal-portal .studio-tools .modal-content .rst-field .form-input[readonly] {
+  color: var(--modal-muted); background: var(--modal-soft);
+}
+.haven-modal-portal .studio-tools .modal-content .rst-field .form-input[aria-invalid="true"] { border-color: var(--modal-bad); }
+.studio-tools .rst-group { min-width: 0; padding: 0; border: 0; margin: 0; }
+.studio-tools .rst-group legend { margin-bottom: 8px; padding: 0; }
+.studio-tools .rst-colors, .studio-tools .rst-days { display: grid; gap: 7px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.studio-tools .rst-days { grid-template-columns: repeat(auto-fit, minmax(min(78px, 100%), 1fr)); }
+.studio-tools :is(.rst-colors, .rst-days) label {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-height: 42px; cursor: pointer;
+  border: 1px solid var(--modal-line); padding: 7px 9px; border-radius: 10px; font-size: 14px; color: var(--modal-ink);
+}
+.studio-tools .rst-colors label small { width: 100%; }
+.studio-tools :is(.rst-colors,.rst-days) label:has(:disabled) { background: var(--modal-soft); cursor: not-allowed; }
+.studio-tools :is(.rst-colors,.rst-days) label:has(:checked) {
+  background: var(--modal-info-soft); color: var(--modal-info); border-color: var(--modal-info);
+}
+.studio-tools .rst-colors .room-type { max-width: 100%; white-space: normal; }
+
+/* Photo manager and the same editing controls in the new listing. */
+.studio-tools .rst-photos { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+.studio-tools .rst-photo-order { gap: 10px; }
+.studio-tools .rst-upload {
+  display: grid; place-items: center; gap: 7px; cursor: pointer; padding: 20px 12px;
+  color: var(--modal-info); background: var(--modal-soft); border-radius: 12px; border: 1px dashed var(--modal-control);
+}
+.studio-tools .rst-upload:hover:enabled, .studio-tools .rst-upload[data-dragging="true"] {
+  border-color: var(--modal-info); background: var(--modal-info-soft);
+}
+.studio-tools .rst-stage { position: relative; background: var(--modal-soft); border-radius: 12px; overflow: hidden; }
+.studio-tools .rst-stage img { display: block; width: 100%; height: auto; aspect-ratio: 4/3; max-height: 42dvh; object-fit: contain; }
+.studio-tools .rst-stage span {
+  position: absolute; bottom: 10px; left: 10px; color: white; background: #101d36de;
+  font-weight: 600; font-size: 13px; border-radius: 8px; padding: 6px 9px;
+}
+.studio-tools .rst-photo-order .rst-flex .danger-action { margin-inline-start: auto; color: var(--modal-bad); }
+.studio-tools .rst-filmstrip, .studio-tools .rst-guest .rd-thumbs {
+  margin: 0; display: flex; flex-wrap: nowrap; overflow: auto; padding: 5px; gap: 9px; scrollbar-width: thin;
+}
+.studio-tools .rst-thumb { width: 94px; flex: none; }
+.studio-tools .rst-thumb > * {
+  width: 100%; display: flex; align-items: center; justify-content: center; gap: 4px;
+  min-height: 34px; color: var(--modal-info); border: 0; padding: 0; border-radius: 8px; background: transparent;
+}
+.studio-tools .rst-thumb > span { color: var(--modal-muted); font-weight: 600; }
+.studio-tools .rst-thumb button { cursor: pointer; font: inherit; }
+.studio-tools .rst-thumb button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--modal-info); }
+.studio-tools .rst-thumb button:hover:enabled { background: var(--modal-info-soft); }
+.studio-tools .rst-thumb img { width: 100%; height: 58px; object-fit: cover; border-radius: 8px; }
+.studio-tools .rst-photo-order [role="status"]:empty { display: none; }
+
+/* Rates */
+.studio-tools .rst-plan { display: grid; gap: 12px; border: 1px solid var(--modal-line); border-radius: 12px; padding: 16px; }
+.studio-tools .rst-plan-head, .studio-tools .rst-compare, .studio-tools .rst-breakdown > div {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px 20px; flex-wrap: wrap;
+}
+.studio-tools .rst-plan-head h3 { font-size: 17px; color: var(--modal-ink); margin: 0 0 4px; }
+.studio-tools .rst-plan p, .studio-tools .rst-plan-head span { font-size: 14px; color: var(--modal-muted); margin: 0; }
+.studio-tools .rst-plan details p { margin-top: 7px; }
+.studio-tools .rst-plan-head strong, .studio-tools .rst-compare strong { font-size: 20px; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.studio-tools .rst-compare { padding: 14px 16px; background: var(--modal-soft); border-radius: 12px; font-size: 14px; }
+.studio-tools .rst-compare strong { display: block; }
+.studio-tools .rst-compare > div:last-child { color: var(--modal-info); text-align: end; }
+
+/* Preserve the same image controls and room facts as the guest-facing details. */
+.studio-tools .rst-guest {
+  --cp-line: var(--modal-line); --cp-text: var(--modal-ink); --cp-panel-2: var(--modal-soft); --cp-green: var(--modal-info);
+  display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  grid-template-rows: repeat(5, auto) 1fr auto; gap: 13px var(--rst-gap); align-items: start;
+}
+.studio-tools .rst-guest > * { grid-column: 2; min-width: 0; }
+.studio-tools .rst-guest .rd-gallery {
+  grid-area: 1 / 1 / 7; width: 100%; background: var(--modal-soft); aspect-ratio: 4 / 3;
+}
+.studio-tools .rst-guest .rd-gallery-fallback { color: var(--modal-muted); }
+.studio-tools .rst-guest .rd-photo-open { height: 100%; }
+.studio-tools .rst-guest .rd-thumbs { grid-area: 7 / 1; }
+.studio-tools .rst-guest .rd-thumb { flex: none; }
+.studio-tools .rst-price { grid-row: 1; font-size: 14px; color: var(--modal-muted); }
+.studio-tools .rst-price strong { color: var(--modal-ink); font-size: 25px; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.studio-tools .rst-guest .rd-facts { margin: 0; padding: 13px 0; gap: 12px; border-block: 1px solid var(--modal-line); }
+.studio-tools .rst-guest .rd-facts li { padding: 0; border: 0; background: none; font-size: 14px; font-weight: 500; }
+.studio-tools .rst-guest :is(.rd-description,.rd-amenities,.rd-heading) {
+  margin: 0; font-size: 14px; color: var(--modal-ink); text-transform: none; letter-spacing: 0;
+}
+.studio-tools .rst-guest .rd-description { color: var(--modal-muted); }
+.studio-tools .rst-guest .rd-amenities { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.studio-tools .rst-guest .rd-amenities li { color: var(--modal-ink); font-size: 14px; }
+.studio-tools .rst-guest .rd-amenities svg { color: var(--modal-ok); }
+.studio-tools .rst-guest[data-estimate="true"] :is(.rd-description, .rd-amenities, .rd-heading, .rd-facts) { display: none; }
+.studio-tools .rst-estimate { grid-row: 2 / 7; }
+.studio-tools .rst-breakdown > div { border-bottom: 1px solid var(--modal-line); padding: 8px 0; }
+.studio-tools .rst-info .modal-rows { font-size: 14px; }
+@media (max-width: 840px) {
+  .studio-tools :is(.rst-grid,.rst-guest) { grid-template-columns: minmax(0,1fr); grid-template-rows: none; }
+  .studio-tools .rst-guest > *, .studio-tools .rst-guest .rd-gallery, .studio-tools .rst-guest .rd-thumbs { grid-area: auto; }
+  .studio-tools .rst-guest .rd-gallery { aspect-ratio: 16/9; }
+}
+@media (max-width: 700px) {
+  .haven-modal-portal .dialog.studio-tools[role="dialog"] .modal-header { padding-block: 14px; }
+  .haven-modal-portal .dialog.studio-tools[role="dialog"] .modal-title { font-size: 19px; }
+  .haven-modal-portal .dialog.studio-tools[role="dialog"] .modal-content .modal-footer:not([hidden]) .btn {
+    width: auto; flex: 1 1 auto; min-height: 44px; padding: 9px; margin: 0; font-size: 14px;
+  }
+  .haven-modal-portal .studio-tools .modal-content .rst-field .form-input { font-size: 16px; }
+  .studio-tools .rst-thumb button { min-height: 44px; }
+}
+@media (max-width: 430px) {
+  .studio-tools .rst-pair { grid-template-columns: minmax(0,1fr); }
+}

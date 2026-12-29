@@ -14,7 +14,7 @@ vi.mock("@/lib/supabase", () => ({ supabase: {
   from: (table: string) => {
     const query = {
       select: () => query, eq: () => query, is: () => query,
-      order: () => table === "room_types" ? Promise.resolve({ data: [{ id: "r1", name: "King" }], error: null }) : query,
+      order: () => table === "room_types" ? Promise.resolve({ data: [{ id: "r1", name: "King", active: true, base_rate: 4800, photo_urls: ["cover", "second"] }], error: null }) : query,
       range: async (from: number) => ({ data: from ? [] : state.codes, error: null }),
       maybeSingle: async () => ({ data: { id: "staff-1", role: state.role, active: true, recovery_required: false } }),
     };
@@ -116,6 +116,7 @@ describe("staff promo code routes", () => {
     state.rpc.mockResolvedValue({ data: [{ promo_code_id: "a", uses: 3, discount_given: "1500.50" }], error: null });
     const body = await (await GET()).json();
     expect(body.today).toBe("2026-12-20");
+    expect(body.roomTypes).toEqual([{ id: "r1", name: "King", active: true, base_rate: 4800, cover: "cover" }]);
     expect(body.data).toMatchObject([{ uses: 3, discount_given: 1500.5 }, { uses: 0, discount_given: 0 }]);
   });
 });

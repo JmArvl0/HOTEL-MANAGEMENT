@@ -2374,7 +2374,6 @@ html:not(.theme-light) .haven-modal-portal:is(.app-shell, .customer-shell) .dial
   .owner-audit-detail > div,
   .sd-detail-stats > div,
   .cash-detail-list > div,
-  .rate-plan-row,
   .customer-request-options,
   .ctr-stay-window,
   .qr-detail,
@@ -3742,8 +3741,8 @@ html:not(.theme-light) .haven-modal-portal:is(.app-shell, .customer-shell) .dial
 
 /* Easier to read inside a dialog: DESIGN.md section 6. */
 .haven-modal-portal .modal-content :is(
-  .multistep-step-number, .form-label .muted, .photo-cover-tag, .hs-photos span, .hs-photos small, .hs-validation,
-  .room-roster-ops-note, .form-field > .muted, .photo-drop span, .rt-color-row .room-type, .rate-plan-main .muted, .rate-plan-main .muted strong,
+  .multistep-step-number, .form-label .muted, .hs-validation,
+  .room-roster-ops-note, .form-field > .muted,
   .room-roster :is(small, .badge, .room-type), .room-roster .room-roster-floor, .prompt-field .prompt-label
 ) { font-size: 15px; }
 .haven-modal-portal .modal-content :is(
@@ -3758,5 +3757,4 @@ html:not(.theme-light) .haven-modal-portal:is(.app-shell, .customer-shell) .dial
 .haven-modal-portal .dialog[role="dialog"] .modal-content .modal-body :is(.pickup-profile-consent span, .rd-readiness-foot button, .room-roster .badge, .room-type-color .room-type, .muted .room-type) { font-size: 15px; }
 .location-edit-dialog .le-fields > label { min-width: 0; overflow-wrap: anywhere; }
 .location-edit-dialog .le-fields :is(input, select, textarea) { min-width: 0; max-width: 100%; }
-.haven-modal-portal .dialog[role="dialog"] .rate-plan-row .danger-action { min-height: 44px; border-color: transparent; background: var(--modal-bad-soft); color: var(--modal-bad); }
 .haven-modal-portal .dialog[role="dialog"] .modal-content .room-roster .badge { font-size: 14px !important; }

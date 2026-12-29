@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { analyticsDay, shiftDate } from "@/lib/analytics/types";
 import type { Role } from "@/lib/types";
-import { guestSees, lostMornings, type Offer } from "./breakfast-calendar";
+import { guestSees, lostMornings, shortDay, type Offer } from "./breakfast-calendar";
 import { BreakfastOffers } from "./breakfast-offers";
 
 const today = analyticsDay(new Date()), day = (n: number) => shiftDate(today, n);
@@ -32,6 +32,16 @@ async function open(button: string, role: Role = "owner") {
 }
 
 describe("breakfast calendar", () => {
+  it.each(["Change Garden Twin", "Review Deluxe King"])("keeps the selected later week in %s", async name => {
+    render(<BreakfastOffers role="owner" rooms={rooms} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Later four weeks" }));
+    fireEvent.change(screen.getByRole("slider"), { target: { value: "4" } });
+    fireEvent.click(screen.getAllByRole("button", { name })[0]);
+    const modal = await screen.findByRole("dialog");
+    expect(modal.textContent).toContain(shortDay(day(32)) + " to " + shortDay(day(34)));
+    expect(sent()).toEqual([]);
+  });
+
   it("publishes a change by proposing it and then deciding that same proposal", async () => {
     const dialog = await open("Change\\s*Garden Twin");
     fireEvent.change(dialog.getByLabelText(/Price for each guest/), { target: { value: "520.50" } });

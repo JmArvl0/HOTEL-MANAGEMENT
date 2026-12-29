@@ -12,7 +12,7 @@ import { isCalendarDate } from "@/lib/input-validation";
  * date + day-of-week beats base_rate; among matches the narrowest date range
  * wins; ties break on decided_at desc, then id desc. Never DB order.
  */
-import { toCentavos, fromCentavos } from "@/lib/booking";
+import { toCentavos, fromCentavos } from "@/lib/format";
 import { DAY_LABELS, EVERY_DAY, daysBitmask, daysLabel, isoDayBit } from "@/lib/days-of-week";
 
 export type RatePlanStatus = "pending" | "active" | "rejected" | "retired";

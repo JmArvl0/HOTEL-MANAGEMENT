@@ -21,7 +21,11 @@ const open = (role: "manager" | "owner") => {
 describe("stay rules screen", () => {
   it("sits beside promo codes and says what each rule does, waiting rules first", async () => {
     open("owner");
-    expect(await screen.findByText("Guests arriving Dec 24, 2026 to Jan 2, 2027 must stay at least 2 nights, all rooms.")).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: /^Minimum 2 nights/ }));
+    const detail = within(screen.getByRole("article", { name: "Stay rule details" }));
+    expect(detail.getByText("Dec 24, 2026 – Jan 2, 2027")).toBeTruthy();
+    expect(detail.getByText("At least 2 nights")).toBeTruthy();
+    expect(detail.getByText("All room types")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Stay rules" }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getAllByRole("listitem")[0].textContent).toContain("No check-in");
     expect(screen.queryByRole("button", { name: "New stay rule" })).toBeNull();
@@ -42,7 +46,7 @@ describe("stay rules screen", () => {
     fireEvent.click(await screen.findByRole("button", { name: "New stay rule" }));
     const summary = () => document.querySelector(".approval-form-summary")!.textContent;
     const type = (label: RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
-    fireEvent.click(screen.getByRole("button", { name: "Send for approval" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review" }));
     expect(posts()).toHaveLength(0);
     expect(screen.getByLabelText(/^Last arrival date/).getAttribute("aria-invalid")).toBe("true");
     type(/^First arrival date/, "2026-12-24"); type(/^Last arrival date/, "2027-01-02"); type(/^Reason/, "Holidays");
@@ -51,6 +55,8 @@ describe("stay rules screen", () => {
     expect(screen.queryByLabelText(/^Minimum nights/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Sun" }));
     expect(summary()).toContain("No check-in Dec 24, 2026 to Jan 2, 2027 (Mon, Tue, Wed, Thu, Fri, Sat only)");
+    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+    expect(posts()).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Send for approval" }));
     await waitFor(() => expect(posts()).toHaveLength(1));
     expect(JSON.parse(posts()[0][1].body)).toMatchObject({ kind: "closed_to_arrival", daysOfWeek: 63, minNights: null, roomTypeIds: [] });

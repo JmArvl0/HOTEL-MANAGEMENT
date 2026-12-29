@@ -3,12 +3,12 @@
 import Image from "next/image";
 import { useCallback, useRef, useState, type CSSProperties } from "react";
 import { ArrowRight, BedDouble, CalendarClock, Check, ChevronLeft, ChevronRight, ChevronsLeftRight, CircleAlert, Coffee, Minus, Plus, TriangleAlert } from "lucide-react";
-import { Modal } from "@/components/ui/Modal";
+import { Modal, ModalCloseButton } from "@/components/ui/Modal";
 import { useInitialLoad } from "@/hooks/use-initial-load";
 import { analyticsDay, shiftDate } from "@/lib/analytics/types";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { userMessage } from "@/lib/errors";
-import { roomPhotoNeedsDirectUrl, roomPrimary } from "@/lib/room-images";
+import { roomPhotoNeedsDirectUrl, roomPhotosFor } from "@/lib/room-images";
 import type { Role } from "@/lib/types";
 import { dayIndex, DAYS, guestSees, headline, hours, lostMornings, peso, plural, shortDay, weekDay, type Mode, type Offer, type RoomType, type Stay } from "./breakfast-calendar";
 import "@/components/manager/staff-inbox.css";
@@ -19,7 +19,7 @@ const UNSURE = "We could not confirm this. Check the calendar below before tryin
 const SOON = 21;
 
 function RoomPhoto({ type }: { type: RoomType }) {
-  const photo = roomPrimary(type.photo_urls, type.name);
+  const photo = roomPhotosFor(type.photo_urls, type.name, { localSamples: true })[0];
   return photo ? <Image src={photo} alt="" width={108} height={92} unoptimized={roomPhotoNeedsDirectUrl(photo)} /> : <span className="breakfast-no-photo"><BedDouble size={18} aria-hidden /></span>;
 }
 
@@ -67,8 +67,8 @@ function GuestCard({ type, offer, start, stay, title }: { type: RoomType; offer?
       {offer!.mode === "optional" && <><label><input type="radio" name={name} checked={!add} onChange={() => setAdd(false)} />Room only</label>
         <label><input type="radio" name={name} checked={add} onChange={() => setAdd(true)} /><span>Room with breakfast<b>+{peso(sees.total)}</b></span></label></>}
       {(add || offer!.mode === "included") && <p>{offer!.mode === "included" && "Included in this offer. "}{plural(guests, "guest")} × {plural(stay.nights, "morning")} at {offer!.venue || "your venue"}, {hours(offer!)}.</p>}
-    </fieldset> : <p className="breakfast-guest-none">Breakfast is not shown. The guest books the room only.<small>{sees.why}</small></p>}
-    <footer><span>Estimated total</span><strong>{peso(type.base_rate * stay.nights + extra)}</strong></footer></div></section>;
+    </fieldset> : <p className="breakfast-guest-none">Room only<small>{sees.why}</small></p>}
+    <footer><span>{extra ? "Base rate + breakfast" : "Base rate"}</span><strong>{peso(type.base_rate * stay.nights + extra)}</strong></footer></div></section>;
 }
 
 function Impact({ live, after, today }: { live?: Offer; after: Offer; today: string }) {
@@ -145,7 +145,7 @@ function Board({ offers, rooms: roomTypes, canPublish, stale, reload }: { offers
     throw failure;
   };
 
-  const waiting = roomTypes.flatMap(t => of(t.id, "pending") ?? []);
+  const waiting = roomTypes.flatMap(t => of(t.id, "pending") ?? []).filter(o => lostMornings(of(o.room_type_id, "published"), o, today));
   const ending = roomTypes.flatMap(t => { const o = of(t.id, "published"); return o && o.mode !== "off" && !of(t.id, "pending") && dayIndex(o.last_day, today) < SOON ? [o] : []; });
 
   return <section className="breakfast breakfast-calendar" aria-label="Breakfast">
@@ -155,31 +155,32 @@ function Board({ offers, rooms: roomTypes, canPublish, stale, reload }: { offers
     {waiting.length + ending.length > 0 && <ul className="breakfast-todo" aria-label="Needs you">
       {waiting.map(o => { const live = of(o.room_type_id, "published"), gap = lostMornings(live, o, today); return <li key={o.id}><span className="breakfast-icon"><Coffee size={20} aria-hidden /></span>
         <div><strong>{typeOf(o.room_type_id).name}: {headline(o).toLowerCase()} from {shortDay(o.first_day)}</strong><small>{gap ? `Leaves ${plural(gap.count, "morning")} without breakfast` : live ? `Replaces ${headline(live).toLowerCase()}` : "First breakfast offer for this room type"}</small></div>
-        <button className="si-button primary" onClick={() => setTask({ kind: "review", offer: o })}>Review<span className="breakfast-sr"> {typeOf(o.room_type_id).name}</span></button></li>; })}
+        <button className="si-button primary" disabled={stale} onClick={() => setTask({ kind: "review", offer: o })}>Review<span className="breakfast-sr"> {typeOf(o.room_type_id).name}</span></button></li>; })}
       {ending.map(o => <li key={o.id}><span className="breakfast-icon" data-tone="warn"><CalendarClock size={20} aria-hidden /></span>
-        <div><strong>{typeOf(o.room_type_id).name}: breakfast ends {shortDay(o.last_day)}</strong><small>Nothing is planned after that</small></div>
-        <button className="si-button" onClick={() => setTask({ kind: "edit", typeId: o.room_type_id, title: "Extend breakfast", draft: draftFrom(o.room_type_id, o, { last: shiftDate(tomorrow, 90) }) })}>Extend<span className="breakfast-sr"> {typeOf(o.room_type_id).name}</span></button></li>)}
+        <div><strong>{typeOf(o.room_type_id).name}: breakfast ends {shortDay(o.last_day)}</strong><small>No next offer</small></div>
+        <button className="si-button" disabled={stale} onClick={() => setTask({ kind: "edit", typeId: o.room_type_id, title: "Extend breakfast", draft: draftFrom(o.room_type_id, o, { last: shiftDate(tomorrow, 90) }) })}>Extend<span className="breakfast-sr"> {typeOf(o.room_type_id).name}</span></button></li>)}
     </ul>}
 
     <section className="si-box breakfast-board" aria-labelledby="breakfast-board-title">
-      <header><div><h2 id="breakfast-board-title">Try a stay</h2><p aria-live="polite">Check in {weekDay(checkIn)}, leave {weekDay(shiftDate(checkIn, stay.nights))}</p></div>
+      <header><div><h2 id="breakfast-board-title">Breakfast calendar</h2><p aria-live="polite">Sample stay · {weekDay(checkIn)} – {weekDay(shiftDate(checkIn, stay.nights))}</p></div>
         <div className="breakfast-controls"><Stepper label="Nights" unit="night" min={1} max={7} value={stay.nights} onChange={nights => setStay({ ...stay, nights, checkIn: Math.min(stay.checkIn, DAYS - 1 - nights) })} />
           <Stepper label="Guests" unit="guest" min={1} max={Math.max(1, ...roomTypes.map(t => t.max_guests))} value={stay.guests} onChange={guests => setStay({ ...stay, guests })} />
           <div className="breakfast-calendars"><button type="button" aria-label="Earlier four weeks" disabled={!page} onClick={() => setPage(page - 1)}><ChevronLeft size={18} aria-hidden /></button><button type="button" aria-label="Later four weeks" disabled={page > 2} onClick={() => setPage(page + 1)}><ChevronRight size={18} aria-hidden /></button></div></div></header>
-      <div className="breakfast-row breakfast-head"><span>Room type</span><Ruler start={start} stay={stay} setStay={setStay} /><span>This guest gets</span></div>
+      <div className="breakfast-row breakfast-head"><span>Room type</span><Ruler start={start} stay={stay} setStay={setStay} /><span>Guest preview</span></div>
       <ul>{roomTypes.map(type => { const live = of(type.id, "published"), next = of(type.id, "pending"), guests = Math.min(stay.guests, type.max_guests), sees = guestSees(live, checkIn, { ...stay, guests });
+        const action = next ? "Review" : live ? "Change" : "Set up";
         const inWords = `${type.name}: ${headline(live)}${live && live.mode !== "off" ? `, ${shortDay(live.first_day)} to ${shortDay(live.last_day)}` : ""}${next ? `. Proposed: ${headline(next)} from ${shortDay(next.first_day)}` : ""}`;
         return <li key={type.id} className="breakfast-row">
-          <div className="breakfast-room"><RoomPhoto type={type} /><div><strong>{type.name}</strong><small>{live && live.mode !== "off" ? <>{live.venue}<br />{hours(live)}</> : "No offer today"}</small></div></div>
+          <div className="breakfast-room"><RoomPhoto type={type} /><div><strong>{type.name}</strong><small>{live && live.mode !== "off" ? <>{live.venue} · {hours(live)}</> : "No current offer"}</small>{next && <small className="breakfast-status">Awaiting review</small>}</div></div>
           <Strip offer={live} waiting={next} start={start} stay={stay} label={inWords} />
           <div className="breakfast-gets" data-none={!sees.offered || undefined}><p><strong>{!sees.offered ? "Room only" : live!.mode === "included" ? "Included" : `+${peso(sees.total)}`}</strong><small>{!sees.offered ? sees.why : `${plural(guests, "guest")}, ${plural(stay.nights, "morning")}`}</small></p>
-            <button className="si-button" onClick={() => next ? setTask({ kind: "review", offer: next }) : edit(type.id)}>{next ? "Review" : live ? "Change" : "Set up"}<span className="breakfast-sr"> {type.name}</span></button></div></li>; })}</ul>
-      <footer><span><i data-mode="optional" />Paid extra</span><span><i data-mode="included" />Included</span><span><i data-mode="wait" />Proposed</span><p>Guests see breakfast only when the offer covers every morning of their stay.</p></footer>
+            <button className={next ? "si-button primary" : "si-button"} aria-label={action + " " + type.name} disabled={stale} onClick={() => next ? setTask({ kind: "review", offer: next }) : edit(type.id)}>{action}</button></div></li>; })}</ul>
+      <footer><span><i data-mode="optional" />Paid extra</span><span><i data-mode="included" />Included</span><span><i data-mode="wait" />Proposed</span><p>Breakfast must cover every morning. Existing bookings keep their offer.</p></footer>
     </section>
-    <p className="breakfast-keep">Bookings keep the offer saved with their stay, even after you change it here.</p>
-    {task?.kind === "review" && <Review key={task.offer.id} offer={task.offer} live={of(task.offer.room_type_id, "published")} type={typeOf(task.offer.room_type_id)} today={today} stay={page ? { ...stay, checkIn: 8 } : stay} onClose={() => setTask(null)} onDecide={canPublish ? decide : undefined}
+
+    {task?.kind === "review" && <Review key={task.offer.id} offer={task.offer} live={of(task.offer.room_type_id, "published")} type={typeOf(task.offer.room_type_id)} today={today} start={start} stay={stay} onClose={() => setTask(null)} onDecide={canPublish ? decide : undefined}
       onFix={() => setTask({ kind: "edit", typeId: task.offer.room_type_id, title: "Fix the dates", draft: draftFrom(task.offer.room_type_id, task.offer, { first: tomorrow, last: task.offer.last_day, declines: task.offer.id }) })} />}
-    {task?.kind === "edit" && <Editor title={task.title} initial={task.draft} offers={offers} rooms={roomTypes} canPublish={canPublish} today={today} stay={page ? { ...stay, checkIn: 8 } : stay} onClose={() => setTask(null)} onSave={save} />}
+    {task?.kind === "edit" && <Editor title={task.title} initial={task.draft} offers={offers} rooms={roomTypes} canPublish={canPublish} today={today} start={start} stay={stay} onClose={() => setTask(null)} onSave={save} />}
   </section>;
 }
 
@@ -190,22 +191,22 @@ function useSaving() {
   return [run, busy, error] as const;
 }
 
-function Review({ offer, live, type, today, stay: initial, onClose, onDecide, onFix }: { offer: Offer; live?: Offer; type: RoomType; today: string; stay: Stay; onClose: () => void; onDecide?: (o: Offer, publish: boolean) => Promise<void>; onFix: () => void }) {
-  const [stay, setStay] = useState(initial), [run, busy, error] = useSaving(), gap = lostMornings(live, offer, today)?.kind === "gap", checkIn = shiftDate(today, stay.checkIn);
+function Review({ offer, live, type, today, start, stay: initial, onClose, onDecide, onFix }: { offer: Offer; live?: Offer; type: RoomType; today: string; start: string; stay: Stay; onClose: () => void; onDecide?: (o: Offer, publish: boolean) => Promise<void>; onFix: () => void }) {
+  const [stay, setStay] = useState(initial), [run, busy, error] = useSaving(), gap = lostMornings(live, offer, today)?.kind === "gap", checkIn = shiftDate(start, stay.checkIn);
   const facts = (o?: Offer) => o && o.mode !== "off" ? <><strong>{headline(o)}</strong><small>{shortDay(o.first_day)} to {shortDay(o.last_day)}<br />{hours(o)}<br />{o.venue}</small></> : <strong>No breakfast</strong>;
-  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={`${type.name} breakfast`} description="Compare today's offer with the proposal" className="staff-task-dialog breakfast-dialog"
+  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={`${type.name} breakfast`} description="Current and proposed offers" className="staff-task-dialog breakfast-dialog"
     footer={<div className="staff-task-actions">{onDecide ? <><button type="button" className="btn btn-soft" disabled={busy} onClick={() => run(() => onDecide(offer, false))}>Decline</button>{gap && <button type="button" className="btn btn-soft" disabled={busy} onClick={onFix}>Fix the dates</button>}<button type="button" className="btn btn-accent" disabled={busy} onClick={() => run(() => onDecide(offer, true))}>{busy ? "Saving…" : gap ? "Publish anyway" : "Publish offer"}</button></>
       : <button type="button" className="btn btn-accent" onClick={onClose}>Close</button>}</div>}>
     <div className="breakfast breakfast-sheet">{error && <p className="breakfast-failed" role="alert"><CircleAlert size={16} aria-hidden />{error}</p>}
-      {!onDecide && <p className="breakfast-keep">Waiting for the Owner or an Admin to publish it.</p>}<Impact today={today} live={live} after={offer} />
-      <div className="breakfast-compare"><div className="breakfast-row breakfast-head"><span /><Ruler start={today} stay={stay} setStay={setStay} /></div>
-        <div className="breakfast-row"><div className="breakfast-facts"><span>Now</span>{facts(live)}</div><Strip offer={live} start={today} stay={stay} label={`Now: ${headline(live)}`} /></div>
-        <div className="breakfast-row"><div className="breakfast-facts"><span>After</span>{facts(offer)}</div><Strip offer={offer} start={today} stay={stay} label={`After: ${headline(offer)}`} /></div></div>
-      <h4>What a guest sees while booking <span aria-live="polite">Check in {weekDay(checkIn)}, {plural(stay.nights, "night")}</span></h4>
-      <div className="breakfast-pair"><GuestCard title="Now" type={type} offer={live} start={today} stay={stay} /><ArrowRight size={20} aria-hidden /><GuestCard title="After" type={type} offer={offer} start={today} stay={stay} /></div></div></Modal>;
+      {!onDecide && <p className="breakfast-keep">Waiting for Owner or Admin approval.</p>}<Impact today={today} live={live} after={offer} />
+      <div className="breakfast-compare"><div className="breakfast-row breakfast-head"><span /><Ruler start={start} stay={stay} setStay={setStay} /></div>
+        <div className="breakfast-row"><div className="breakfast-facts"><span>Now</span>{facts(live)}</div><Strip offer={live} start={start} stay={stay} label={`Now: ${headline(live)}`} /></div>
+        <div className="breakfast-row"><div className="breakfast-facts"><span>After</span>{facts(offer)}</div><Strip offer={offer} start={start} stay={stay} label={`After: ${headline(offer)}`} /></div></div>
+      <h4>Guest preview <span aria-live="polite">{weekDay(checkIn)} · {plural(stay.nights, "night")}</span></h4>
+      <div className="breakfast-pair"><GuestCard title="Now" type={type} offer={live} start={start} stay={stay} /><ArrowRight size={20} aria-hidden /><GuestCard title="After" type={type} offer={offer} start={start} stay={stay} /></div></div></Modal>;
 }
 
-function Editor({ title, initial, offers, rooms: roomTypes, canPublish, today, stay, onClose, onSave }: { rooms: RoomType[]; canPublish: boolean; title: string; initial: Draft; offers: Offer[]; today: string; stay: Stay; onClose: () => void; onSave: (d: Draft, publish: boolean) => Promise<void> }) {
+function Editor({ title, initial, offers, rooms: roomTypes, canPublish, today, start, stay, onClose, onSave }: { rooms: RoomType[]; canPublish: boolean; title: string; initial: Draft; offers: Offer[]; today: string; start: string; stay: Stay; onClose: () => void; onSave: (d: Draft, publish: boolean) => Promise<void> }) {
   const [d, setDraft] = useState(initial), [tried, setTried] = useState(false), [run, busy, error] = useSaving(), form = useRef<HTMLFormElement>(null);
   const set = (change: Partial<Draft>) => setDraft({ ...d, ...change });
   const type = roomTypes.find(t => t.id === d.types[0])!, live = offers.find(o => o.room_type_id === type.id && o.status === "published"), off = d.mode === "off";
@@ -216,7 +217,7 @@ function Editor({ title, initial, offers, rooms: roomTypes, canPublish, today, s
   const wrong = (key: keyof typeof errors) => tried && errors[key] ? <em role="alert"><CircleAlert size={14} aria-hidden />{errors[key]}</em> : null, bad = (key: keyof typeof errors) => tried && !!errors[key] || undefined;
   const others = roomTypes.filter(t => t.id !== type.id);
   return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={title} description={type.name} className="staff-task-dialog breakfast-dialog"
-    footer={<div className="staff-task-actions"><button type="button" className="btn btn-soft breakfast-cancel" disabled={busy} onClick={onClose}>Cancel</button><button type="button" className={canPublish ? "btn btn-soft" : "btn btn-accent"} disabled={busy} onClick={() => submit(false)}>{busy && !canPublish ? "Saving…" : "Save for review"}</button>{canPublish && <button type="button" className="btn btn-accent" disabled={busy} onClick={() => submit(true)}>{busy ? "Saving…" : "Publish now"}</button>}</div>}>
+    footer={<div className="staff-task-actions"><ModalCloseButton disabled={busy}>Cancel</ModalCloseButton><button type="button" className={canPublish ? "btn btn-soft" : "btn btn-accent"} disabled={busy} onClick={() => submit(false)}>{busy && !canPublish ? "Saving…" : "Save for review"}</button>{canPublish && <button type="button" className="btn btn-accent" disabled={busy} onClick={() => submit(true)}>{busy ? "Saving…" : "Publish now"}</button>}</div>}>
     <div className="breakfast breakfast-sheet breakfast-editor"><form ref={form} onSubmit={e => { e.preventDefault(); submit(false); }}>
       {error && <p className="breakfast-failed" role="alert"><CircleAlert size={16} aria-hidden />{error}</p>}
       <fieldset className="breakfast-modes"><legend>What do guests get?</legend>{([["optional", "Paid extra", "Guests choose it"], ["included", "Included", "Part of the rate"], ["off", "None", "Room only"]] as const).map(([mode, name, hint]) =>
@@ -225,7 +226,7 @@ function Editor({ title, initial, offers, rooms: roomTypes, canPublish, today, s
       {!off && <><div className="breakfast-two"><label>First morning<input type="date" value={d.first} aria-invalid={bad("dates")} onChange={e => set({ first: e.target.value })} /></label><label>Last morning<input type="date" value={d.last} aria-invalid={bad("dates")} onChange={e => set({ last: e.target.value })} /></label>
         <div className="breakfast-quick" role="group" aria-label="Last morning shortcuts">{[["1 month", 30], ["3 months", 90], ["6 months", 180]].map(([name, days]) => { const last = shiftDate(d.first || today, days as number); return <button type="button" key={name} aria-pressed={d.last === last} onClick={() => set({ last })}>{name}</button>; })}</div>{wrong("dates")}</div>
         <div className="breakfast-two"><label>Opens<input type="time" value={d.start} aria-invalid={bad("hours")} onChange={e => set({ start: e.target.value })} /></label><label>Closes<input type="time" value={d.end} aria-invalid={bad("hours")} onChange={e => set({ end: e.target.value })} /></label>{wrong("hours")}</div>
-        <label>Where<input maxLength={100} list="breakfast-venues" value={d.venue} aria-invalid={bad("venue")} onChange={e => set({ venue: e.target.value })} />{wrong("venue")}<datalist id="breakfast-venues">{[...new Set(offers.filter(o => o.mode !== "off").map(o => o.venue))].map(v => <option key={v} value={v} />)}</datalist></label></>}
-      {others.length > 0 && <fieldset className="breakfast-also"><legend>Use the same for</legend>{others.map(t => { const busy = offers.some(o => o.room_type_id === t.id && o.status === "pending"); return <label key={t.id}><input type="checkbox" disabled={busy} checked={d.types.includes(t.id)} onChange={e => set({ types: e.target.checked ? [...d.types, t.id] : d.types.filter(id => id !== t.id) })} /><span>{t.name}{busy && <small>Proposal waiting</small>}</span></label>; })}</fieldset>}</form>
-      <aside><Impact today={today} live={live} after={preview} /><GuestCard title="What a guest sees" type={type} offer={preview} start={today} stay={stay} /></aside></div></Modal>;
+        <label>Venue<input maxLength={100} list="breakfast-venues" value={d.venue} aria-invalid={bad("venue")} onChange={e => set({ venue: e.target.value })} />{wrong("venue")}<datalist id="breakfast-venues">{[...new Set(offers.filter(o => o.mode !== "off").map(o => o.venue))].map(v => <option key={v} value={v} />)}</datalist></label></>}
+      {others.length > 0 && <fieldset className="breakfast-also"><legend>Also apply to</legend>{others.map(t => { const busy = offers.some(o => o.room_type_id === t.id && o.status === "pending"); return <label key={t.id}><input type="checkbox" disabled={busy} checked={d.types.includes(t.id)} onChange={e => set({ types: e.target.checked ? [...d.types, t.id] : d.types.filter(id => id !== t.id) })} /><span>{t.name}{busy && <small>Proposal waiting</small>}</span></label>; })}</fieldset>}</form>
+      <aside><Impact today={today} live={live} after={preview} /><GuestCard title="Guest preview" type={type} offer={preview} start={start} stay={stay} /></aside></div></Modal>;
 }

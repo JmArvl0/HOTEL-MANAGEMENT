@@ -171,9 +171,9 @@ export default function RoomRosterPanel({ onClose, initialType, onOpenTypes }: R
 
   return (
     <>
-      {onOpenTypes ? directory : <Modal isOpen onClose={onClose} title="Manage physical rooms" size="xl" className={draft ? "rooms-config is-editing" : "rooms-config"}
-        description="Configuration changes are audited."
+      {onOpenTypes ? directory : <Modal isOpen onClose={onClose} title="Physical rooms" size="xl" className={draft ? "rooms-config is-editing" : "rooms-config"}
         footer={<div className="room-roster-foot">
+          <button type="button" className="btn btn-soft" onClick={onClose}>Close</button>
           <button type="button" className="btn btn-accent" onClick={openCreate} disabled={loading || selectable.length === 0}><Plus size={15}/> Add physical room</button>
         </div>}>
         {directory}
@@ -184,15 +184,13 @@ export default function RoomRosterPanel({ onClose, initialType, onOpenTypes }: R
       {draft && (
         <Modal isOpen className="room-config-edit" onClose={() => { if (!busy) closeEditor(); }} size="lg"
           aside={<>
-            <h3>Proposed configuration</h3>
+            <h3>Room preview</h3>
             <SideRoom top="Room" room={draft.number.trim()} line={draft.type} status={draft.active ? "Can be sold" : "Not for sale"} tone={draft.active ? "ok" : "bad"} />
             <ModalRows rows={[["Floor", draft.floor || "Not set"], draft.wing.trim() && ["Wing", draft.wing.trim()], draft.designation.trim() && ["Designation", draft.designation.trim()],
               ["Amenities", amenityView?.effective.length ?? 0]]} />
           </>}
-          title={reviewing ? "Review room " + draft.number : editing ? `Edit Room ${editing.number}` : "Add physical room"}
-          description={reviewing ? "Confirm the configuration before saving." : editing
-            ? "Changes apply after review."
-            : "New rooms enter the housekeeping workflow."}
+          title={reviewing ? "Review room " + draft.number : editing ? `Configure room ${editing.number}` : "Add physical room"}
+          description={reviewing || editing ? undefined : "New rooms enter housekeeping."}
           footer={<div className="form-actions">
             <button type="button" className="btn btn-soft" disabled={busy} onClick={() => {
               if (reviewing && !reloadRequired) { setReviewing(false); setSaveError(""); }
@@ -215,7 +213,7 @@ export default function RoomRosterPanel({ onClose, initialType, onOpenTypes }: R
                 <label htmlFor="pr-number" className="form-label">Room number {!editing && <span className="required">*</span>}</label>
                 {editing
                   ? <><p className="room-roster-fixed">{editing.number}</p><small className="muted">Room numbers are permanent.</small></>
-                  : <><input id="pr-number" maxLength={20} className="form-input" type="text" value={draft.number} onChange={(event) => set("number", event.target.value)} placeholder="101"/><small className="muted">Room numbers are permanent — choose carefully.</small></>}
+                  : <><input id="pr-number" maxLength={20} className="form-input" type="text" value={draft.number} onChange={(event) => set("number", event.target.value)} placeholder="101"/><small className="muted">Room numbers cannot be changed.</small></>}
               </div>
               <div className="form-field-wrapper">
                 <label htmlFor="pr-type" className="form-label">Room type <span className="required">*</span></label>
@@ -245,7 +243,7 @@ export default function RoomRosterPanel({ onClose, initialType, onOpenTypes }: R
                 <input type="checkbox" checked={draft.active} disabled={locked && !!editing?.administratively_active} onChange={(event) => set("active", event.target.checked)}/>
                 <span>Part of sellable inventory</span>
               </label>
-              <small className="muted">Clearing this retires the room from inventory. It is not a substitute for maintenance — report a work order for a room that is temporarily out of service.</small>
+              <small className="muted">Uncheck to retire this room. For temporary repairs, open a maintenance order.</small>
             </div>
             <fieldset className="form-field hs-amenities">
               <legend>Room amenities</legend>
@@ -271,7 +269,7 @@ export default function RoomRosterPanel({ onClose, initialType, onOpenTypes }: R
             <div className="form-field">
               <div className="form-field-wrapper">
                 <label htmlFor="pr-reason" className="form-label">Reason for change <span className="required">*</span></label>
-                <input id="pr-reason" maxLength={500} className="form-input" type="text" value={draft.reason} onChange={(event) => set("reason", event.target.value)} placeholder="Audited with every save"/>
+                <input id="pr-reason" maxLength={500} className="form-input" type="text" value={draft.reason} onChange={(event) => set("reason", event.target.value)} placeholder="What changed?"/>
                 <small className="muted">Required because changes to existing room configuration are audited.</small>
               </div>
             </div>

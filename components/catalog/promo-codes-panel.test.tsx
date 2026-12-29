@@ -14,28 +14,30 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const posts = () => fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
-const row = async (code: string) => (await screen.findByRole("heading", { name: new RegExp(`^${code}`) })).closest("li")!;
+const row = (code: string) => screen.findByRole("button", { name: new RegExp(`^${code}`) });
 
 describe("promo codes screen", () => {
   it("shows uses, discount given and status, with waiting codes first", async () => {
     render(<PromoCodesPanel role="owner" />);
-    const live = within(await row("LIVE20"));
-    expect(live.getByText("3 of 50")).toBeTruthy();
-    expect(live.getByText("20%")).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("1 promo code waits for approval");
-    expect(screen.getByText("Guests have saved ₱4,600.5 with codes so far.")).toBeTruthy();
-    expect(live.getByText("₱4,500.5")).toBeTruthy();
+    fireEvent.click(await row("LIVE20"));
+    const live = within(screen.getByRole("article", { name: "Promo details" }));
+    expect(live.getByText("3 of 50 uses")).toBeTruthy();
+    expect(live.getByText("20% off")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Promo codes");
+    expect(screen.getByText("₱4,600.5")).toBeTruthy();
+    expect(live.getByText("₱4,500.5 saved")).toBeTruthy();
     expect(screen.getAllByRole("listitem")[0].textContent).toContain("WAIT10");
-    fireEvent.click(screen.getByRole("button", { name: /^Ended/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Status" }));
+    fireEvent.click(screen.getByRole("option", { name: "Ended" }));
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
   });
   it("lets the Owner approve with a reason, and not create", async () => {
     render(<PromoCodesPanel role="owner" />);
-    const waiting = within(await row("WAIT10"));
+    expect((await row("WAIT10")).getAttribute("aria-pressed")).toBe("true");
     expect(screen.queryByRole("button", { name: "New promo code" })).toBeNull();
-    fireEvent.click(waiting.getByRole("button", { name: "Approve WAIT10" }));
+    fireEvent.click(screen.getByRole("button", { name: "Approve WAIT10" }));
     const dialog = within(await screen.findByRole("dialog"));
-    expect(dialog.getByText("20% off")).toBeTruthy();
+    expect(dialog.getByText("20% off the room charge")).toBeTruthy();
     expect(dialog.getByText("Low season")).toBeTruthy();
     fireEvent.change(dialog.getByRole("textbox"), { target: { value: "Good offer" } });
     fireEvent.submit(dialog.getByRole("textbox").closest("form") ?? dialog.getByRole("textbox"));
@@ -46,19 +48,25 @@ describe("promo codes screen", () => {
   });
   it("lets the Manager create and stop, but not approve", async () => {
     render(<PromoCodesPanel role="manager" />);
-    expect(within(await row("LIVE20")).getByRole("button", { name: "Stop LIVE20" })).toBeTruthy();
+    fireEvent.click(await row("LIVE20"));
+    expect(screen.getByRole("button", { name: "Stop LIVE20" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Approve/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "New promo code" }));
     const type = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
-    fireEvent.click(screen.getByRole("button", { name: "Send to the Owner" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review" }));
     expect(posts()).toHaveLength(0);
     expect(screen.getByLabelText(/^Code/).getAttribute("aria-invalid")).toBe("true");
-    type(/^Code/, "summer20"); type(/^Percent off/, "20"); type(/^Last day/, "2026-12-31"); type(/^Last night/, "2027-01-31"); type(/^Reason/, "Low season");
+    type(/^Code/, "summer20"); type(/^Percent off/, "20"); type(/^Book until/, "2026-12-31"); type(/^Last night/, "2027-01-31"); type(/^Reason/, "Low season");
     expect(screen.getByText(/20% off the room charge for all room types/, { selector: ".approval-form-summary" })).toBeTruthy();
     const result = within(screen.getByRole("region", { name: "What guests will get" }));
-    expect(result.getByText("SUMMER20")).toBeTruthy();
-    expect(result.getByText("₱10,000 room becomes ₱8,000")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Send to the Owner" }));
+    expect(result.getByText(/SUMMER20 · 20%/)).toBeTruthy();
+    expect(result.getByText(/₱10,000 becomes ₱8,000/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+    expect(posts()).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect((screen.getByLabelText(/^Code/) as HTMLInputElement).value).toBe("SUMMER20");
+    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send for approval" }));
     await waitFor(() => expect(posts()).toHaveLength(1));
     expect(JSON.parse(posts()[0][1].body)).toMatchObject({ code: "SUMMER20", discountType: "percent", roomTypeIds: [] });
   });
