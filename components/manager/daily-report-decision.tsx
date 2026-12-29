@@ -1,8 +1,8 @@
 "use client";
 
 import { useId, useRef, useState, type FormEvent } from "react";
-import { Modal } from "@/components/ui/Modal";
-import { ModalNote, ModalRows, SideTicket } from "@/components/ui/modal-parts";
+import { Modal, ModalCloseButton } from "@/components/ui/Modal";
+import { ModalAnswer, ModalNote, ModalRows } from "@/components/ui/modal-parts";
 import { cashMoney } from "@/lib/cash-shift-display";
 import { formatStayDate } from "@/lib/format";
 import { userMessage } from "@/lib/errors";
@@ -26,7 +26,7 @@ export function ReportDecisionDialog({ decision, report, onClose, onSave }: {
   // The marked lines travel in the note, so Front Desk sees where to look first.
   const fullNote = [marked.length ? `Check: ${marked.join(", ")}.` : "", note.trim()].filter(Boolean).join(" ");
   const ready = !returning || (Boolean(fullNote) && fullNote.length <= NOTE_LIMIT);
-  const title = returning ? "What needs fixing in this report?" : row ? "Acknowledge report"
+  const title = returning ? "Return for revision" : row ? "Acknowledge report"
     : report.supersedes ? "Resubmit report to Manager" : "Submit report to Manager";
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -43,24 +43,16 @@ export function ReportDecisionDialog({ decision, report, onClose, onSave }: {
   }
   return <Modal isOpen className="staff-task-dialog" title={title}
     description={formatStayDate(snapshot.reportDate) + " · " + (row?.submitted_by_name || "Front Desk")}
-    aside={returning ? <>
-      <h3>What Front Desk will see</h3>
-      <SideTicket to="Front Desk" level="Returned" tone="warn" text={fullNote} empty="Mark a line or write a note" from={formatStayDate(snapshot.reportDate)} />
-    </> : <>
-      <h3>Settled collections</h3>
-      <p className="modal-aside-value">{cashMoney(snapshot.collections.total)}</p>
-      <p>{row ? "This closes the review and keeps the submitted report on record." : "This saves a permanent copy of the report and sends it to the Manager for review."}</p>
-    </>}
     closeOnEscape={!busy} closeOnOverlayClick={false} showCloseButton={!busy} onClose={onClose}
     footer={<div className="staff-task-actions">
-      <button type="button" className="btn btn-secondary" disabled={busy} onClick={onClose}>Cancel</button>
+      <ModalCloseButton disabled={busy}>Cancel</ModalCloseButton>
       <button form={formId} type="submit" className="btn btn-primary" disabled={busy || !ready}>
         {busy ? "Saving…" : returning ? "Return report" : row ? "Acknowledge" : report.supersedes ? "Resubmit to Manager" : "Submit to Manager"}
       </button>
     </div>}>
     <form id={formId} className="modal-stack" onSubmit={submit}>
       {returning && lines.length > 0 && <fieldset className="dr-lines" disabled={busy}>
-        <legend>Mark the lines Front Desk should check</legend>
+        <legend>What should Front Desk check?</legend>
         {lines.map(([method, amount]) => {
           const name = reportLabel(method);
           return <label key={method} className="modal-check"><input type="checkbox" checked={marked.includes(name)}
@@ -68,12 +60,21 @@ export function ReportDecisionDialog({ decision, report, onClose, onSave }: {
             <span>{name}</span><span>{cashMoney(amount)}</span></label>;
         })}
       </fieldset>}
-      {!returning && <ModalRows rows={lines.map(([method, amount]) => [reportLabel(method), cashMoney(amount)])} />}
+      {!returning && <>
+        <ModalAnswer label="Settled collections" value={cashMoney(snapshot.collections.total)} />
+        <ModalRows rows={lines.map(([method, amount]) => [reportLabel(method), cashMoney(amount)])} />
+        <p>{row ? "This closes the review and keeps the report on file."
+          : report.supersedes ? "This sends a new version to the Manager. The original stays in history."
+          : "This saves a permanent copy and sends it to the Manager for review."}</p>
+      </>}
       {returning && <label className="modal-field">Note to Front Desk
         <textarea rows={3} maxLength={NOTE_LIMIT} disabled={busy} value={note}
-          placeholder="Describe what Front Desk should check" onChange={event => setNote(event.target.value)} />
-        <small>{fullNote.length > NOTE_LIMIT ? "Shorten the note." : marked.length ? `${marked.length} ${marked.length === 1 ? "line" : "lines"} marked. A note is optional.` : "Mark a line or write a note."} {fullNote.length}/{NOTE_LIMIT}</small>
+          aria-invalid={fullNote.length > NOTE_LIMIT} placeholder="Explain what needs correcting" onChange={event => setNote(event.target.value)} />
       </label>}
+      {returning && <ModalNote tone="warn" title="Front Desk will see">
+        {fullNote || (lines.length ? "Mark a line or add a note." : "Add a note before returning the report.")}
+      </ModalNote>}
+      {returning && fullNote.length > NOTE_LIMIT && <ModalNote tone="bad" role="alert">Shorten the message to 1,000 characters including marked lines.</ModalNote>}
       {error && <ModalNote tone="bad" role="alert">{error}</ModalNote>}
     </form>
   </Modal>;

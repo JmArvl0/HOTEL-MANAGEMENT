@@ -1,5 +1,13 @@
 # AI Session Handoff
 
+## Reports Trends and Audit Desk (2026-12-29)
+
+[[2026-12-29 - Reports Trends and Audit Desk]] is implemented locally on
+`codex/reports-trends-audit-desk` from `80966803`. Includes daily reports,
+Audit Timeline, Security events and the Admin password reset audit.
+Typecheck, changed-file lint, 5,069 tests, build and offline Edge checks passed.
+Prototypes and review files removed. Authenticated checks remain. No deployment.
+
 ## Shorter staff menus (2026-12-29)
 
 [[2026-12-29 - Shorter Staff Menus]] is merged from `claude/menu-97-to-71`.

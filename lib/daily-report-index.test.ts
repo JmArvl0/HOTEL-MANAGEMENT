@@ -18,16 +18,26 @@ beforeEach(() => { state.role = "front_desk"; state.read.mockReset(); });
 
 describe("Report history read paths", () => {
   it("reads lightweight batches past the server row limit and keeps the correct staff names", async () => {
-    const metadata = (id: string) => ({ id, status: "returned", submitter: { name: "Ana" }, reviewer: { name: "Ben" } });
+    const metadata = (id: string) => ({
+      id, status: "returned", submitter: { name: "Ana" }, reviewer: { name: "Ben" },
+      ...(id === "a" ? { collections_total: "1900.25", arrivals: "0", departures: "4" }
+        : id === "b" ? { collections_total: "", arrivals: "-1", departures: "1.5" } : {}),
+    });
     state.read.mockResolvedValueOnce(Response.json([metadata("a"), metadata("b")], { headers: { "Content-Range": "0-1/3" } }))
       .mockResolvedValueOnce(Response.json([metadata("c")]));
     const reply = await get("view=index");
     expect(reply.status).toBe(200);
     const { data } = await reply.json();
     expect(data.rows).toHaveLength(3);
-    expect(data.rows[2]).toEqual({ id: "c", status: "returned", submitted_by_name: "Ana", reviewed_by_name: "Ben" });
+    expect(data.rows[0].trend).toEqual({ collections: 1900.25, arrivals: 0, departures: 4 });
+    expect(data.rows[0]).not.toHaveProperty("collections_total");
+    expect(data.rows[1].trend).toEqual({ collections: null, arrivals: null, departures: null });
+    expect(data.rows[2]).toEqual({ id: "c", status: "returned", submitted_by_name: "Ana", reviewed_by_name: "Ben",
+      trend: { collections: null, arrivals: null, departures: null } });
     const [first, second] = state.read.mock.calls;
-    expect(first[0].searchParams.get("select")).not.toContain("snapshot");
+    expect(first[0].searchParams.get("select").split(",").filter((field: string) => field.includes("snapshot"))).toEqual([
+      "collections_total:snapshot->collections->>total", "arrivals:snapshot->reservations->>arrivals", "departures:snapshot->reservations->>departures",
+    ]);
     expect(first[0].searchParams.get("order")).toBe("submitted_at.desc,id.desc");
     expect(second[0].searchParams.get("offset")).toBe("2");
   });

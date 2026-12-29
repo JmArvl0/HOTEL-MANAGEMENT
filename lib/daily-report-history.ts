@@ -15,6 +15,7 @@ export type ReportEntry = {
   review_note: string | null;
   supersedes: string | null;
   version: number;
+  trend?: { collections: number | null; arrivals: number | null; departures: number | null };
 };
 export type ReportDocument = { snapshot: DailyReportSnapshot; row?: ReportEntry; supersedes?: string };
 export type ReportDecision = "submit" | "acknowledge" | "return";

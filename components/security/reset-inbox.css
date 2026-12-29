@@ -1,0 +1,60 @@
+.reset-audit .si-tools .haven-search-input { flex: 1 1 228px; max-width: 348px; }
+.reset-audit .si-result { font-size: 13px; }
+.reset-audit .si-entry { padding: 13px; }
+.reset-audit .si-entry:is([aria-expanded=true],[aria-current=true]) { background: var(--ha-wash); border-color: transparent; }
+.reset-audit .si-entry:is([aria-expanded=true],[aria-current=true]) strong { color: var(--ha-active); }
+.reset-audit .si-entry > svg { display: block; background: transparent; width: 16px; height: 16px; padding: 0; }
+.reset-audit .si-entry[aria-expanded=true] > svg { transform: rotate(180deg); }
+.reset-status, .reset-audit .ha-overview [data-state] {
+  --tone: var(--si-muted);
+  color: var(--tone);
+  background: color-mix(in srgb,var(--tone) 9%,var(--si-paper));
+}
+:is(.reset-status, .reset-audit .ha-overview svg)[data-state=failed] { --tone: var(--si-red); }
+:is(.reset-status, .reset-audit .ha-overview svg)[data-state=completed] { --tone: var(--si-green); }
+:is(.reset-status, .reset-audit .ha-overview svg)[data-state=otp_verified] { --tone: var(--si-blue); }
+.reset-audit .ha-overview svg { box-sizing: content-box; padding: 7px; border-radius: 10px; }
+.reset-status { display: inline-flex; gap: 5px; align-items: center; border-radius: 7px; padding: 5px 8px; font-size: 12px; font-weight: 620; white-space: nowrap; }
+.reset-detail { padding: 22px; overflow-wrap: anywhere; color: var(--si-fg); font-size: 14px; }
+.reset-sheet .reset-detail { padding: 0; }
+.reset-detail h2 { flex: 1 1 190px; min-width: 0; font-size: 20px; }
+.reset-detail ol { list-style: none; padding: 0; margin: 22px 0; }
+.reset-detail li { display: flex; position: relative; gap: 12px; align-items: flex-start; }
+.reset-detail li:not(:last-child) { padding-bottom: 19px; }
+.reset-detail li:not(:last-child)::after { content: ""; position: absolute; inset: 24px auto 4px 8px; width: 1px; background: var(--si-line); }
+.reset-detail li svg { flex: none; margin-top: 2px; color: var(--ha-active, var(--si-blue)); }
+.reset-detail :is(p,time,dt) { display: block; margin: 3px 0 0; font-size: 13px; color: var(--si-muted); }
+.reset-detail dl { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 14px; border-top: 1px solid var(--si-line); margin: 0; padding-top: 14px; }
+.reset-detail dd { margin: 0; font-weight: 600; }
+.reset-proof { margin-top: 17px; }
+.reset-photo { display: block; width: 100%; max-height: 55dvh; height: auto; object-fit: contain; border-radius: 10px; }
+.reset-proof .reset-photo { margin-top: 12px; }
+.ha-stream .reset-detail ol { margin-top: 0; }
+@container staff-inbox (min-width: 801px) {
+  .ha-stream .reset-detail ol { display: flex; justify-content: space-between; gap: 20px; }
+  .ha-stream .reset-detail li { max-width: 36%; padding-bottom: 0; }
+  .ha-stream .reset-detail li::after { display: none; }
+}
+@container staff-inbox (max-width: 760px) {
+  .reset-audit .ha-tools .ha-dates { flex-basis: 100%; }
+  .reset-audit .si-result { width: 100%; margin: 0; }
+}
+@container staff-inbox (max-width: 540px) {
+  .reset-audit .si-tools .haven-search-input { flex-basis: 100%; max-width: none; }
+  .reset-audit .si-tools .haven-select { flex: 1; max-width: none; }
+  .reset-audit .si-entry { padding: 12px 7px; gap: 6px; }
+  .reset-audit .si-copy strong { font-size: 14px; }
+  .reset-audit .reset-detail { padding: 18px 9px; }
+  .reset-audit .ha-dates .ha-presets { flex-basis: 100%; }
+  .reset-audit .ha-tools { gap: 8px; }
+  .reset-audit .ha-dates { display: contents; }
+  .reset-audit .ha-tools .si-options { flex: auto; justify-content: end; }
+  .reset-audit .ha-tools .si-button { padding-inline: 9px; font-size: 13px; }
+}
+@container staff-inbox (max-width: 367px) {
+  .reset-audit .ha-tools .si-options > button:first-child svg, .reset-audit .ha-dates .ha-custom svg { display: none; }
+  .reset-audit .ha-tools .si-button { padding-inline: 6px; }
+  .reset-audit .ha-tools .si-options { gap: 6px; }
+  .reset-audit .ha-tools .ha-refresh { min-width: 38px; }
+  .reset-audit .si-entry .reset-status svg { display: none; }
+}

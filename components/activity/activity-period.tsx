@@ -1,11 +1,21 @@
 import { useId, useState } from "react";
-import { CalendarDays, Pencil } from "lucide-react";
+import { CalendarDays, Columns2, ListTree, Pencil } from "lucide-react";
 import { CalendarPopover } from "@/components/ui/calendar-popover";
 import { CompactCalendar, offsetDate } from "@/components/ui/compact-calendar";
 import type { ActivityData, ActivityQuery } from "@/lib/activity";
 
-type Props = { data: Pick<ActivityData, "from" | "to" | "today" | "zone">; query: ActivityQuery; update: (patch: Partial<ActivityQuery>) => void };
-const periods = [["24h", "Last 24 hours"], ["7", "7 days"], ["30", "30 days"]];
+type Props = { data: Pick<ActivityData, "from" | "to" | "today" | "zone">; query: ActivityQuery; update: (patch: Partial<ActivityQuery>) => void; allDates?: boolean };
+const periods = [["24h", "24 hours"], ["7", "7 days"], ["30", "30 days"]];
+export type ActivityLayout = "desk" | "timeline";
+
+export function ActivityLayoutSwitch({ value, onChange }: {
+  value: ActivityLayout; onChange: (next: ActivityLayout) => void;
+}) {
+  return <div className="ha-options ha-layout" role="group" aria-label="Audit layout">
+    <button type="button" aria-pressed={value === "desk"} onClick={() => onChange("desk")}><Columns2 size={15} />Desk</button>
+    <button type="button" aria-pressed={value === "timeline"} onClick={() => onChange("timeline")}><ListTree size={15} />Timeline</button>
+  </div>;
+}
 const dateLabel = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
 
 function DateRange({ data, close, update, id }: Pick<Props, "data" | "update"> & { close: () => void; id: string }) {
@@ -74,18 +84,18 @@ function DateRange({ data, close, update, id }: Pick<Props, "data" | "update"> &
   </form>;
 }
 
-export function PeriodControls({ query, data, update }: Props) {
+export function PeriodControls({ query, data, update, allDates = false }: Props) {
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const id = useId();
   return <>
-    <div className="ha-options" role="group" aria-label="Activity period">
-      {periods.map(([period, name]) => <button key={period} aria-pressed={query.period === period}
+    <div className="ha-options ha-presets" role="group" aria-label="Activity period">
+      {(allDates ? [...periods, ["all", "All dates"]] : periods).map(([period, name]) => <button key={period} aria-pressed={query.period === period}
         onClick={() => { setAnchor(null); update({ period, from: "", to: "", asOf: "" }); }}>{name}</button>)}
-      <button aria-pressed={query.period === "custom"} aria-expanded={!!anchor} aria-controls={anchor ? id : undefined}
-        aria-haspopup="dialog" onClick={event => setAnchor(anchor ? null : event.currentTarget)}>
-        <CalendarDays size={15} />Custom
-      </button>
     </div>
+    <button className="si-button ha-custom" aria-pressed={query.period === "custom"} aria-expanded={!!anchor} aria-controls={anchor ? id : undefined}
+      aria-haspopup="dialog" onClick={event => setAnchor(anchor ? null : event.currentTarget)}>
+      <CalendarDays size={15} />Custom
+    </button>
     {anchor && <CalendarPopover anchor={anchor} label="Activity period" className="ha-period" keyboard onDismiss={() => setAnchor(null)}>
       <DateRange id={id} data={data} update={update} close={() => { setAnchor(null); anchor.focus({ preventScroll: true }); }} />
     </CalendarPopover>}

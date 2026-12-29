@@ -30,14 +30,6 @@ const rooms: RecordItem[] = [
   { id: "r3", number: "201", floor: 2, type: "Premier Suite", wing: "south", administrative_designation: null, administratively_active: true, status: "dirty", housekeeping: "cleaning" },
 ];
 
-const policy = {
-  id: "policy", key: "default", version: 3, updated_at: "2026-09-01T04:00:00Z",
-  hotel_timezone: "Asia/Manila", check_in_time: "14:00:00", check_out_time: "12:00:00", no_show_cutoff_time: "22:00:00",
-  minimum_booking_age: 18, valid_id_required: true,
-  cancellation_full_refund_days: 7, cancellation_partial_refund_days: 3, cancellation_partial_refund_basis_points: 3000,
-  self_service_modification_days: 2, early_check_in_allowed: false, housekeeping_inspection_required: true,
-};
-
 const roomCards = () => Array.from(document.querySelectorAll<HTMLElement>("article.hs-room"));
 // HavenSelect is a button + listbox (not a native select): open the trigger,
 // then click the option by its visible label.
@@ -117,7 +109,10 @@ describe("SecurityConfigView", () => {
   afterEach(() => { vi.unstubAllGlobals(); });
 
   it("renders sectional cards with per-card actions and no global save", () => {
-    render(<SecurityConfigView refresh={vi.fn()} onRecovery={vi.fn()} item={security} saveSession={() => {}} saveOtp={() => {}} notify={() => {}} />);
+    const onRecovery = vi.fn();
+    render(<SecurityConfigView refresh={vi.fn()} onRecovery={onRecovery} item={security} saveSession={() => {}} saveOtp={() => {}} notify={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Password reset audit" }));
+    expect(onRecovery).toHaveBeenCalledOnce();
     expect(screen.queryByRole("button", { name: /save security configuration/i })).toBeNull();
     expect(screen.getByRole("button", { name: /configure session settings/i })).toBeTruthy();
     expect(screen.getByRole("button", { name: /manage otp policy/i })).toBeTruthy();
@@ -257,6 +252,23 @@ describe("PasswordResetAuditView", () => {
     expect(triggerFor("Inspect selfie")).toBeTruthy();
     expect(document.body.innerHTML).not.toContain("recovery-selfies/");
     expect(document.body.innerHTML.match(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]/u)).toBeNull();
+  });
+
+  it("switches from the selected attempt to an expandable timeline without another ledger or photo request", async () => {
+    const requests = await inbox();
+    expect(triggerFor("Desk").getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(entries()[1]);
+    fireEvent.click(triggerFor("Timeline"));
+    expect(screen.queryByText("198.51.100.9")).toBeNull();
+    fireEvent.click(entries()[1]);
+    expect(entries()[1].getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByText("198.51.100.9")).toBeTruthy();
+    fireEvent.click(entries()[2]);
+    expect(screen.queryByText("198.51.100.9")).toBeNull();
+    expect(screen.getByText("Reset failed")).toBeTruthy();
+    fireEvent.click(triggerFor("Desk"));
+    expect(screen.getByRole("heading", { name: "cid@example.com" })).toBeTruthy();
+    expect(requests).toHaveBeenCalledTimes(1);
   });
 
   it("does not show legacy media actions when no photo exists", async () => {

@@ -44,22 +44,23 @@ function setup(rows: ReportEntry[] = []) {
 }
 const click = async (name: string | RegExp) => fireEvent.click(await screen.findByRole("button", { name }));
 const confirm = async (name: string) => fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name }));
-const show = (role: "front_desk" | "manager" | "owner" = "front_desk", initialDate = today) =>
+const show = (role: "front_desk" | "manager" | "owner" = "front_desk", initialDate = role === "front_desk" ? today : undefined) =>
   render(<FrontDeskReportsPanel role={role} initialDate={initialDate} />);
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe("Daily operations report", () => {
   it("filters the entire history and retains the selected page when closing details", async () => {
     const rows = Array.from({ length: 13 }, (_, i) => entry(i, i >= 10 ? { status: "returned", submitted_by_name: "Ben Tan" } : {}));
     const { fetch } = setup(rows);
     show();
+    await click("History");
     expect((await screen.findByRole("button", { name: /^Total reports/ })).textContent).toContain("13");
     expect(screen.getByRole("button", { name: /^Needs revision/ }).textContent).toContain("3");
     await click("Next page of reports");
     await click("View report Apr 9, 2026");
     await screen.findByText("₱3,400.00");
-    await click("Close report");
+    await click("History");
     expect(screen.getByText("Page 2 of 2")).toBeTruthy();
     await click(/^Needs revision/);
     expect(screen.getAllByRole("button", { name: /^View report/ })).toHaveLength(3);
@@ -68,13 +69,62 @@ describe("Daily operations report", () => {
     fireEvent.change(screen.getByLabelText("Search by submitting staff"), { target: { value: "ana" } });
     await screen.findByText("No matching reports");
     await click("Clear filters");
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it("charts only actual submissions and the selected preview, with no extra per-day queries", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(today + "T06:00:00Z"));
+    const { fetch } = setup([entry(0, { trend: { arrivals: 0, departures: 6, collections: 5200.15 } }), entry(1)]);
+    show();
+    await screen.findByRole("article", { name: "Report preview" });
+    const bars = within(screen.getByRole("group", { name: "collections by day" }));
+    expect(bars.getAllByRole("button")).toHaveLength(14);
+    const selected = bars.getByRole("button", { name: /Apr 20, 2026 · ₱3,400.25/ });
+    expect(selected.getAttribute("aria-pressed")).toBe("true");
+    expect(bars.getByRole("button", { name: /Apr 19, 2026 · ₱5,200.15/ })).toBeTruthy();
+    expect(bars.getByRole("button", { name: /Apr 18, 2026 · Unavailable/ })).toBeTruthy();
+    await click("Arrivals");
+    fireEvent.keyDown(selected, { key: "ArrowLeft" });
+    const previous = bars.getByRole("button", { name: /Apr 19, 2026 · 0/ });
+    expect(document.activeElement).toBe(previous);
     expect(fetch).toHaveBeenCalledTimes(2);
+    fireEvent.click(previous);
+    await screen.findByRole("article", { name: "Saved report" });
+    expect(fetch).toHaveBeenLastCalledWith("/api/front-desk/reports?record=record-0", expect.anything());
+    expect(screen.queryByRole("button", { name: "Submit to Manager" })).toBeNull();
+    await click("Departures");
+    expect(bars.getByRole("button", { name: /Apr 19, 2026 · 2/ })).toBeTruthy();
+  });
+
+  it("never calls the preview endpoint for an unsubmitted Owner day", async () => {
+    const { fetch } = setup([entry(0)]);
+    show("owner", "2026-04-18");
+    await screen.findByText("No Front Desk report submitted.");
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await click("View latest");
+    await screen.findByRole("article", { name: "Saved report" });
+    expect(fetch.mock.calls.some(([path]) => path.includes("?date="))).toBe(false);
+  });
+
+  it("opens the Manager digest for the chosen day and waits for explicit generation", async () => {
+    const { writes, fetch } = setup([entry(0)]);
+    show("manager", "2026-04-19");
+    await screen.findByRole("article", { name: "Saved report" });
+    await click("AI digest");
+    expect(writes).toHaveLength(0);
+    fetch.mockImplementationOnce(async () => Response.json({ data: {
+      executiveOverview: "Check incoming groups.", bottlenecks: [], actionPlan: [],
+    } }));
+    await confirm("Generate digest");
+    await screen.findByText("Check incoming groups.");
+    expect(fetch).toHaveBeenLastCalledWith("/api/ai/report-summary",
+      expect.objectContaining({ method: "POST", body: JSON.stringify({ date: "2026-04-19", mode: "digest" }) }));
   });
 
   it("shows centavos and discards the preview when its date changes", async () => {
     setup();
     show();
-    await click("Generate preview");
     await screen.findByText("-₱0.25");
     expect(screen.getByText("Shortage")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Submit to Manager" })).toBeTruthy();
@@ -86,14 +136,13 @@ describe("Daily operations report", () => {
   it("ignores a late response after the report date changes", async () => {
     const { fetch } = setup();
     show();
-    const button = await screen.findByRole("button", { name: "Generate preview" });
+    const button = await screen.findByRole("button", { name: "Refresh preview" });
     let finish!: (response: Response) => void;
     fetch.mockImplementationOnce(() => new Promise<Response>(resolve => { finish = resolve; }));
     fireEvent.click(button);
-    const signal = fetch.mock.calls[1][1]?.signal;
+    const signal = fetch.mock.calls[2][1]?.signal;
     fireEvent.change(screen.getByLabelText("Report date"), { target: { value: "2026-04-17" } });
     expect(signal?.aborted).toBe(true);
-    await click("Generate preview");
     await screen.findByRole("heading", { name: "Apr 17, 2026" });
     finish(Response.json({ data: snapshot(today) }));
     await click("Submit to Manager");
@@ -104,7 +153,6 @@ describe("Daily operations report", () => {
     const { writes, flags } = setup();
     flags.conflict = true;
     show();
-    await click("Generate preview");
     await click("Submit to Manager");
     await confirm("Submit to Manager");
     await screen.findByText(/activity changed/i);
@@ -129,17 +177,22 @@ describe("Daily operations report", () => {
     const older = entry(1, { status: "returned", review_note: "Check the shift" });
     setup([entry(0, { report_date: older.report_date, supersedes: older.id }), older]);
     show("front_desk", older.report_date);
-    await click("View submission");
+    await click(/^Review history/);
     await screen.findByText("Resubmitted");
     expect(screen.getByText("Check the shift")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^Needs revision/ }).textContent).toContain("0");
+    await click("View version 1");
+    await screen.findByText("Replaced");
+    expect(screen.getByText("Check the shift")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Prepare revision" })).toBeNull();
+    await click("History");
+    expect(screen.getByRole("button", { name: /^Needs revision/ }).textContent).toContain("0");
+    await click(/^Replaced/);
+    expect(screen.getAllByRole("button", { name: /^View report/ })).toHaveLength(1);
   });
 
   it.each(["return", "acknowledge"])("keeps the Manager's %s decision versioned", async decision => {
     const { writes } = setup([entry(0)]);
     show("manager");
-    await click("View report Apr 19, 2026");
     await click(decision === "return" ? "Return for revision" : "Acknowledge");
     const modal = within(await screen.findByRole("dialog"));
     if (decision === "return") {
@@ -154,10 +207,13 @@ describe("Daily operations report", () => {
   it("returns a report with the lines the Manager marked", async () => {
     const { writes } = setup([entry(0)]);
     show("manager");
-    await click("View report Apr 19, 2026");
     await click("Return for revision");
     const modal = within(await screen.findByRole("dialog"));
     fireEvent.click(modal.getAllByRole("checkbox")[0]);
+    fireEvent.change(modal.getByRole("textbox"), { target: { value: "x".repeat(1000) } });
+    expect(modal.getByRole("alert").textContent).toContain("Shorten the message");
+    expect((modal.getByRole("button", { name: "Return report" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(modal.getByRole("textbox"), { target: { value: "" } });
     await confirm("Return report");
     await waitFor(() => expect(writes).toHaveLength(1));
     expect(writes[0]).toMatchObject({ decision: "return", note: expect.stringMatching(/^Check: .+\.$/) });
@@ -166,12 +222,11 @@ describe("Daily operations report", () => {
   it("keeps the Owner read-only and lets them browse saved reports", async () => {
     setup([entry(0), entry(1)]);
     show("owner");
-    await click("View report Apr 19, 2026");
-    await screen.findByText("Saved snapshot");
+    await screen.findByRole("article", { name: "Saved report" });
     await click("Next report");
     await screen.findByRole("heading", { name: "Apr 18, 2026" });
     expect(screen.queryByRole("button", { name: /Acknowledge$|Return for revision|Generate preview|Submit to Manager/ })).toBeNull();
-    expect(screen.queryByText(/AI Executive Digest/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /AI digest/ })).toBeNull();
   });
 
   it("does not show zero totals on a failed read or offer stale review actions", async () => {
@@ -184,7 +239,6 @@ describe("Daily operations report", () => {
     flags.failed = false;
     flags.stale = true;
     await click("Retry history");
-    await click("View report Apr 19, 2026");
     await screen.findByText(/This report changed/);
     expect(screen.queryByRole("button", { name: "Acknowledge" })).toBeNull();
   });

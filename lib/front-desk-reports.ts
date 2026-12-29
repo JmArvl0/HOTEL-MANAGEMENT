@@ -113,7 +113,16 @@ export async function buildDailyReport(date: string): Promise<DailyReportSnapsho
 
 export const REPORT_PAGE_SIZE = reportPageSize;
 
-// Fetch the small history index without snapshot JSON. Stable ordering keeps
+// PostgREST returns ->> as text. An absent historical figure is a gap, even
+// when the neighbouring days contain real zeroes.
+function snapshotNumber(value: unknown, count = false): number | null {
+  if (typeof value !== "number" && (typeof value !== "string" || !/^-?\d+(?:\.\d+)?$/.test(value))) return null;
+  const n = Number(value);
+  if (!Number.isFinite(n) || (count && (!Number.isSafeInteger(n) || n < 0))) return null;
+  return n;
+}
+
+// Fetch only three frozen figures alongside the index. Stable ordering keeps
 // filters and revision chains independent of the ten-row presentation pages.
 export async function reportHistoryIndex(): Promise<ReportEntry[]> {
   if (!supabase) throw new Error("Reports unavailable");
@@ -122,7 +131,9 @@ export async function reportHistoryIndex(): Promise<ReportEntry[]> {
   let total: number | null = null;
   do {
     const result = await supabase.from("front_desk_reports")
-      .select("id,report_date,submitted_at,status,reviewed_at,review_note,supersedes,version,submitter:user_accounts!submitted_by(name),reviewer:user_accounts!reviewed_by(name)",
+      .select(`id,report_date,submitted_at,status,reviewed_at,review_note,supersedes,version,
+        submitter:user_accounts!submitted_by(name),reviewer:user_accounts!reviewed_by(name),
+        collections_total:snapshot->collections->>total,arrivals:snapshot->reservations->>arrivals,departures:snapshot->reservations->>departures`,
         total === null ? { count: "exact" } : {})
       .order("submitted_at", { ascending: false }).order("id", { ascending: false })
       .range(rows.length, rows.length + batch - 1);
@@ -130,10 +141,15 @@ export async function reportHistoryIndex(): Promise<ReportEntry[]> {
     total ??= result.count;
     if (total === null || (!result.data.length && rows.length < total)) throw new Error("Incomplete report history");
     for (const item of result.data) {
-      const { submitter, reviewer, ...row } = item;
+      const { submitter, reviewer, collections_total, arrivals, departures, ...row } = item;
       rows.push({
         ...row, submitted_by_name: (Array.isArray(submitter) ? submitter[0] : submitter)?.name ?? null,
         reviewed_by_name: (Array.isArray(reviewer) ? reviewer[0] : reviewer)?.name ?? null,
+        trend: {
+          collections: snapshotNumber(collections_total),
+          arrivals: snapshotNumber(arrivals, true),
+          departures: snapshotNumber(departures, true),
+        },
       });
     }
   } while (rows.length < total);

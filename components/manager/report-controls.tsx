@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type PointerEvent } from "react";
-import { ArrowLeft, ArrowRight, Minus, Plus } from "lucide-react";
+import { ArrowLeft, ArrowRight, FileSpreadsheet, Minus, Plus, Printer } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { CompactCalendar } from "@/components/ui/compact-calendar";
 import { ModalAction, ModalNote, ModalRows } from "@/components/ui/modal-parts";
@@ -67,17 +67,17 @@ export function ReportFilters({ data, applied, close, apply }: Props & { apply: 
     </label>;
   }
 
-  return <Modal isOpen title="Which days do you want to see?" onClose={close} className="rf-dialog" size="xl"
+  return <Modal isOpen title="Report filters" confirmDiscard={false} onClose={close} className="rf-dialog" size="xl"
     footer={<div className="btn-row">
       <button type="button" className="btn btn-secondary" onClick={() => {
-        const week = reportPresets(last)[1].period;
-        jump(week);
-        setDraft({ ...week, roomType: "", source: "" });
+        const range = { from: shiftDate(last, -29), through: last };
+        jump(range);
+        setDraft({ ...range, roomType: "", source: "" });
       }}>Reset</button>
+      <button type="button" className="btn btn-soft" onClick={close}>Cancel</button>
       <button type="submit" className="btn btn-primary" form={id}>Show {days === 1 ? "1 day" : `${days} days`}</button>
     </div>}
     aside={<>
-      <p>Your report</p>
       <p className="modal-aside-value">{days === 1 ? "1 day" : `${days} days`}</p>
       <p aria-live="polite">{period(draft)}</p>
       <div className="rf-shift">
@@ -87,7 +87,7 @@ export function ReportFilters({ data, applied, close, apply }: Props & { apply: 
       <ModalRows rows={[["Compared with", period(previousPeriod(draft))]]} />
       {field("roomType", "Room type", data.choices.types, "All room types")}
       {field("source", "Booking source", data.choices.sources, "All booking sources")}
-      <p>These two apply to bookings and rooms only.</p>
+      <p>Room and source filters apply only to Bookings &amp; rooms.</p>
     </>}>
     <form id={id} className="modal-stack" onSubmit={event => { event.preventDefault(); apply(draft); }}>
       <div className="modal-chips rf-presets" role="group" aria-label="Quick periods">
@@ -95,8 +95,8 @@ export function ReportFilters({ data, applied, close, apply }: Props & { apply: 
           aria-pressed={item.period.from === draft.from && item.period.through === draft.through}>{item.label}</button>)}
       </div>
       <div className="rf-ends">{end("from", "From")}{end("through", "Through")}</div>
-      <p className="rf-hint" role="status">{limited ? "A report can cover 90 days at most."
-        : anchor ? "Now tap the last day." : "Tap the first day, then the last. You can also drag across the days."}</p>
+      <p className="rf-hint" role="status">{limited ? "Maximum range is 90 days."
+        : anchor ? "Now tap the last day." : "Select a start and end date, or drag across days."}</p>
       <div className="rf-months" onPointerDown={event => { drag.current = event.pointerType === "mouse" ? pickedDay(event) ?? null : null; }}
         onPointerOver={event => {
           const date = drag.current && event.buttons === 1 ? pickedDay(event) : undefined;
@@ -111,16 +111,16 @@ export function ReportFilters({ data, applied, close, apply }: Props & { apply: 
 
 export function ReportExport({ data, applied, close }: Props) {
   const complete = data.current.closedDays === data.current.expected && data.prior.closedDays === data.prior.expected;
-  return <Modal isOpen title="What will you do with it?" onClose={close} size="sm"
+  return <Modal isOpen title="Export report" onClose={close} size="sm"
     description={period(data.range) + " vs " + period(data.previous)}>
     <div className="modal-stack">
       <div className="modal-actions">
-        <ModalAction primary title="Share or print it" hint="PDF with the selected chart" end="PDF"
+        <ModalAction primary title="Print or save as PDF" hint="Chart, breakdowns and daily figures" end={<Printer size={19} />}
           onClick={() => { close(); requestAnimationFrame(() => window.print()); }} />
-        <ModalAction title="Work with the numbers" hint="Every figure, opens in Excel" end="CSV"
+        <ModalAction title="Download CSV" hint="Both periods and all breakdowns" end={<FileSpreadsheet size={19} />}
           onClick={() => { downloadReport(data, applied); close(); }} />
       </div>
-      <ModalNote tone={complete ? undefined : "warn"} title={complete ? "All night audits are in" : "Some night audits are missing"}>
+      <ModalNote tone={complete ? undefined : "warn"} title={complete ? "All nights audited" : "Missing night audits"}>
         {data.current.closedDays} of {data.current.expected} days, and {data.prior.closedDays} of {data.prior.expected} in the previous period.
       </ModalNote>
       <ModalRows rows={[["Bookings and rooms", scope(applied)], ["Generated", generated(data)]]} />

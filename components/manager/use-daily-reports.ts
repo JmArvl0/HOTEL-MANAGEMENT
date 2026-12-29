@@ -57,9 +57,9 @@ export function useDailyReports() {
     void load(refreshing.current.signal);
   }
 
-  async function open(target: Selection) {
+  async function open(target: Selection, preserveNotice = false) {
     close();
-    setNotice(undefined);
+    if (!preserveNotice) setNotice(undefined);
     const controller = new AbortController();
     reading.current = controller;
     setActive({ target });

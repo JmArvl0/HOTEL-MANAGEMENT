@@ -9,7 +9,7 @@ const migration = readFileSync("supabase/migrations/20260912010000_front_desk_re
 const submitRoute = readFileSync("app/api/front-desk/reports/route.ts", "utf8");
 const reviewRoute = readFileSync("app/api/front-desk/reports/[id]/review/route.ts", "utf8");
 const dashboard = managerDashboardSource();
-const performanceReports = readFileSync("components/manager/performance-reports.tsx", "utf8");
+const performanceReports = readFileSync("components/manager/report-controls.tsx", "utf8");
 const transportationPanel = readFileSync("components/manager/transportation-panel.tsx", "utf8");
 const reportsPanel = readFileSync("components/manager/front-desk-reports-panel.tsx", "utf8");
 const cashMigration = readFileSync("supabase/migrations/20260913010000_cash_payment_internal_reference.sql", "utf8");
@@ -146,19 +146,20 @@ describe("cash payment collection", () => {
   });});
 
 describe("centralized reporting replaces scattered module exports", () => {
-  it("uses the shared print option on Reports without scattering actions across data modules", () => {
+  it("uses the central print option on Reports without scattering actions across data modules", () => {
     expect(dashboard.match(/window\.print/g)?.length ?? 0).toBe(0);
-    expect(performanceReports).toContain("actions={[printDownload]}");
+    expect(performanceReports).toContain("Print or save as PDF");
+    expect(performanceReports).toContain("window.print()");
     expect(transportationPanel).not.toContain("window.print");
   });
   it("keeps the legitimate document downloads", () => {
     expect(dashboard).toContain('generateDocument({documentType:"receipt"');
     expect(dashboard).toContain('generateDocument({documentType:"folio"');
   });
-  it("gives Front Desk the Reports page and states that Export never submits", () => {
+  it("gives Front Desk the Reports page with distinct download and submit actions", () => {
     expect(readFileSync("config/role-navigation.ts", "utf8")).toContain('roles: ["manager", "front_desk"]');
     expect(dashboard).toContain("FrontDeskReportsPanel");
-    expect(reportsPanel).toContain("Submit the current preview for Manager review");
+    expect(reportsPanel).toContain("Download daily operations report");
     expect(reportsPanel).toContain("Submit to Manager");
   });
 });

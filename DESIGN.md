@@ -38,10 +38,13 @@ date or explains when earlier records are missing.
 a ranked decision list beside department queues, a single daily agenda and the
 seven-night planner. Haven Executive separates Owner decisions,
 business performance and the current operating board.
-Haven Reports pairs four selectable performance cards with a keyboard-accessible
-chart and day inspector. Compare solid selected and dashed previous periods with
-exact values, visible gaps and separate coverage counts. Keep service, maintenance
-and forecast accuracy hotel-wide. Only bookings and room types use the extra filters.
+Reports and Executive Reports open Trends. Pair seven selectable measures and
+their small trend lines with one interactive chart. Keep the measures in a
+scrollable strip on small screens. Compare the selected line or bars with a dashed
+previous period. Use arrow keys to inspect exact values and open a day or week.
+Keep missing values as gaps and show the coverage of each period. Separate
+booked and recorded occupancy. Keep service, maintenance and forecast accuracy
+hotel-wide. Only bookings and room types use the extra filters.
 Use a centered task dialog on desktop and the shared bottom sheet on phones.
 These surfaces reuse staff light and dark tokens and tabular figures.
 
@@ -398,14 +401,15 @@ all widths. Retain a selection during refresh while it still matches.
 Confirm one action at a time with the relevant figures and any required
 reason or replacement room. Separate guest acceptance and execution.
 
-**Daily Operations Report (2K).** Use the compact workload cards as the single
-status selector across report history. Pair Today, Yesterday and the selected hotel
+**Daily operations.** Show two weeks of selectable bars for collections, arrivals
+or departures. Distinguish no submission, a missing figure and a real zero.
+Keep status counts and filters in History. Pair Today, Yesterday and the selected
 date with the next Front Desk action. Show the exact collections, arrivals,
 departures and signed cash variance before method and shift details. Distinguish
 missing cash figures from balanced counts. Keep rooms at generation separate from
 activity during the hotel day. Print all breakdowns, including collapsed ones.
-Use expandable desktop rows and phone date cards with one focused report and
-previous/next controls. Retain search, date range and pagination. Show Manager
+Open a saved version in the same reader as the selected day. Retain search,
+date range, pagination and previous/next controls. Show Manager
 notes and revision history with the saved version. Use the shared staff task
 dialog for submissions and review decisions. Owner has read-only access.
 
@@ -846,9 +850,12 @@ hint, 13–14px padding — dense enough to read as a snapshot above a table.
   row with equal columns. ≤1000px → 2 columns, with an odd last card spanning the full row
   so nothing dangles; ≤480px → 1 column. Zero is a valid value and renders; the workspace
   loading gate means no false zeros while fetching.
-- **Haven Activity (2W)** shares the read-only Audit trail and Security events screens
-  between Owner and Admin. Keep full-period cards separate from the filtered timeline
-  and selected interval. Default to Breakdown, with an interactive legend and distinct
+- **Haven Activity** shares read-only Audit trail and Security events between Owner
+  and Admin. Desk opens a list beside one selected event. On narrow screens open
+  the details in a sheet. Timeline groups expandable rows by hotel date and
+  shows the chart. Desk can also reveal it without leaving the selected event.
+  Keep full-period counts separate from the filtered timeline and selected interval.
+  Default to Breakdown, with an interactive legend and distinct
   line patterns for the permitted categories. Keep curves within measured counts.
   Total activity combines the filtered series. Compare shows one metric across
   adjacent periods on a shared scale. Place a thin guide behind the curves and show
@@ -857,14 +864,15 @@ hint, 13–14px padding — dense enough to read as a snapshot above a table.
   Open Custom beside its trigger with the shared compact calendar. Select one day
   or pick two dates in either order. Limit the inclusive range to 31 hotel days.
   Keep direct entry behind the pencil and commit only on Apply dates.
-  Use desktop Inbox and mobile Focus for the current period only.
+  Keep the event list in the current period even when comparing earlier counts.
   Keep before and after values together. Distinguish failed attempts from verified
   attribution, missing evidence from unchanged fields and unavailable reads from zero.
 - **Haven Security (2Y)** pairs the selectable sign-in steps with dated mail
   checks. Show the next action when delivery needs attention. Use the same
   before/after table for reviewing a policy and reading its history. Recovery
-  uses the Activity date picker, status totals and a paged Inbox with one
-  attempt in focus on mobile. Keep absent evidence distinct from failure.
+  uses the Activity date picker, status totals and the same Desk and Timeline
+  controls. Show request, verification and completion separately. Inspect a
+  recorded photo only on demand. Keep absent evidence distinct from failure.
 - **Haven Access (2X)** gives Admin and Owner one searchable directory with scoped
   workload buttons, an Inbox on desktop and one focused profile on mobile. Keep
   the account identity, access state and consequences next to each action. Show
@@ -926,27 +934,24 @@ Radix/shadcn — banned in `docs/ui-motion-guidelines.md`).
   exactly such an input — a native `<input type="time">` beside Nationality,
   the same control as Pickup time under Need a ride.
 
-## 12. Performance reports surface (staff Reports section)
+## 12. Reports and Executive Reports
 
-`PerformanceReports` (`components/manager/performance-reports.tsx`, styles in
-the report block of `app/staff-theme.css` — dark and `.theme-light`
-mirrors) is the analytics half of the Reports section; the immutable daily
-operations-report review (`FrontDeskReportsPanel`) renders below it as a
-visually distinct second workflow, never a competing page header.
+`HotelReports` in `components/manager/analytical-report-panel.tsx` is the shared
+Manager and Owner entry. Use one title and the Performance and Daily operations
+switch. Front Desk goes straight to `FrontDeskReportsPanel`. Notifications and
+shift close-out can open a particular daily report directly.
 
-- **Header + decision KPIs.** One `page-title` row (eyebrow, title, plain-language
-  subtitle, and the shared Download menu with Print / Save as PDF) followed by
-  exactly three KPI cards: money (role-aware label/figure),
-  average occupancy with seven-day point change, operational readiness. Same
-  card grammar as `ModuleSummaryCards` (label / strong value / hint / icon
-  chip); numbers derive from the existing `DashboardData` payload only.
-- **Chart + evidence + inventory.** The seven-day occupancy `AreaChart`
-  carries a `role="img"` summary label and a `<details>` data-table fallback
-  with the same values; the room-status aside renders share bars from
-  `roomMix` colors with per-slice percentages. Print CSS keeps the 3-column
-  KPI row and hides the data-table disclosure.
-- **Responsive.** 3→1 KPI columns ≤760px, analysis grid 1.65fr/.75fr → 1fr
-  ≤1050px, room-status list 2→1 columns; figures use tabular numerals.
+- **Performance.** Keep the date presets, filter scope and export together.
+  Let the user select a measure, point or week and inspect the contributing days.
+  A saved day links to its exact version. Returning from a daily report or
+  forecast accuracy restores the chart selection. The Daily figures tables
+  provide the underlying values for both periods.
+- **Breakdowns.** Open bookings and rooms, service, recurring maintenance and
+  forecast accuracy on demand. Show booking filters only where they apply.
+  Include the applied filters, coverage and both periods in exports.
+- **Review.** Keep submit, acknowledge and return actions separate from
+  downloading. A revision preserves the old snapshot and the reviewer's note.
+  Keep Manager review and Front Desk submission controls out of Owner views.
 
 ## 13. Known-open items
 

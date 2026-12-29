@@ -1,13 +1,14 @@
 "use client";
 
 import { ArrowLeft } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { familyOf, type MenuFamilies } from "@/config/menu-families";
 import { SlidingRail } from "./sliding-rail";
 
 /** The pages that share one menu entry. It continues the top bar, above the page and its own controls. */
-export function PageTabs<K extends string>({ families, page, nameOf, onOpen }: {
+export function PageTabs<K extends string>({ families, page, nameOf, onOpen, icons }: {
   families: MenuFamilies<K>; page: K; nameOf: (page: K) => string | undefined; onOpen: (page: K) => void;
+  icons?: Partial<Record<K, ReactNode>>;
 }) {
   const bar = useRef<HTMLElement>(null);
   const shown = useRef(page);
@@ -32,7 +33,7 @@ export function PageTabs<K extends string>({ families, page, nameOf, onOpen }: {
   return <nav ref={bar} className="page-tabs" aria-label={`${name} pages`}>
     <SlidingRail active={current} className="page-tabs-rail" markerClass="page-tabs-marker">
       {family.tabs.map(([tab, title]) => <button key={tab} type="button" aria-current={tab === current ? "page" : undefined}
-        onClick={() => onOpen(tab)}>{title}</button>)}
+        onClick={() => onOpen(tab)}>{icons?.[tab]}{title}</button>)}
     </SlidingRail>
   </nav>;
 }

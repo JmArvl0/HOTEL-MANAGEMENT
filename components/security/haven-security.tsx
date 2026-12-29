@@ -159,7 +159,7 @@ export function SecurityConfigView({ item, saveSession, saveOtp, notify, onRecov
   return <section className="si-workspace hsec" aria-label="Haven Security">
     <div className="si-title"><div><small>Haven Security · System Administration</small><h1>Security configuration</h1></div>
       <div className="si-options"><button className="si-button" onClick={refresh}><RefreshCw size={15} />Refresh</button>
-        <button className="si-button primary" onClick={onRecovery}><ListRestart size={16} />Recovery inbox</button></div>
+        <button className="si-button primary" onClick={onRecovery}><KeyRound size={16} />Password reset audit</button></div>
     </div>
     <ModuleSummaryCards layout="workload" ariaLabel="Security summary" activeQueue={stage === 1 ? "otp" : stage === 2 ? "session" : ""}
       onSelect={value => {
