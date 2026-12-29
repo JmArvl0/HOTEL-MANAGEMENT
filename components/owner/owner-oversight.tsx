@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BedDouble, Bell, Boxes, Brush, Building2, Clock3, DoorClosed, RefreshCw, SlidersHorizontal, Wrench } from "lucide-react";
+import { ArrowUpRight, ChevronRight, Map as FloorPlan, Radio, BedDouble, Bell, Boxes, Brush, Building2, Clock3, DoorClosed, RefreshCw, SlidersHorizontal, Wrench } from "lucide-react";
 import { ModuleSummaryCards } from "@/components/manager/module-summary-cards";
 import { CareSwitch, useCarePhone, type CareView } from "@/components/manager/housekeeping-views";
 import { HavenSearchInput } from "@/components/ui/haven-data-controls";
@@ -9,13 +9,15 @@ import { HavenSelect } from "@/components/ui/haven-select";
 import { Modal } from "@/components/ui/Modal";
 import { TablePagination, useTablePagination } from "@/components/ui/table-pagination";
 import { departments, type Department, type OversightData, type ReviewItem } from "@/lib/owner-oversight";
-import { hotelDate, pesos } from "./executive-display";
+import { pesos } from "./executive-display";
 import { OwnerCareDetail, OwnerRoomCare } from "./owner-room-care";
 import { Equipment } from "@/components/maintenance/equipment";
 import { OwnerRepairs } from "./owner-repairs";
 import type { SupplyView } from "@/components/manager/supply-view-switch";
 import { ServiceArt } from "@/components/shared/service-art";
 import { OwnerRequests, OwnerStock } from "./owner-services";
+import { SlidingRail } from "@/components/ui/sliding-rail";
+import { OversightFloors, DepartmentFloors, roomState } from "./oversight-floors";
 import "./owner-oversight.css";
 
 const icons = { frontDesk: BedDouble, housekeeping: Brush, maintenance: Wrench, requests: Bell, stock: Boxes };
@@ -71,7 +73,7 @@ function matches(row: ReviewItem, scope: Scope) {
   }
 }
 
-function DepartmentMatrix({ items, selected, choose }: {
+function DepartmentSelector({ items, selected, choose }: {
   items: ReviewItem[]; selected: string; choose: (key: string) => void;
 }) {
   const groups = deptKeys.map(key => {
@@ -81,7 +83,7 @@ function DepartmentMatrix({ items, selected, choose }: {
       : countLabel(rows.length, { housekeeping: "open task", maintenance: "open order", requests: "open request item", stock: "low-stock item" }[key]);
     return { key, detail, count: rows.filter(row => row.attention).length };
   });
-  return <section className="si-box ho-matrix">
+  return <section className="si-box ho-teams">
     <header className="si-heading"><h2>Department health</h2><small>Needs attention</small></header>
     <div className="ho-desktop">
       {groups.map(({ key, detail, count }) => {
@@ -99,68 +101,124 @@ function DepartmentMatrix({ items, selected, choose }: {
   </section>;
 }
 
-function ReviewLine({ row, format }: { row: ReviewItem; format: Intl.DateTimeFormat }) {
+type Context = { linked: Map<string, ReviewItem[]>; format: Intl.DateTimeFormat; review: (row: ReviewItem) => void };
+const action = (row: ReviewItem) => row.queue === "rooms" ? "Review room" : row.queue === "arrivals" || row.queue === "departures"
+  ? "Review stay" : row.queue === "stock" ? "Review stock" : "Review issue";
+
+function Flag({ row }: { row: ReviewItem }) {
+  const label = severity(row) || (row.blocked ? "Blocked" : "");
+  return label ? <span className="ho-flag" data-critical={row.critical || row.blocked}>{label}</span> : null;
+}
+
+function ReviewLine({ row, format, summary = false }: { row: ReviewItem; format: Intl.DateTimeFormat; summary?: boolean }) {
+  const status = row.queue === "rooms" ? roomState(row) : readable(row.status);
   return <div className="ho-copy">
-    <strong>{row.room && "Room " + row.room + " · "}{readable(row.title)}</strong>
-    <small>{departments[row.department]} · {readable(row.status)}{row.detail && " · " + readable(row.detail)}</small>
-    {(row.created || row.due) && <small>{row.created && <span>Reported {format.format(new Date(row.created))}</span>}
-      {row.due != null && <span>Due {format.format(row.due)}</span>}</small>}
+    <strong>{!summary && row.room && "Room " + row.room + " · "}{readable(row.title)}</strong>
+    <small>{!summary && departments[row.department] + " · "}{status}{row.detail && " · " + readable(row.detail)}</small>
+    {(row.created || row.due != null) && <small>{row.created && <span>Reported {format.format(new Date(row.created))}</span>}
+      {row.due != null && <span>{row.overdue ? "Overdue since" : "Due"} {format.format(row.due)}</span>}</small>}
   </div>;
 }
 
-function RiskExplorer({ rows, scope, linked, format, reset, repairs, repairView, setRepairView, service, stock, stockView, setStockView }: {
-  service: boolean; stock: boolean; stockView: SupplyView; setStockView: (value: SupplyView) => void;
-  repairs: boolean; repairView: number; setRepairView: (value: number) => void;
-  rows: ReviewItem[]; scope: Scope; linked: Map<string, ReviewItem[]>; format: Intl.DateTimeFormat; reset: () => void;
-}) {
-  const [id, setId] = useState("");
-  const selected = rows.find(row => row.id === id);
-  const group = selected?.roomId ? linked.get(selected.roomId) : undefined;
+function Artwork({ row }: { row: ReviewItem }) {
+  if (row.queue === "maintenance") return <Equipment issue={row.title} className="ho-repair-art" />;
+  if (row.queue === "requests" || row.queue === "stock") return <ServiceArt kind={row.title}
+    fallback={row.queue === "stock" ? "package" : "bell"} className="ho-repair-art" />;
+  const Icon = row.blocked ? DoorClosed : icons[row.department];
+  return <span className="ho-art"><Icon size={30} aria-hidden /></span>;
+}
+
+function Related({ items, review, format }: { items: ReviewItem[] } & Pick<Context, "review" | "format">) {
+  if (!items.length) return null;
+  return <section className="ho-linked"><h3>Linked to this room</h3>
+    {items.map(item => <button type="button" key={item.id} onClick={() => review(item)}>
+      <ReviewLine row={item} format={format} /><ChevronRight size={17} aria-hidden />
+    </button>)}
+  </section>;
+}
+
+function Inspector({ row, linked, format, review }: Context & { row: ReviewItem }) {
+  const group = row.roomId ? linked.get(row.roomId) ?? [] : [];
+  const connections = group.filter(record => record.id !== row.id);
+  return <aside className="si-box ho-inspector" aria-label="Selected record">
+    <div className="ho-inspect-top">
+      <div><div className="si-actions"><Flag row={row} /><strong>{row.room ? "Room " + row.room : departments[row.department]}</strong></div>
+        <h2>{readable(row.title)}</h2><small>{readable(row.detail)}</small></div>
+      <Artwork row={row} />
+    </div>
+    <div className="ho-inspect-body">
+      <dl className="ho-facts">
+        <div><dt>{row.queue === "rooms" ? "Board status" : departments[row.department]}</dt>
+          <dd>{row.queue === "rooms" ? roomState(row) : readable(row.status)}</dd></div>
+        {row.due != null ? <div><dt>{row.overdue ? "Overdue since" : "Due"}</dt><dd>{format.format(row.due)}</dd></div>
+          : row.created && <div><dt>Reported</dt><dd>{format.format(new Date(row.created))}</dd></div>}
+      </dl>
+      {row.pendingReview && <strong>Awaiting Front Desk review</strong>}
+      {group.some(item => item.blocked) && <strong className="ho-blocked">Unavailable for assignment</strong>}
+      <Related items={connections.slice(0, 3)} review={review} format={format} />
+      {connections.length > 3 && <small>{connections.length - 3} more in details</small>}
+      <button type="button" className="si-button primary" aria-haspopup="dialog" onClick={() => review(row)}>
+        <ArrowUpRight size={17} aria-hidden />{action(row)}</button>
+    </div>
+  </aside>;
+}
+
+function Detail({ row, linked, review, format, back, close }: Context & { row: ReviewItem; close: () => void; back?: () => void }) {
+  const group = row.roomId ? linked.get(row.roomId) ?? [] : [];
+  return <Modal isOpen focusableBody className="desk-sheet ho-dialog" onClose={close}
+    title={row.room ? "Room " + row.room : departments[row.department]} description={row.room ? departments[row.department] + " · Read-only" : "Read-only"}
+    footer={<div className="ho-done">{back && <button type="button" className="btn btn-soft" onClick={back}>Back</button>}
+      <button className="btn btn-primary" type="button" onClick={close}>Done</button></div>}>
+    {row.queue === "housekeeping" ? <OwnerCareDetail row={row} linked={linked} format={format} /> : <div className="ho-details">
+      <div className="ho-dialog-heading">
+        <div><Flag row={row} /><ReviewLine row={row} format={format} summary /></div>
+        <Artwork row={row} />
+      </div>
+      {row.pendingReview && <strong>Awaiting Front Desk review</strong>}
+      {group.some(item => item.blocked) && <strong className="ho-blocked">Unavailable for assignment</strong>}
+      <Related items={group.filter(item => item.id !== row.id)} review={review} format={format} />
+    </div>}
+  </Modal>;
+}
+
+function Watch({ rows, linked, format, review, showMap }: Context & { rows: ReviewItem[]; showMap: boolean }) {
+  const [picked, select] = useState("");
   const page = useTablePagination(rows, 6);
-  return <>
-    {!rows.length && <div className="ho-empty"><strong>No matching records</strong>
-      <small>Nothing matches this view at the last update.</small>
-      <button className="si-button" onClick={reset}>Show all records</button></div>}
-    {service ? <OwnerRequests rows={rows} review={setId} format={format} />
-      : stock ? <OwnerStock rows={rows} review={setId} view={stockView} change={setStockView} />
-      : repairs ? <OwnerRepairs rows={rows} linked={linked} format={format} review={setId} view={repairView} onChange={setRepairView} /> : page.rows.map(row => {
-      const Icon = row.blocked ? DoorClosed : icons[row.department];
-      const related = row.queue === "rooms" && row.roomId && linked.get(row.roomId);
-      const connections = related ? related.filter(item => item.queue !== "rooms") : [];
-      const flag = connections.some(item => item.critical) ? "Critical repair" : severity(row);
-      return <article key={row.id} className="ho-record">
-        <Icon size={18} aria-hidden />
-        <div>
-          <ReviewLine row={row} format={format} />
-          {row.queue === "rooms" && <small>{connections.length ? connections.slice(0, 3).map(item => readable(item.title)).join(" · ") + (connections.length > 3 ? " +" + (connections.length - 3) : "") : "No linked active work or movements"}</small>}
-        </div>
-        {flag && <span className="ho-flag" data-critical={flag.startsWith("Critical")}>{flag}</span>}
-        <button type="button" className="si-button" onClick={() => setId(row.id)}>
-          {row.queue === "rooms" ? "Review room" : row.queue === "arrivals" || row.queue === "departures" ? "Review stay" : row.queue === "stock" ? "Review stock" : "Review issue"}
-        </button>
-      </article>;
-    })}
-    {!repairs && !stock && !service && page.pageCount > 1 && <TablePagination {...page} noun="records" onPageChange={page.setPage} />}
-    {selected && <Modal isOpen className="desk-sheet ho-dialog" onClose={() => setId("")}
-      title={selected.room ? "Room " + selected.room : departments[selected.department]} description={scopes[scope] + " · Read-only"}>
-      {selected.queue === "housekeeping" ? <OwnerCareDetail row={selected} linked={linked} format={format} /> : <div className="ho-details">
-        {selected.queue === "maintenance" && <Equipment issue={selected.title} className="ho-repair-art" />}
-        {(selected.queue === "requests" || selected.queue === "stock") &&
-          <ServiceArt kind={selected.title} fallback={selected.queue === "stock" ? "package" : "bell"} className="ho-repair-art" />}
-        {selected.pendingReview && <strong>Awaiting Front Desk review</strong>}
-        <ReviewLine row={selected} format={format} />
-        {group?.some(item => item.blocked) && <strong>Unavailable for assignment</strong>}
-        {group && group.length > 1 && <><h3>Linked to this room</h3>
-          {group.filter(item => item.id !== selected.id).map(item => <ReviewLine key={item.id} row={item} format={format} />)}</>}
-      </div>}
-    </Modal>}
-  </>;
+  const selected = page.rows.find(row => row.id === picked) ?? page.rows[0];
+  return <div className={showMap ? "ho-watch" : "ho-watch ho-pair"}>
+    <div className="ho-queue">
+      {page.rows.map(row => {
+        const Icon = row.blocked ? DoorClosed : icons[row.department];
+        const repair = row.queue === "rooms" && row.roomId && linked.get(row.roomId)?.some(item => item.critical);
+        return <button type="button" className="ho-record" key={row.id}
+          aria-pressed={showMap ? undefined : row === selected} onClick={event => {
+            select(row.id);
+            const width = event.currentTarget.closest(".ho")?.clientWidth;
+            if (showMap || row === selected || (width && width <= 810)) review(row);
+          }}>
+          <Icon size={18} aria-hidden />
+          <div className="ho-copy">
+            <strong>{row.room && "Room " + row.room + " · "}{readable(row.title)}</strong>
+            <small>{departments[row.department]} · {readable(row.status)}
+              {row.due != null ? " · " + format.format(row.due) : row.queue === "arrivals" || row.queue === "departures" ? " · " + row.detail : ""}</small>
+          </div>
+          {repair ? <span className="ho-flag" data-critical="true">Critical repair</span> : <Flag row={row} />}
+          <ChevronRight size={16} aria-hidden />
+        </button>;
+      })}
+      {page.pageCount > 1 && <TablePagination {...page} noun="records" onPageChange={page.setPage} />}
+    </div>
+    {!showMap && selected && <Inspector row={selected} format={format} linked={linked} review={review} />}
+  </div>;
 }
 
 export function OwnerOversight({ data, start, mode, refresh, busy, error, open }: Props) {
-  const matrix = mode === "departments";
-  const [department, setDepartment] = useState<string>(start?.department ?? (matrix ? "frontDesk" : ""));
-  const [scope, setScope] = useState<Scope>(start?.scope ?? (matrix ? "all" : "attention"));
+  const byDepartment = mode === "departments";
+  const [layout, setLayout] = useState<"map" | "watch">(start?.scope ? "watch" : "map");
+  const [pickedRoom, pickRoom] = useState("");
+  const [path, setPath] = useState<string[]>([]);
+  const [department, setDepartment] = useState<string>(start?.department ?? (byDepartment ? "frontDesk" : ""));
+  const [scope, setScope] = useState<Scope>(start?.scope ?? (byDepartment ? "all" : "attention"));
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [urgency, setUrgency] = useState("");
@@ -171,16 +229,29 @@ export function OwnerOversight({ data, start, mode, refresh, busy, error, open }
   const mobile = useCarePhone();
   const [selectedLayout, setCareView] = useState<CareView | null>(null);
   const careView = selectedLayout ?? (mobile ? "focus" : "split");
-  const care = scope === "overdue" || (department === "housekeeping" && (scope === "all" || scope === "attention"));
+  const care = scope === "overdue" || (department === "housekeeping" && (byDepartment || scope === "attention"));
   const { items = [], metrics: m, timeZone, accounting, management } = data;
   const format = useMemo(() => new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone }), [timeZone]);
   const linked = useMemo(() => roomIndex(items), [items]);
+  const rankedRooms = useMemo(() => {
+    const rank = (room: ReviewItem) => (linked.get(room.roomId!) ?? []).reduce((best, item) => Math.min(best, priority(item)), 5);
+    return items.filter(room => room.queue === "rooms" && room.roomId)
+      .map(room => ({ room, rank: rank(room) })).sort((a, b) => a.rank - b.rank).map(entry => entry.room);
+  }, [items, linked]);
+  const room = rankedRooms.find(record => record.id === pickedRoom) ?? rankedRooms[0];
+  const work = room && linked.get(room.roomId!)?.filter(item => item.queue !== "rooms").sort((a, b) => priority(a) - priority(b));
+  const active = pickedRoom === room?.id ? room : work?.find(item => item.attention) ?? room;
+  const detail = path.length ? items.find(row => row.id === path[path.length - 1]) : undefined;
+  const reviewId = (id: string) => setPath(prev => prev.includes(id) ? prev.slice(0, prev.indexOf(id) + 1) : [...prev, id]);
+  const review = (row: ReviewItem) => reviewId(row.id);
+  const context = { linked, format, review };
+  const showMap = !byDepartment && layout === "map" && !!room;
   const base = useMemo(() => items.filter(row => {
-    if (!matches(row, scope) || (matrix && row.queue === "rooms")) return false;
+    if (!matches(row, scope) || (byDepartment && row.queue === "rooms")) return false;
     if (!department || department === row.department) return true;
     return scope === "impact" && row.roomId && linked.get(row.roomId)?.some(item => item.department === department);
-  }), [items, department, matrix, scope, linked]);
-  const filtered = search || status || urgency || sort !== "priority" || (!matrix && department);
+  }), [items, department, byDepartment, scope, linked]);
+  const filtered = search || status || urgency || sort !== "priority" || (!byDepartment && department);
   const statuses = [...new Set([...base.map(row => row.status), ...(status ? [status] : [])])].sort();
   const rows = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -211,46 +282,59 @@ export function OwnerOversight({ data, start, mode, refresh, busy, error, open }
   const repairs = (scope === "critical" || department === "maintenance") && rows.length > 0 && rows.every(row => row.queue === "maintenance");
   function choose(next: Scope, dept = "") {
     showFilters(false);
+    if (!byDepartment) setLayout("watch");
     setScope(next); setDepartment(dept); setSearch(""); setUrgency(""); setStatus(""); setSort("priority");
   }
-  const reset = () => choose(scope, matrix ? department : "");
+  const reset = () => { setSearch(""); setDepartment(byDepartment ? department : ""); setUrgency(""); setStatus(""); setSort("priority"); };
   return <div className="si-workspace si-large he ho" aria-busy={busy}>
     <header className="si-title">
-      <div><small>Haven Oversight</small>
-        <h1>{matrix ? "Department oversight" : "Executive operations"}</h1>
-        <small>{data.today && hotelDate(data.today)} · {timeZone} · Read-only</small></div>
-      <div className="si-actions"><small>{data.at ? "Updated " + format.format(data.at) : "Update time unavailable"}</small>
-        <button className="si-button" disabled={busy} onClick={refresh}><RefreshCw size={16} />{busy ? "Refreshing…" : "Refresh"}</button></div>
+      <h1 className="sr-only">{byDepartment ? "Department oversight" : "Executive operations"}</h1>
+      <SlidingRail role="group" aria-label="Oversight layout" active={layout}>
+        <button type="button" aria-pressed={layout === "map"} onClick={() => setLayout("map")}>
+          <FloorPlan size={16} aria-hidden />Floor map</button>
+        <button type="button" aria-pressed={layout === "watch"} onClick={() => setLayout("watch")}>
+          <Radio size={16} aria-hidden />Watch</button>
+      </SlidingRail>
+      <div className="si-actions">
+        <small title={timeZone}>Read-only · {data.at ? format.format(data.at) : "Update time unavailable"}</small>
+        <button className="si-button" disabled={busy} onClick={refresh}><RefreshCw size={16} aria-hidden />{busy ? "Refreshing…" : "Refresh"}</button>
+      </div>
     </header>
     {error && <div className="si-box he-feedback" role="alert">Refresh failed. Showing the last successful snapshot. {error}</div>}
-    {!matrix && <ModuleSummaryCards ariaLabel="Operating overview" layout="workload" activeQueue={scope} onSelect={key => choose(key as Scope)} cards={[
+    {!byDepartment && <ModuleSummaryCards ariaLabel="Operating overview" layout="workload" activeQueue={scope} onSelect={key => choose(key as Scope)} cards={[
       { label: "Current occupancy", value: m.occupancy == null ? "—" : m.occupancy + "%", hint: m.serviceable ? m.occupied + " of " + m.serviceable + " rooms" : "No serviceable rooms", icon: BedDouble, queue: "occupied", tone: "active" },
       { label: "Blocked rooms", value: m.blockedRooms, hint: "Unavailable for assignment", icon: DoorClosed, queue: "blocked", tone: "attention" },
       { label: "Overdue room care", value: m.overdueHousekeeping, hint: "Past turnover deadline", icon: Clock3, queue: "overdue", tone: "today" },
       { label: "Critical repairs", value: m.criticalMaintenance, hint: "Critical or urgent orders", icon: Wrench, queue: "critical", tone: "danger" },
     ]} />}
-    <div className={matrix ? care || repairs || service || stock ? "ho-grid ho-care-grid" : "ho-grid" : undefined}>
-      {matrix && <DepartmentMatrix items={items} selected={department} choose={key => choose("all", key)} />}
-      <section className="si-box">
+    {byDepartment && <DepartmentSelector items={items} selected={department} choose={key => choose("all", key)} />}
+    {byDepartment && layout === "map" && !(care && careView === "floors") && !(repairs && repairView === 1) &&
+      <DepartmentFloors key={department} rows={rows} linked={linked} review={review} name={departments[department as Department]} />}
+    {showMap && <div className="ho-pair">
+      <OversightFloors rooms={rankedRooms} active={room} select={record => pickRoom(record.id)} review={review} linked={linked} />
+      <Inspector row={active} {...context} />
+    </div>}
+    {!byDepartment && layout === "map" && !room && <div className="si-box ho-empty">No rooms on the current board</div>}
+    <section className="si-box ho-records">
         <div className="si-heading">
-          <div><h2>{matrix ? departments[department as Department] : scopes[scope]}</h2>
+          <div><h2>{byDepartment ? departments[department as Department] : scopes[scope]}</h2>
             <small role="status">{rows.length} of {countLabel(base.length, "record")}</small></div>
-          {!matrix && <div className="he-switch" role="group" aria-label="Operational views">
+          {!byDepartment && <SlidingRail active={scope} role="group" aria-label="Operational views" scrollControls>
             {(["attention", "impact", "all"] as const).map(key => <button key={key} aria-pressed={scope === key} onClick={() => choose(key)}>
               {key === "attention" ? "Attention" : key === "impact" ? "Room impact" : "All"}
             </button>)}
-          </div>}
+          </SlidingRail>}
         </div>
         <div className="ho-tools">
           {care && <CareSwitch value={careView} onChange={setCareView} />}
           <HavenSearchInput label="Search records" placeholder="Search room, issue or reference" value={search} onValueChange={setSearch} debounceMs={140} />
           <HavenSelect ariaLabel="Sort records" options={options({ priority: "Priority first", oldest: "Oldest first", recent: "Newest first" })} value={sort} onChange={setSort} />
           <button className="si-button" aria-expanded={filters} onClick={() => showFilters(!filters)}>
-            <SlidersHorizontal size={15} aria-hidden />Filters{(department && !matrix || urgency || status) && " applied"}
+            <SlidersHorizontal size={15} aria-hidden />Filters{(department && !byDepartment || urgency || status) && " applied"}
           </button>
           {filtered && <button className="si-button" onClick={reset}>Reset</button>}
           {filters && <div className="ho-controls">
-            {!matrix && <>
+            {!byDepartment && <>
               <HavenSelect value={scope} ariaLabel="Operating view" options={scopeOptions} onChange={value => choose(value as Scope)} />
               <HavenSelect value={department} ariaLabel="Department" options={options({ "": "All departments", ...departments })} onChange={key => {setDepartment(key); setStatus("");}} />
             </>}
@@ -258,12 +342,18 @@ export function OwnerOversight({ data, start, mode, refresh, busy, error, open }
             <HavenSelect ariaLabel="Status" options={[{ value: "", label: "All statuses" }, ...statuses.map(value => ({ value, label: readable(value) }))]} value={status} onChange={setStatus} />
           </div>}
         </div>
-        {care && rows.length ? <OwnerRoomCare view={careView} rows={rows} linked={linked} format={format} today={data.today} />
-          : <RiskExplorer service={service} stock={stock} stockView={stockView} setStockView={setStockView}
-              repairs={repairs} repairView={repairView} setRepairView={setRepairView} key={JSON.stringify([scope, department, search, status, urgency, sort])} rows={rows} scope={scope} linked={linked} format={format} reset={() => choose("all", matrix ? department : "")} />}
-      </section>
-    </div>
-    {matrix && <section className="si-box ho-governance">
+        {!rows.length ? <div className="ho-empty"><strong>No matching records</strong>
+          {filtered && <button className="si-button" onClick={reset}>Reset filters</button>}
+          {!byDepartment && scope !== "all" && <button className="si-button" onClick={() => choose("all")}>Show all records</button>}
+        </div> : care ? <OwnerRoomCare view={careView} rows={rows} linked={linked} format={format} today={data.today} />
+          : service ? <OwnerRequests rows={rows} review={reviewId} format={format} />
+          : stock ? <OwnerStock rows={rows} review={reviewId} view={stockView} change={setStockView} />
+          : repairs ? <OwnerRepairs rows={rows} linked={linked} format={format} review={reviewId} view={repairView} onChange={setRepairView} />
+          : <Watch key={JSON.stringify([scope, department, search, status, urgency, sort])} rows={rows} showMap={showMap} {...context} />}
+    </section>
+    {detail && <Detail key={detail.id} row={detail} {...context} close={() => setPath([])}
+      back={path.length > 1 ? () => setPath(prev => prev.slice(0, -1)) : undefined} />}
+    {byDepartment && <section className="si-box ho-governance">
       <Building2 size={19} aria-hidden />
       <div><h2>Management</h2><small>{management ? management.pending + " pending manager review · " + management.owner + " awaiting Owner" : "Approval counts unavailable"}</small></div>
       <button className="si-button" onClick={() => open("exceptions")}>Review exceptions</button>

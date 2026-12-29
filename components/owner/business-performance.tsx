@@ -1,12 +1,13 @@
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { BedDouble, CalendarDays, ChartNoAxesCombined, CircleDollarSign, Info, KeyRound } from "lucide-react";
+import { SlidingRail } from "@/components/ui/sliding-rail";
 import { HavenSelect } from "@/components/ui/haven-select";
 import type { BusinessPerformance, Compared, PeriodView, Totals } from "@/lib/analytics/performance";
 import { difference, hotelDate, pesos, points, shortDate, signed } from "./executive-display";
 import { RevenueExplorer } from "./revenue-explorer";
 import styles from "./business-performance.module.css";
 
-type Props = { data: BusinessPerformance; updated?: string; onOpen: (tab: "revenue" | "occupancy") => void };
+type Props = { lead?: ReactNode; data: BusinessPerformance; updated?: string; onOpen: (tab: "revenue" | "occupancy") => void };
 type Metric = "revenue" | "occupancy" | "adr" | "revpar";
 const metrics = [
   { key: "revenue", title: "Room revenue", icon: CircleDollarSign, hint: "Agreed room prices, including VAT and service charge." },
@@ -120,33 +121,35 @@ function Losses({ losses, open }: { losses: PeriodView["losses"]; open: () => vo
   </section>;
 }
 
-export function BusinessPerformanceView({ data, onOpen, updated }: Props) {
+export function BusinessPerformanceView({ data, onOpen, updated, lead }: Props) {
   const [month, setMonth] = useState(false);
   const [days, setDays] = useState<PeriodView["days"]>(30);
   const period = data.periods.find(item => item.days === days) ?? data.periods[0];
   const range = month ? shortDate(data.today.slice(0, 8) + "01") + " – " + hotelDate(data.today) : hotelDate(data.today);
+  const chart = period && <div className="he-revenue">
+    <div className="he-title"><h2>Completed nights</h2>
+      <SlidingRail active={String(days)} role="group" aria-label="Period for revenue, bookings and cancellations" scrollControls>
+        {data.periods.map(item => <button key={item.days} type="button" aria-pressed={period === item} onClick={() => setDays(item.days)}>Last {item.days} days</button>)}
+      </SlidingRail>
+    </div>
+    <RevenueExplorer period={period} key={period.days} />
+  </div>;
   return <>
+    {lead && chart ? <div className="dash-pair he-lead">{lead}{chart}</div> : lead || chart}
     <section className={styles.performance} aria-label="Business performance">
       <div className="he-title"><div><h2>Business performance</h2>{updated && <small>Updated {updated}</small>}</div>
-        <div className="he-switch" role="group" aria-label="Show figures for">
+        <SlidingRail active={String(month)} role="group" aria-label="Show figures for">
           <button type="button" aria-pressed={!month} onClick={() => setMonth(false)}>Tonight</button>
           <button type="button" aria-pressed={month} onClick={() => setMonth(true)}>This month</button>
-        </div>
+        </SlidingRail>
       </div>
       <MetricCards key={String(month)} compared={month ? data.monthToDate : data.tonight} period={range} />
       {data.withoutNightlyPrice > 0 && <small>Nightly revenue uses an even split of the stay total for {data.withoutNightlyPrice} older {data.withoutNightlyPrice === 1 ? "booking" : "bookings"} without nightly prices.</small>}
     </section>
-    {period && <div className="he-title"><h2>Completed nights</h2>
-      <div className="he-switch" role="group" aria-label="Period for revenue, bookings and cancellations">
-        {data.periods.map(item => <button key={item.days} type="button" aria-pressed={period === item} onClick={() => setDays(item.days)}>Last {item.days} days</button>)}
-      </div>
-    </div>}
-    <div className="he-split">
-      {period ? <RevenueExplorer period={period} key={period.days} /> : <p className="si-box he-message">Revenue history unavailable.</p>}
+    <div className={period ? "he-halves" : "he-split"}>
+      {period ? <Channels period={period}/> : <p className="si-box he-message">Revenue history unavailable.</p>}
       <Ahead books={data.onTheBooks} open={() => onOpen("revenue")} />
     </div>
-    {period && <div className="he-halves">
-      <Channels period={period} /><Losses losses={period.losses} open={() => onOpen("occupancy")} />
-    </div>}
+    {period && <Losses losses={period.losses} open={() => onOpen("occupancy")} />}
   </>;
 }

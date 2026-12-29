@@ -1,0 +1,183 @@
+/* The rail, pass and month adapt to the space left by the account sidebar. */
+.gr-history {
+  container: history / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 18px;
+  color: var(--cp-text);
+  font: 400 14px/1.45 var(--font-sans, sans-serif);
+}
+.gr-history :where(h2,p) { margin: 0; }
+.gr-history svg { flex: none; display: block; }
+.gr-history :is(button,a,select):focus-visible { outline: 2px solid var(--cp-info); outline-offset: 2px; }
+.gr-stage { min-width: 0; scroll-margin-top: 100px; }
+.gr-stage:focus-visible { outline: 2px solid var(--cp-info); outline-offset: 4px; border-radius: 18px; }
+.gr-between,.gr-actions,.gr-party,.gr-key,.gr-totals { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gr-between,.gr-totals { justify-content: space-between; gap: 10px 14px; }
+.gr-history .haven-status { font-size: 12px; line-height: 1.4; }
+.gr-history .haven-status svg { flex: none; width: 14px; height: 14px; }
+.gr-history :is(.gr-button,.gr-bill),.gr-photo b {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 44px; font: 600 14px/1.3 var(--font-sans,sans-serif); color: var(--cp-text);
+  text-decoration: none; text-align: center;
+}
+.gr-history .gr-button {
+  padding: 9px 14px; border: 1px solid var(--cp-line); border-radius: 10px;
+  background: var(--cp-panel); cursor: pointer;
+}
+.gr-history .gr-button:hover,.gr-pick:hover b,.gr-amount:hover b { color: var(--cp-info); border-color: currentColor; }
+.gr-history .gr-arrow { width: 44px; padding: 0; }
+.gr-history .gr-bill { color: var(--cp-info); }
+.gr-history .gr-bill:hover { text-decoration: underline; text-underline-offset: 3px; }
+.gr-history .gr-primary { background: var(--btn-primary-bg); border-color: transparent; color: var(--btn-primary-fg); }
+.gr-history .gr-primary:hover { background: var(--btn-primary-hover); border-color: transparent; color: var(--btn-primary-fg); }
+
+.gr-ticket,.gr-calendar,.gr-list,.gr-agenda > p {
+  background: var(--cp-panel); border: 1px solid var(--cp-line);
+  border-radius: 18px; box-shadow: var(--cp-shadow);
+}
+.gr-ticket { display: grid; grid-template-columns: minmax(0,1fr) minmax(460px,1.1fr); }
+.gr-photo,.gr-thumb {
+  position: relative; display: grid; place-items: center; overflow: hidden;
+  color: var(--cp-muted); background: var(--cp-panel-2);
+}
+.gr-photo { border-radius: 17px 0 0 17px; }
+.gr-photo img,.gr-thumb img { object-fit: cover; }
+.gr-photo b,.gr-photo small { position: absolute; left: 16px; border-radius: 9px; }
+.gr-photo b { top: 16px; min-height: 36px; background: var(--cp-panel); padding: 7px 12px; box-shadow: var(--cp-shadow); }
+.gr-photo small { bottom: 16px; padding: 4px 9px; background: #101826c9; color: #fff; font-size: 12px; }
+.gr-coupon { container: coupon / inline-size; min-width: 0; }
+.gr-head,.gr-tail { padding: clamp(16px,5cqi,32px); overflow-wrap: anywhere; }
+.gr-ticket .gr-head h2 {
+  margin: 12px 0 5px; font: 650 clamp(24px,6.6cqi,36px)/1.18 var(--font-sans,sans-serif);
+  letter-spacing: -.04em; color: var(--cp-text);
+}
+.gr-party { margin: 0; gap: 4px 7px; color: var(--cp-muted); }
+.gr-history .gr-ticket .booking-reference { margin: 0; border: 0; padding: 0; gap: 0 3px; min-width: 0; }
+.gr-history .booking-reference strong { font: 560 13px/1.5 var(--font-sans,sans-serif); }
+.gr-history .sr-only,.gr-history .booking-reference > span,.gr-history .booking-reference button:not([data-copied]) span {
+  position: absolute; height: 1px; width: 1px; overflow: hidden; clip-path: inset(50%);
+}
+.gr-history .booking-reference button { min-width: 44px; padding: 0; }
+.gr-dates {
+  margin-top: 22px; display: grid; grid-template-columns: auto minmax(0,1fr) auto;
+  align-items: center; gap: 12px; color: var(--cp-muted); font-size: 13px;
+}
+.gr-dates time { display: grid; gap: 2px; }
+.gr-dates time:last-child,.gr-totals span:last-child { text-align: right; }
+.gr-dates b { font-size: clamp(19px,5cqi,26px); color: var(--cp-text); letter-spacing: -.03em; }
+.gr-dates > span { display: flex; gap: 5px; align-items: center; justify-content: center; white-space: nowrap; }
+.gr-dates > span::before,.gr-dates > span::after { content: ""; height: 1px; flex: 1; background: var(--cp-line); }
+.gr-tail { display: grid; gap: 14px; border-top: 2px dashed var(--cp-line); position: relative; }
+.gr-tail::after {
+  content: ""; position: absolute; top: -14px; right: -1px; width: 13px; height: 26px;
+  background: var(--cp-bg); border: 1px solid var(--cp-line); border-right: 0; border-radius: 14px 0 0 14px;
+}
+.gr-totals { color: var(--cp-muted); font-size: 13px; align-items: baseline; }
+.gr-totals :is(b,strong) { display: block; color: var(--cp-text); font-size: 17px; font-variant-numeric: tabular-nums; }
+.gr-totals b { font-weight: 550; }
+.gr-submitted { color: var(--cp-warning); font-size: 13px; }
+
+.gr-history .gr-other h2,.gr-calendar h2 {
+  color: var(--cp-text); font: 640 19px/1.35 var(--font-sans,sans-serif); letter-spacing: -.02em;
+}
+.gr-history .gr-other h2 { margin: 6px 0 12px; }
+.gr-list article {
+  display: grid; grid-template-columns: minmax(0,1.9fr) minmax(175px,1fr) minmax(100px,.55fr) auto;
+  align-items: center; justify-items: start; gap: 16px; padding: 14px 20px;
+}
+.gr-list article + article { border-top: 1px solid var(--cp-line); }
+.gr-pick {
+  width: 100%; display: flex; align-items: center; gap: 16px; padding: 0; border: 0;
+  background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.gr-thumb { width: 80px; height: 58px; border-radius: 9px; flex: none; }
+.gr-list :is(b,small) { display: block; overflow-wrap: anywhere; }
+.gr-list b { font-size: 16px; font-weight: 620; }
+.gr-list small { font-size: 13px; color: var(--cp-muted); }
+.gr-list .gr-amount { text-align: right; justify-self: end; color: inherit; text-decoration: none; }
+
+/* A single stay can cross a month or share dates with other rooms. */
+.gr-split { display: grid; grid-template-columns: minmax(0,1.55fr) minmax(360px,1fr); align-items: start; gap: 18px; }
+.gr-agenda { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; }
+.gr-agenda > p,.gr-agenda label { padding: 18px; }
+.gr-agenda label { display: grid; gap: 6px; padding-block: 0; font-weight: 600; }
+.gr-agenda select {
+  min-width: 0; min-height: 44px; border-radius: 9px; padding: 7px 10px; font: inherit;
+  background: var(--cp-panel); border: 1px solid var(--cp-line); color: var(--cp-text);
+}
+.gr-calendar { padding: clamp(12px,2cqi,24px); container: month / inline-size; }
+.gr-grid {
+  display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); margin: 18px 0 12px;
+  text-align: center; color: var(--cp-muted);
+}
+.gr-wd { font-size: 13px; padding-bottom: 10px; }
+.gr-day {
+  display: grid; grid-template-rows: 30px auto; justify-items: center; align-content: start;
+  gap: 5px; padding: 6px 0; min-height: clamp(65px,13cqi,94px);
+  background: transparent; border: 0; border-top: 1px solid var(--cp-line); color: var(--cp-text);
+  font: 500 14px/1.2 var(--font-sans,sans-serif);
+}
+.gr-day[data-out=true] { color: var(--cp-muted); background: var(--cp-panel-2); }
+.gr-num { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; }
+.gr-num[aria-current=date] { box-shadow: inset 0 0 0 2px var(--cp-info); }
+.gr-calendar button.gr-day { cursor: pointer; }
+.gr-calendar button.gr-day:focus-visible { outline-offset: -2px; border-radius: 8px; }
+button.gr-day:hover .gr-num,.gr-day[aria-pressed=true] .gr-num { color: var(--btn-primary-fg); background: var(--btn-primary-bg); }
+.gr-band {
+  display: flex; justify-content: center; align-items: center; gap: 2px; width: 100%;
+  min-height: 24px; color: var(--cp-info); background: var(--st-info-bg); font-size: 12px; font-weight: 600;
+}
+.gr-day[data-status=checked_in] .gr-band { color: var(--st-pos-fg); background: var(--st-pos-bg); }
+.gr-day[data-status=pending] .gr-band { color: var(--st-warn-fg); background: var(--st-warn-bg); }
+.gr-day[data-status=checked_out] .gr-band { color: var(--st-neutral-fg); background: var(--st-neutral-bg); }
+.gr-day:is([data-status=cancelled],[data-status=no_show]) .gr-band { color: var(--st-neg-fg); background: var(--st-neg-bg); text-decoration: line-through; }
+.gr-day[data-start=true] .gr-band { border-radius: 10px 0 0 10px; }
+.gr-day[data-end=true] .gr-band { border-top-right-radius: 10px; border-bottom-right-radius: 10px; }
+.gr-key { justify-content: center; font-size: 13px; color: var(--cp-muted); gap: 5px; }
+.gr-key svg + svg { margin-left: 14px; }
+
+@container history (min-width: 961px) {
+  .gr-agenda .gr-ticket { grid-template-columns: minmax(0,1fr); }
+  .gr-agenda .gr-photo { height: 160px; border-radius: 17px 17px 0 0; }
+}
+@container history (max-width: 960px) {
+  .gr-split { grid-template-columns: minmax(0,1fr); }
+}
+@container history (max-width: 780px) {
+  .gr-ticket { grid-template-columns: minmax(0,1fr); }
+  .gr-photo { height: clamp(164px,43cqi,265px); border-radius: 17px 17px 0 0; }
+  .gr-list article { grid-template-columns: minmax(0,1fr) auto auto; gap: 8px 12px; padding: 14px; }
+  .gr-pick { grid-column: 1/3; gap: 12px; }
+  .gr-list .gr-arrow { grid-column: 3; grid-row: 1/3; }
+  .gr-thumb { width: 60px; height: 46px; }
+}
+@container history (max-width: 475px) {
+  .gr-history .gr-book { width: 100%; }
+  .gr-list article { grid-template-columns: minmax(0,1fr) auto; }
+  .gr-pick { grid-column: 1; }
+  .gr-list .gr-arrow { grid-column: 2; grid-row: 1; }
+  .gr-thumb { display: none; }
+  .gr-list .gr-amount b { font-size: 14px; }
+}
+@container coupon (max-width: 445px) {
+  .gr-tail .gr-actions { width: 100%; }
+  .gr-tail .gr-button { flex: 1 0 auto; padding-inline: 9px; }
+  .gr-tail .gr-between { gap: 2px; }
+  .gr-tail { gap: 5px; }
+}
+@container coupon (max-width: 320px) {
+  .gr-dates { gap: 5px; font-size: 12px; }
+  .gr-dates > span svg { display: none; }
+  .gr-totals :is(b,strong) { font-size: 15px; }
+}
+@container month (max-width: 605px) {
+  .gr-band > span { display: none; }
+}
+@container month (max-width: 335px) {
+  .gr-calendar .gr-actions { justify-content: space-between; width: 100%; }
+  .gr-calendar .gr-between { justify-content: center; }
+  .gr-day { font-size: 13px; grid-template-rows: 26px auto; gap: 3px; }
+  .gr-num { width: 26px; height: 26px; }
+  .gr-band { gap: 0; }
+}

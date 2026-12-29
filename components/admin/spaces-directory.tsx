@@ -117,9 +117,9 @@ function Blueprint({beds,bottom}:{beds?:string|null;bottom:boolean}) {
   const twin = /twin|\b(two|2)\s+(single|double|queen|king|bed)/i.test(beds??"");
   return <svg className="rm-plan-mark" viewBox="0 0 108 46" fill="none" stroke="currentColor" strokeWidth="1.45" aria-hidden>
     <g transform={bottom?"translate(108 46) rotate(180)":undefined}>
-      <path d="M1 16V2h18m70 0h18v14M1 35v9h72V25m0 0a19 19 0 0 1 19 19h15v-9M32 2h44M32 5h44"/>
-      {twin ? [19,43].map(x=><g key={x} transform={"translate("+x+" 12)"}><rect width="17" height="24" rx="2"/><path d="M0 8h17M4 4h9"/></g>):
-        <g transform="translate(23 11)"><rect width="32" height="26" rx="2"/><path d="M0 9h32M4 5h10m4 0h10M-8 0h5v6h-5zm43 0h5v6h-5z"/></g>}
+      <path d="M1 16V2h18m70 0h18v14M1 35v9h80V25m0 0a19 19 0 0 1 19 19h7v-9M32 2h44M32 5h44"/>
+      {twin ? [34,57].map(x=><g key={x} transform={"translate("+x+" 11)"}><rect width="17" height="24" rx="2"/><path d="M0 8h17M4 4h9"/></g>):
+        <g transform="translate(38 10)"><rect width="32" height="26" rx="2"/><path d="M0 9h32M4 5h10m4 0h10M-8 0h5v6h-5zm43 0h5v6h-5z"/></g>}
       {/sofa|lounge/i.test(beds??"")&&<path d="M82 9h18v11H82zM85 9v8h12V9"/>}
     </g>
   </svg>;

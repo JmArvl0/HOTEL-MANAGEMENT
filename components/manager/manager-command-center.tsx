@@ -7,9 +7,12 @@ import type { CommandCenterData } from "@/lib/command-center";
 import type { FrontDeskToday } from "@/lib/front-desk-today";
 import type { ManagerOutlook } from "@/lib/manager-outlook";
 import type { CommandDestination, Snapshot } from "./hotel-command-center";
+import { DashboardLead, DashboardSwitch, DashboardTimeline, type DashboardView } from "@/components/shared/dashboard-views";
+import { SlidingRail } from "@/components/ui/sliding-rail";
+import { managerEvents, boardEvents } from "./dashboard-schedule";
 import { ModuleSummaryCards } from "./module-summary-cards";
 import { ManagerAgenda } from "./manager-agenda";
-import { ManagerOutlookView } from "./manager-outlook-panel";
+import { ManagerOutlookView, Week } from "./manager-outlook-panel";
 import "./staff-inbox.css";
 import "./manager-command-center.css";
 
@@ -50,10 +53,7 @@ type Priority = {
   icon: LucideIcon; context: string; action: string; target: CommandDestination;
 };
 
-function Priorities({ data, navigate }: { data: CommandCenterData; navigate: Navigate }) {
-  const [filter, setFilter] = useState<typeof filters[number]>("All");
-  const [expanded, setExpanded] = useState(false);
-  const [cleared, setCleared] = useState(false);
+function priorities(data: CommandCenterData) {
   const work = data.work.data, stock = data.stock.data, alerts = data.alerts.data;
   const shortageCount = stock && !stock.shortageCount && stock.unknownCount > 0 ? null : stock?.shortageCount;
   const highNights = alerts?.map(a => monthDay.format(new Date(a.date)) + " · " + Math.round(a.occupancy) + "% (" + a.quality + " data)");
@@ -68,6 +68,14 @@ function Priorities({ data, navigate }: { data: CommandCenterData; navigate: Nav
     { label: "High occupancy forecast", group: "Follow-ups", count: alerts?.length, icon: TrendingUp,
       context: alerts?.length ? "Saved " + monthDay.format(new Date(alerts[0].issuedOn)) + " · " + time(alerts[0].generatedAt, data.zone) + " · " + highNights?.join(", ") : "Saved forecast", action: "Open forecast", target: "forecast" },
   ];
+  return items;
+}
+
+function Priorities({ data, items, navigate }: { data: CommandCenterData; items: Priority[]; navigate: Navigate }) {
+  const [filter, setFilter] = useState<typeof filters[number]>("All");
+  const [expanded, setExpanded] = useState(false);
+  const [cleared, setCleared] = useState(false);
+  const stock = data.stock.data;
   const scoped = items.filter(item => filter === "All" || filter === item.group);
   const active = scoped.filter(item => item.count);
   const canExpand = filter === "All" && active.length > 3;
@@ -79,9 +87,9 @@ function Priorities({ data, navigate }: { data: CommandCenterData; navigate: Nav
     <div className="si-heading"><h2><ListChecks size={19} />Manager priorities</h2>
       <span className="hb-caption" role="status">{active.length} {active.length === 1 ? "area needs" : "areas need"} attention</span>
     </div>
-    <div className="hb-switch" role="group" aria-label="Filter by priority">
+    <div className="hb-filter"><SlidingRail active={filter} scrollControls role="group" aria-label="Filter by priority">
       {filters.map(item => <button type="button" key={item} aria-pressed={filter === item} onClick={() => { setFilter(item); setCleared(false); setExpanded(false); }}>{item}</button>)}
-    </div>
+    </SlidingRail></div>
     {!active.length && <p className="hb-note">{unavailable.length || unknown ? "No issues confirmed in available data." : "All clear for this view."}</p>}
     {[...visible, ...(cleared ? clear : [])].map(({ icon: Icon, label, count, context, target, action, group }, index) =>
       <div className="hb-row" key={label}>
@@ -141,6 +149,7 @@ function Notice({ children, retry }: { children: ReactNode; retry?: () => void }
 }
 
 export default function ManagerCommandCenter({ data, error, busy, agenda, outlook, onRefresh, onNavigate, onScan, onHandover }: Props) {
+  const [view, setView] = useState<DashboardView>("brief");
   const zone = data?.zone ?? "Asia/Manila";
   const today = agenda.data;
   const week = outlook.data;
@@ -148,9 +157,19 @@ export default function ManagerCommandCenter({ data, error, busy, agenda, outloo
   const boardAt = data?.board.at;
   const retry = busy ? undefined : onRefresh;
   const finance = data && <Financial money={data.money} navigate={onNavigate} />;
+  const items = data ? priorities(data) : [];
+  const first = items.find(item => item.count);
+  const lead = first ? <DashboardLead label={first.group + " · " + first.count} title={first.label} icon={first.icon}
+    action={first.action} onOpen={() => onNavigate(first.target)}>{first.context}</DashboardLead>
+    : <DashboardLead label="Shift overview" title={items.some(i => i.count == null) ? "Some checks unavailable" : "No outstanding priorities"}
+      icon={ClipboardCheck} action="Review rooms" onOpen={() => onNavigate("rooms")}>Check room readiness for the next arrivals.</DashboardLead>;
+  const openPlan = (target: "forecast" | "handover") => target === "forecast" ? onNavigate("forecast") : onHandover?.();
+  const updated = outlook.at ? time(outlook.at, zone) : undefined;
+  const summary = data && <Summary data={data} today={!error && !agenda.error && today?.today === day ? today : null} navigate={onNavigate} />;
   return <div className="si-workspace hb" aria-busy={busy}>
     <header className="si-title">
-      <div><h1>Haven Brief</h1><small>{day ? date(day) + " · " + zone : "Manager dashboard"}{boardAt && " · Rooms updated " + time(boardAt, zone)}</small></div>
+      <h1 className="sr-only">Manager dashboard</h1>
+      <DashboardSwitch value={view} onChange={setView}/><small>{day ? date(day) + " · " + zone : "Manager dashboard"}{boardAt && " · Rooms updated " + time(boardAt, zone)}</small>
       <div className="si-actions">
         <button type="button" className="si-button" onClick={() => onNavigate("reports")}><FileText size={16} />Reports</button>
         {onScan && <button type="button" className="si-button" onClick={onScan}><QrCode size={16} />Scan QR</button>}
@@ -159,12 +178,23 @@ export default function ManagerCommandCenter({ data, error, busy, agenda, outloo
     </header>
     {error && <Notice retry={retry}>{data ? "Refresh failed. Showing the last successful snapshot." : "Hotel operations could not be loaded."}</Notice>}
     {data && !data.board.data && <p className="hb-note" role="status">Room and reservation data is unavailable. Refresh to retry.</p>}
-    {data ? <>
-      <Summary data={data} today={!error && !agenda.error && today?.today === day ? today : null} navigate={onNavigate} />
-      <div className="hb-split"><Priorities data={data} navigate={onNavigate} /><Departments data={data} navigate={onNavigate} /></div>
-    </> : busy && <p className="si-box hb-note">Loading hotel operations…</p>}
     {agenda.error && <Notice retry={retry}>Today’s agenda could not be updated.{today && " Showing the last successful agenda."}</Notice>}
     {today && today.today !== day && <Notice retry={retry}>The agenda and hotel snapshot cover different dates. Refresh to align them.</Notice>}
+    {outlook.error && <Notice retry={retry}>The week ahead is temporarily unavailable.{week && " Showing the last successful plan."}</Notice>}
+    {week && week.today !== day && <Notice retry={retry}>The weekly plan starts on a different hotel date. Refresh to align the dates.</Notice>}
+    {view === "timeline" && (today || data) && <DashboardTimeline
+      title={today?.today === day ? "Today’s schedule" : "Next arrivals and departures"}
+      items={today && today.today === day ? managerEvents(today, onNavigate) : boardEvents(data?.board.data ?? null, onNavigate)}
+      empty={today?.today === day ? "No scheduled arrivals, departures or transfers."
+        : data?.board.data ? "No remaining arrivals or departures." : "Agenda unavailable."} />}
+    {view === "brief" && data && (week ? <div className="dash-pair hb-lead">
+      <div className="dash-overview">{lead}{summary}</div>
+      <Week data={week} updated={updated} onOpen={openPlan}/>
+    </div> : lead)}
+    {data ? <>
+      {(!week || view === "timeline") && summary}
+      <div className="hb-split"><Priorities data={data} items={items} navigate={onNavigate} /><Departments data={data} navigate={onNavigate} /></div>
+    </> : busy && <p className="si-box hb-note">Loading hotel operations…</p>}
     {today?.replaceRooms?.length ? <section className="si-box" aria-label="Rooms to replace">
       <div className="si-heading"><h2>Rooms to replace ({today.replaceRooms.length})</h2></div>
       <p className="hb-note">Maintenance blocked these rooms after they were assigned. Front Desk must choose another room.</p>
@@ -176,10 +206,7 @@ export default function ManagerCommandCenter({ data, error, busy, agenda, outloo
     </section> : null}
     {today || data?.board.data ? <ManagerAgenda today={today} board={today && today.today !== day ? null : data?.board.data} navigate={onNavigate} />
       : agenda.busy && <p className="si-box hb-note">Loading today’s agenda…</p>}
-    {outlook.error && <Notice retry={retry}>The week ahead is temporarily unavailable.{week && " Showing the last successful plan."}</Notice>}
-    {week && week.today !== day && <Notice retry={retry}>The weekly plan starts on a different hotel date. Refresh to align the dates.</Notice>}
-    {week ? <ManagerOutlookView data={week} finance={finance} updated={outlook.at ? time(outlook.at, zone) : undefined}
-      onOpen={target => target === "forecast" ? onNavigate("forecast") : onHandover?.()} />
+    {week ? <ManagerOutlookView data={week} finance={finance} showWeek={!data || view === "timeline"} updated={updated} onOpen={openPlan} />
       : <>{outlook.busy && <p className="si-box hb-note">Loading the week ahead…</p>}{finance}</>}
   </div>;
 }

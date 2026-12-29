@@ -1095,6 +1095,12 @@ Each role chooses the composition and queues that support its work.
   visually (`order:-1`, DOM unchanged) with approvals, escalations, and a
   Predictive Insights link; occupancy-area chart retained (only role with
   one, plus Owner Reports).
+- **Dashboard views.** Open Brief for Manager, Owner, Admin, Front Desk,
+  Housekeeping and Maintenance. Use the shared sliding switch to open Timeline.
+  Pair the next permitted action with a role-specific chart or progress view.
+  Retain visible warning labels, especially when a room looks ready but the
+  guest requires review. Show recorded clock times only. Place selected event
+  details beside the schedule on desktop and below a short list on phones.
 - **Manager Today panel** stays under the Manager command center with operational
   summaries and booking links. Financial amounts stay private to Front Desk.
 - **Shift homes for Maintenance and Housekeeping (2026-12-24):** `components/shift/shift-kit.*`. One card says
@@ -1106,12 +1112,12 @@ Each role chooses the composition and queues that support its work.
   critical first, then oldest escalation. Show why the case was referred and
   what authorization will do. Repeat the impact inside the confirmation.
   History separates the Owner's decision from guest acceptance and execution.
-- **Owner · Haven Oversight (2T)** opens the selected dashboard queue. Use four
-  workload cards and switch between Attention, Room impact and All. Keep search and
-  sort visible and reveal secondary filters on demand. The department matrix pairs
-  workload with attention counts and becomes a selector on phones. Review a room
-  with its linked work in a centered desktop dialog or mobile bottom sheet.
-- **Owner · Haven Executive (2S)** gives authorization requests their own row. Lead
+- **Owner · Haven Oversight (2T)** starts in Floor map for Operations and
+  Departments. Direct queue links open Watch. Keep search, sorting and filters
+  available. Use one labelled row per floor, separated buttons for rooms and a
+  consistent center line for room and warning icons. Stack labels above the
+  room buttons on phones. Keep linked work in the desktop dialog or mobile sheet.
+- **Owner · Haven Executive (2S)** pairs authorizations with revenue trends. Lead
   with room revenue, then booked occupancy, ADR and RevPAR. One comparison selector
   drives signed changes and keyboard-accessible details. Pair completed nights with
   the next 30 booked nights. Solid and dashed lines, distinct markers, persistent
@@ -1119,18 +1125,18 @@ Each role chooses the composition and queues that support its work.
   with cancellations, then current operations with department follow-ups. Keep
   operational monitoring separate from authorization. Use the staff theme in both
   modes, with button actions and a compact two-column layout on phones where it fits.
-- **Manager · Haven Brief (2R)** leads with the three highest priorities and one
-  primary action. Use a separate filter for decisions, keep cleared areas optional,
+- **Manager · Haven Brief (2R)** leads with the first active priority, then shows
+  three areas by default. Use a separate filter for decisions, keep cleared areas optional,
   and show source failures outside the clear count. The daily agenda combines arrival
   notes per stay and distinguishes overdue departures. The weekly trend pairs solid
   booked circles with dashed expected squares. Break at missing estimates. Date buttons
   update both occupancy and scheduling. The full table stacks on phones. Finish with
   the dated financial snapshot and masked guest reviews with expandable comments.
-- **Front Desk · Haven Today (2026-12-20)** uses a personal greeting, hotel date and
+- **Front Desk · Haven Today (2026-12-20)** uses the hotel date and
   update time, one large next task with its button and Skip, a line of four linked counts, and the
   rest of the tasks ranked by urgency and time.
   Each booking gets one row with the current blocker, the next permitted action and
-  expandable notes. The adjacent schedule leads with the next hour. Room readiness
+  expandable notes. The schedule opens in Timeline. Room readiness
   compares clean supply with arrival demand by type. Shared drawer amounts retain
   centavos. Shift follow-ups and recent bookings link to their existing workspaces.
   Use the staff shell tokens in both themes. Narrow screens keep two cards per row
@@ -1161,7 +1167,10 @@ Each role chooses the composition and queues that support its work.
   CSS; `≤1000px` stacks `.dashboard-grid` to one column.
 - Customer `/account` stays the dedicated personal dashboard (stay hero,
   attention list, folio/requests/notifications cards, quick actions);
-  `/my-reservations` stays the separate history module.
+  `/my-reservations` stays the separate history module. Start with the selected
+  Stay pass and switch to Calendar inline. Keep date range, reservation status,
+  balance when known, pass and detail actions together. Overlapping stays have
+  a reservation picker. Never present a sample photo as the assigned room.
 
 ## 19. Predictive Analytics workspace (2026-11-22)
 

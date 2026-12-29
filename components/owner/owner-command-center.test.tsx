@@ -38,6 +38,18 @@ function renderCenter(overrides: Partial<Parameters<typeof OwnerCommandCenter>[0
 }
 
 describe("OwnerCommandCenter", () => {
+  it("uses only the owner room projection and links the timeline to the read-only queue", () => {
+    const arrival = { id: "a1", reference: "HVN-101", room: "106", time: "16:00", readiness: "Ready", status: "confirmed", guestName: "Private guest" };
+    const projection = { ...board, arrivals: [arrival], arrivalsNotReady: 0, arrivalsNoRoom: 0, firstNotReady: null };
+    const { onNavigate } = renderCenter({ data: { ...data, board: { at: now, data: projection } } });
+    fireEvent.click(screen.getByRole("button", { name: "Timeline" }));
+    const schedule = screen.getByRole("region", { name: "Next arrivals and departures" });
+    expect(schedule.textContent).toContain("Room 106");
+    expect(schedule.textContent).not.toContain("Private guest");
+    fireEvent.click(within(schedule).getByRole("button", { name: "View arrivals" }));
+    expect(onNavigate).toHaveBeenCalledWith("arrivals");
+  });
+
   it("shows occupancy and the Owner decision count from the live payload", () => {
     renderCenter();
     expect(screen.getByText("78%")).toBeTruthy();

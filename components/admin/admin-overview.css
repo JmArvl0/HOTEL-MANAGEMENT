@@ -35,3 +35,9 @@
 
 .hc .ha-grid span { white-space:nowrap; font-variant-numeric:tabular-nums; }
 .hc .ha-timeline :is(.ha-plot,.ha-axis) { margin-left:38px; }
+.hc-admin .hc-feature{grid-template-columns:minmax(0,1fr) minmax(0,1.24fr)}
+.hc-admin .hc-feature .ha-workspace{min-width:0;display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.hc-admin .hc-feature .dash-lead{justify-content:center}
+.hc-admin .hc-feature .dash-next{margin-top:8px}
+.hc-brief-chart{min-width:0}
+@container staff-inbox (max-width:950px){.hc-admin .hc-feature{grid-template-columns:minmax(0,1fr)}}

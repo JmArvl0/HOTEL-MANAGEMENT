@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
-  CalendarDays, CircleCheck, ClipboardCheck, Coffee, ConciergeBell, DoorOpen,
+  CalendarDays, CarFront, LogIn, LogOut, CircleCheck, ClipboardCheck, Coffee, ConciergeBell, DoorOpen,
   Handshake, Plus, QrCode, RefreshCw, Search, Moon, Sun, Sunrise, Wallet, Wrench,
 } from "lucide-react";
+import { DashboardSwitch, DashboardTimeline, type DashboardEvent, type DashboardView } from "@/components/shared/dashboard-views";
 import { cashMoney } from "@/lib/cash-shift-display";
-import { deskPlan, deskTime, tripNames, type ScheduleEntry } from "@/lib/haven-today";
+import { deskPlan, deskTime, flagNames, tripNames, type ScheduleEntry } from "@/lib/haven-today";
 import type { DashboardData } from "@/lib/types";
 import type { ReservationQueue } from "@/lib/reservation-workspace";
 import type { FrontDeskToday } from "@/lib/front-desk-today";
@@ -23,6 +24,33 @@ type Props = {
   report?: () => void; scan: () => void; create: () => void; queue: (tab: ReservationQueue) => void; rack: () => void;
 };
 const dateFormat = new Intl.DateTimeFormat("en-PH", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric", year: "numeric" });
+
+function deskSchedule(plan: ReturnType<typeof deskPlan>, desk: DeskControls, today: FrontDeskToday): DashboardEvent[] {
+  const schedule = [...plan.earlier, ...plan.next, ...plan.later, ...plan.untimed].map<DashboardEvent>(({ id, name, time, arrival, trip }) => {
+    if (trip) return {
+      id: trip.kind + "-" + id, title: `${tripNames[trip.kind]} · ${name}`, icon: CarFront, time: deskTime(trip.time),
+      detail: `${trip.from} to ${trip.to} · ${trip.driver || "No driver listed"}`,
+      status: trip.status.replaceAll("_", " ").toLowerCase(), tone: "info",
+      action: "View transport", onOpen: () => desk.actions.onOpenTransportation(id),
+    };
+    const restricted = arrival?.flags.find(flag => flag.type === "do_not_rent" || flag.type === "security_alert");
+    const late = arrival && arrival.minutesLate > 0;
+    return {
+      id: "arrival-" + id, title: `Arrival · ${name}`, icon: LogIn, time: time ? deskTime(time) : undefined,
+      detail: [arrival?.roomType, arrival?.roomNumber && "Room " + arrival.roomNumber, !arrival?.hasRoom && "Unassigned"].filter(Boolean).join(" · "),
+      status: restricted ? flagNames[restricted.type] : arrival?.roomBlocked ? "Room blocked" : late ? "Late" : arrival?.pending ? "Pending confirmation" : !arrival?.hasRoom ? "Needs room" : arrival?.roomReady ? "Room ready" : "Room not ready",
+      tone: restricted || arrival?.roomBlocked || late ? "bad" : arrival?.pending || !arrival?.hasRoom || !arrival.roomReady ? "warn" : "good",
+      action: "View booking", onOpen: () => desk.actions.onOpenReservation(id),
+    };
+  });
+  for (const stay of today.departures) schedule.push({
+    id: "departure-" + stay.id, title: `Departure · ${stay.guestName}`, icon: LogOut,
+    detail: [stay.roomNumber && "Room " + stay.roomNumber, stay.reference].filter(Boolean).join(" · "),
+    status: stay.overdue ? "Overdue" : "Due today", tone: stay.overdue ? "bad" : "neutral",
+    action: "View booking", onOpen: () => desk.actions.onOpenReservation(stay.id),
+  });
+  return schedule;
+}
 
 function Agenda({ plan, desk }: { plan: ReturnType<typeof deskPlan>; desk: DeskControls }) {
   const [expanded, setExpanded] = useState(false);
@@ -52,24 +80,36 @@ function Agenda({ plan, desk }: { plan: ReturnType<typeof deskPlan>; desk: DeskC
 }
 
 function Readiness({ today, rack }: { today: FrontDeskToday; rack: Props["rack"] }) {
+  const [selected, select] = useState("");
+  const types = today.roomTypes;
+  const active = types.find(row => row.type === selected) ?? types.find(row => row.arrivals > row.ready) ?? types[0];
+  const maximum = types.reduce((max, { ready, arrivals }) => Math.max(max, ready, arrivals), 1);
   return <section className="si-box ht-rooms">
     <div className="si-heading">
       <h2><DoorOpen size={17} aria-hidden="true" />Room readiness</h2>
       <button type="button" className="si-link" onClick={rack}>Room Rack</button>
     </div>
-    {today.roomTypes.length === 0 && <p className="ht-note">No more arrivals expected today.</p>}
-    {today.roomTypes.map(({ type, ready, arrivals, preparing }) => {
-      const short = arrivals - ready;
-      return <div className="ht-type" key={type}>
-        <div><b>{type}</b><strong data-short={short > 0}>{short > 0 ? short + " short" : "Covered"}</strong></div>
-        <div className="ht-capacity" aria-hidden="true">
-          {Array.from({ length: Math.min(arrivals, 18) }, (_, i) =>
-            <i key={i} data-ready={(i + 1) * arrivals <= ready * Math.min(arrivals, 18)} />)}
-        </div>
-        <small>{ready} ready · {arrivals} needed · {preparing} preparing</small>
-      </div>;
-    })}
-    {today.roomTypes.length > 0 && <p className="ht-note">Includes clean rooms already assigned to arrivals.</p>}
+    {!active ? <p className="ht-note">No more arrivals expected today.</p> : <>
+      <div className="ht-type" aria-live="polite">
+        <div><b>{active.type}</b><strong data-short={active.arrivals > active.ready}>
+          {active.arrivals > active.ready ? active.arrivals - active.ready + " short" : "Covered"}
+        </strong></div>
+        <small>{active.ready} ready · {active.arrivals} needed · {active.preparing} preparing</small>
+      </div>
+      <div className="ht-chart" role="group" aria-label="Compare ready and needed rooms">
+        {types.map(({ type, ready, arrivals, preparing }) =>
+          <button type="button" key={type} aria-pressed={type === active.type} onClick={() => select(type)}
+            aria-label={`${type}, ${ready} ready, ${arrivals} needed, ${preparing} preparing`}>
+            <span className="ht-bars" aria-hidden="true">
+              <i style={{ height: `${ready / maximum * 100}%` }} />
+              <i style={{ height: `${arrivals / maximum * 100}%` }} />
+            </span>
+            <span>{type}</span>
+          </button>)}
+      </div>
+      <div className="ht-legend"><span>Ready</span><span>Needed</span></div>
+      <p className="ht-note">Ready includes assigned clean rooms.</p>
+    </>}
   </section>;
 }
 
@@ -123,6 +163,7 @@ function ShiftLinks({ data, desk, allowed, navigate }: Pick<Props, "data" | "des
 }
 
 export function HavenToday({ data, desk, allowed, navigate, report, scan, create, queue, rack }: Props) {
+  const [view, setView] = useState<DashboardView>("brief");
   const [refreshing, setRefreshing] = useState(false);
   async function refresh() {
     if (!desk || refreshing) return;
@@ -135,8 +176,7 @@ export function HavenToday({ data, desk, allowed, navigate, report, scan, create
   const { next, rest, skip } = useDeskOrder(plan);
   const hour = Number(today?.now.slice(0, 2));
   const Daylight = hour >= 18 || hour < 5 ? Moon : hour < 10 ? Sunrise : Sun;
-  const name = desk?.name.trim().split(/\s+/)[0];
-  const greeting = today ? hour < 5 ? "Good evening" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening" : "Welcome";
+  const priorities = view === "timeline" && next ? [next, ...rest] : rest;
   const due = today?.departures.filter(row => !row.overdue);
   const balances = due ? due.filter(row => Number(row.balance) > 0).length : m.departureBalancesAttention;
   const unknown = due?.some(row => row.balance == null) || (desk?.stale && !today);
@@ -146,9 +186,6 @@ export function HavenToday({ data, desk, allowed, navigate, report, scan, create
   const late = today?.arrivals.filter(row => row.minutesLate > 0).length;
   const unassigned = today?.arrivals.filter(row => !row.hasRoom).length ?? m.unassignedArrivals;
   const shortage = today?.roomTypes.reduce((n, row) => n + Math.max(0, row.arrivals - row.ready), 0) ?? 0;
-  const headline = !plan || desk?.stale ? "Review your shift below."
-    : plan.urgent ? `${plan.urgent} ${plan.urgent === 1 ? "stay needs" : "stays need"} attention now.`
-    : plan.next.length ? `${plan.next.length} scheduled in the next hour.` : "No urgent stays right now.";
   const readyRooms = desk?.actions.onAssignRoom ?? rack;
   const counts = [
     { label: "Arrivals today", value: today?.arrivals.length ?? m.arrivals, open: () => queue("arrivals"),
@@ -168,8 +205,12 @@ export function HavenToday({ data, desk, allowed, navigate, report, scan, create
           {desk && <button type="button" disabled={refreshing} onClick={refresh} title="Refresh dashboard" aria-label="Refresh dashboard"><RefreshCw size={14} /></button>}
         </div>
         <h1>Haven Today</h1>
-        <p>{greeting}{name ? ", " + name : ""}. {headline}{shortage > 0 && !desk?.stale && ` Short by ${shortage} ${shortage === 1 ? "room" : "rooms"}.`}</p>
+        {!desk?.stale && plan && (plan.urgent > 0 || shortage > 0) && <p>{[
+          plan.urgent > 0 && `${plan.urgent} ${plan.urgent === 1 ? "stay needs" : "stays need"} attention`,
+          shortage > 0 && `Short by ${shortage} ${shortage === 1 ? "room" : "rooms"}`,
+        ].filter(Boolean).join(" · ")}</p>}
       </div>
+      {plan && <DashboardSwitch value={view} onChange={setView} />}
       <div className="ht-actions">
         {desk && <button type="button" className="si-button ht-search" title="Find a guest, room, booking or action (Ctrl or Cmd + K)" aria-label="Search guest, room, booking or action" onClick={desk.search}><Search size={16} /><span>Find</span><kbd>⌘ / Ctrl K</kbd></button>}
         <button type="button" className="si-button" onClick={scan}><QrCode size={18} />Scan QR</button>
@@ -183,9 +224,15 @@ export function HavenToday({ data, desk, allowed, navigate, report, scan, create
         "Today’s stay details are unavailable. Open a booking queue or try again."}</span>
       <button type="button" className="si-link" disabled={refreshing} onClick={refresh}>Try again</button>
     </div>}
-    {desk && plan && (next ? <NextTask key={next.id} row={next} desk={desk} approvals={() => navigate("approvals")} onSkip={skip} />
+    {desk && plan && today && (view === "brief" ? <div className="ht-grid ht-brief">
+      {next ? <NextTask key={next.id} row={next} desk={desk} approvals={() => navigate("approvals")} onSkip={skip} />
       : <div className="ht-next ht-empty" role="status">{desk.stale ? "Refresh to check for new activity."
-        : <><CircleCheck size={24} aria-hidden="true" />No arrivals, departures or transfers to review.</>}</div>)}
+        : <><CircleCheck size={24} aria-hidden="true" />No arrivals, departures or transfers to review.</>}</div>}
+      <Readiness today={today} rack={rack} />
+    </div> : <>
+      {today.transfers === null && <div className="ht-note" role="status">Transfer schedule unavailable</div>}
+      <DashboardTimeline title="Today’s schedule" items={deskSchedule(plan, desk, today)} />
+    </>)}
     <div className="ht-counts" role="group" aria-label="Front Desk queues">
       {counts.map(({ label, value, hint, open }) => <button key={label} type="button" onClick={open} aria-label={label + ": " + (value ?? "unavailable") + ". " + hint}>
         <span><b>{value ?? "—"}</b> {label}</span><small>{hint}</small>
@@ -194,7 +241,7 @@ export function HavenToday({ data, desk, allowed, navigate, report, scan, create
     <div className="ht-grid">
       <div className="ht-column">
         {desk && today && <RoomsToReplace today={today} desk={desk} />}
-        {desk && rest.length > 0 && <HavenPriorities tasks={rest} desk={desk} approvals={() => navigate("approvals")} />}
+        {desk && priorities.length > 0 && <HavenPriorities tasks={priorities} desk={desk} approvals={() => navigate("approvals")} title={view === "timeline" ? "Desk priorities" : "Then"} />}
         <ShiftLinks data={data} desk={desk} allowed={allowed} navigate={navigate} />
         <section className="si-box ht-recent">
           <div className="si-heading">
@@ -210,8 +257,8 @@ export function HavenToday({ data, desk, allowed, navigate, report, scan, create
         </section>
       </div>
       <div className="ht-column">
-        {plan && desk && <Agenda plan={plan} desk={desk} />}
-        {today && <Readiness today={today} rack={rack} />}
+        {view === "brief" && plan && desk && <Agenda plan={plan} desk={desk} />}
+        {view === "timeline" && today && <Readiness today={today} rack={rack} />}
         {allowed.includes("cash_shifts") && <Drawer metrics={m} open={() => navigate("cash_shifts")} />}
       </div>
     </div>

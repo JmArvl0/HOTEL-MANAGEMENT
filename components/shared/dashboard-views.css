@@ -1,0 +1,78 @@
+/* Set the shared values here too for the shift homes outside staff-inbox. */
+:is(.dash-timeline,.dash-pair,.dash-lead){
+  --dash-fg:var(--st-text-primary,#14223b);--dash-muted:var(--st-text-secondary,#52617a);
+  --dash-bg:var(--st-bg-surface,#fff);--dash-line:var(--st-border-color,#dce3ed);
+  --dash-blue:var(--si-blue,#6d99ff);--dash-action:#3448d9;
+  color:var(--dash-fg);font-size:14px;min-width:0;line-height:1.5;
+}
+.theme-light :is(.dash-timeline,.dash-pair,.dash-lead){--dash-blue:#294ac7}
+.dash-switch button,.dash-next,.dash-kicker,.dash-topic,.dash-name,.dash-when,.dash-more{
+  display:inline-flex;align-items:center;gap:8px
+}
+.dash-switch button,.dash-next,.dash-kicker,.dash-more{justify-content:center}
+.dash-switch button svg,.dash-next svg,.dash-topic svg,.dash-name svg,.dash-when svg{display:block;flex:none;margin:0}
+.dash-pair,.dash-timeline{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:stretch;min-width:0}
+.dash-pair>*{min-width:0}
+.dash-overview{display:flex;flex-direction:column;gap:14px;min-width:0}
+.dash-overview>.dash-lead{flex:1 0 auto;min-height:min-content;max-height:390px}
+.dash-pair .dash-overview .mod-kpis[data-layout=workload]>.mod-kpi{grid-column:span 6}
+.si-title:has(.dash-switch) .si-actions{margin-block:0}
+.si-title:has(.dash-switch) .si-button svg{color:inherit;flex:none;margin:0;display:block}
+.dash-timeline{grid-template-columns:minmax(0,1.75fr) minmax(260px,1fr);align-items:start}
+.dash-selected,.dash-schedule{padding:clamp(16px,1.7vw,23px);border:1px solid var(--dash-line);border-radius:16px;background:var(--dash-bg);min-width:0}
+.dash-selected{display:grid;gap:21px;position:sticky;top:12px;overflow-wrap:anywhere}
+.dash-schedule h2,.dash-selected h3{color:inherit;font-size:19px;line-height:1.3;letter-spacing:-.03em;margin:0;font-weight:650}
+.dash-selected h3{font-size:22px}
+.dash-selected p,.dash-schedule p,.dash-selected small{font-size:14px;line-height:1.5;color:var(--dash-muted);margin:6px 0 0}
+.dash-selected small{display:block;margin:0 0 5px}
+.dash-scale{display:flex;justify-content:space-between;font-size:12px;color:var(--dash-muted);margin-top:12px}
+.dash-rows{display:grid;gap:6px;min-width:0;margin-top:14px}
+.dash-event,.dash-selected{--dash-status:var(--dash-blue)}
+.dash-timeline [data-tone=bad]{--dash-status:var(--si-red,#ffa69c)}
+.dash-timeline [data-tone=warn]{--dash-status:var(--si-amber,#f3c17c)}
+.dash-timeline [data-tone=good]{--dash-status:var(--si-green,#76dfbf)}
+.theme-light .dash-timeline [data-tone=bad]{--dash-status:#ae2139}
+.theme-light .dash-timeline [data-tone=warn]{--dash-status:#91420c}
+.theme-light .dash-timeline [data-tone=good]{--dash-status:#00644d}
+.dash-timeline [data-tone=neutral]{--dash-status:var(--dash-muted)}
+.dash-event{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) auto;text-align:left;place-items:center start;min-height:56px;gap:10px;border-radius:11px;border:1px solid transparent;padding:12px;cursor:pointer;font:inherit;background:transparent;color:inherit;min-width:0;overflow-wrap:anywhere;transition:background .16s}
+.dash-event:is(:hover,[aria-pressed=true]){background:color-mix(in srgb,var(--dash-blue) 7%,var(--dash-bg))}
+.dash-event[aria-pressed=true]{border-color:var(--dash-blue)}
+.dash-event-status,.dash-topic{color:var(--dash-status);font-weight:610;font-size:13px}
+.dash-name{font-weight:610;min-width:0}
+.dash-when{font-size:13px;color:var(--dash-muted);justify-self:end}
+.dash-line{grid-column:1/-1;background:var(--dash-line);height:2px;position:relative;width:calc(100% - 12px);margin:2px 6px 4px}
+.dash-line i{position:absolute;transform:translate(-50%,-50%);top:50%;height:11px;width:11px;border-radius:4px;background:var(--dash-status);box-shadow:0 0 0 2px var(--dash-bg)}
+.dash-more{min-height:42px;color:var(--dash-blue);font-weight:600;border:none;background:none;cursor:pointer}
+.dash-lead{border-radius:16px;padding:clamp(20px,2vw,30px);position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;background:#142749;color:#fff;min-height:233px;gap:12px;overflow-wrap:anywhere}
+.dash-lead .dash-kicker{padding:5px 10px;background:#293f69;color:#f4f7ff;border-radius:8px;font-size:13px;font-weight:590}
+.dash-lead h2{font-weight:650;font-size:clamp(23px,2.15vw,33px);line-height:1.19;letter-spacing:-.04em;margin:0;color:inherit;max-width:70%}
+.dash-context{color:#e0e9fa;font-size:14px;line-height:1.54;max-width:68%;margin-bottom:16px}
+.dash-next{padding:10px 15px;min-height:44px;font-size:14px;font-weight:620;cursor:pointer;color:#fff;background:var(--dash-action);border:0;border-radius:10px;text-align:center;transition:background-color .14s}
+.dash-next:hover{background:#2438b8}
+.dash-lead .dash-next{background:#fff;color:#142749;margin-top:auto}
+.dash-lead .dash-next:hover{background:#e3ecff}
+.dash-lead .dash-next:focus-visible{outline:3px solid #b9d4ff;outline-offset:4px}
+.dash-art{position:absolute;right:3%;top:50%;transform:translateY(-50%);width:29%;max-width:170px;display:grid;place-items:center;z-index:-1;color:#91a9e7}
+.dash-art>svg{width:100%;display:block}
+.dash-art>span{position:absolute;display:grid;place-items:center;width:44%;aspect-ratio:1;border-radius:27%;background:#3954dc;border:1px solid #97b2ff;color:white}
+.dash-art>span>svg{margin:0;display:block;width:52%;height:52%}
+@container staff-inbox (max-width:830px){
+  .dash-pair,.dash-timeline{grid-template-columns:minmax(0,1fr)}
+  .dash-selected{position:static}
+}
+@media(max-width:880px){
+ .dash-pair,.dash-timeline{grid-template-columns:minmax(0,1fr)}
+ .dash-selected{position:static}
+}
+@media(max-width:600px){
+ .dash-event{grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:11px}
+ .dash-event-status{grid-row:2;grid-column:1/-1}
+ .dash-when{grid-area:1/2}
+ .dash-art{top:16px;transform:none;width:25%;right:10px}
+ .dash-context{max-width:none}
+ .dash-lead{min-height:0;gap:13px}
+ .dash-lead h2,.dash-kicker{max-width:68%;text-wrap:balance}
+ .dash-rows{max-height:45dvh;overflow:auto;padding:4px}
+}
+@media(prefers-reduced-motion:reduce){.dash-event,.dash-next{transition:none}}

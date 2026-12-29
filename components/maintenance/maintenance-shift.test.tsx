@@ -36,6 +36,19 @@ async function show(rows: Repair[]) {
   return within(await screen.findByRole("region", { name: "Do this now" }));
 }
 
+it("opens the selected repair from Timeline without claiming it or changing the Brief", async () => {
+  const now = await show([repair("a", "501"), repair("b", "304")]);
+  expect(await now.findByText("Guest arrives 3:00 PM, in 3 hr")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Brief" }).getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(screen.getByRole("button", { name: "Timeline" }));
+  const schedule = within(screen.getByRole("region", { name: "Repair schedule" }));
+  expect(schedule.getByRole("button", { name: /304.*3:00 PM/ })).toBeTruthy();
+  fireEvent.click(schedule.getByRole("button", { name: /501.*Problem a/ }));
+  fireEvent.click(schedule.getByRole("button", { name: "Repair details" }));
+  expect(await screen.findByRole("dialog", { name: /Problem a/ })).toBeTruthy();
+  expect(posts()).toEqual([]);
+});
+
 it("puts the room with a guest arriving first, with the time, then goes floor by floor", async () => {
   const now = await show([repair("a", "501"), repair("b", "304", { priority: "low" }), repair("c", null), repair("d", "201")]);
   expect(await now.findByText("Guest arrives 3:00 PM, in 3 hr")).toBeTruthy();

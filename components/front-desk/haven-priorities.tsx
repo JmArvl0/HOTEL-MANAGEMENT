@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { CarFront, ChevronDown, CircleCheck, LogIn, LogOut } from "lucide-react";
+import { ArrowRight, CarFront, ChevronDown, CircleCheck, LogIn, LogOut } from "lucide-react";
+import { DashboardArt } from "@/components/shared/dashboard-views";
 import { FocusTabs } from "@/components/ui/staff-focus";
 import { deskTime, type DeskTask, type deskPlan } from "@/lib/haven-today";
 import type { DeskControls } from "./haven-desk";
@@ -50,16 +51,17 @@ export function NextTask({ row, onSkip, ...context }: Context & { row: DeskTask;
   const { desk } = context;
   const { context: parts, tone, open } = readTask(row, context);
   const { stay, action, group } = row;
-  return <article className="ht-next" data-tone={tone} aria-label="Do this next">
-    <div className="ht-next-room">{stay?.roomNumber ? <><small>Room</small><b>{stay.roomNumber}</b></> : <><small>{group}</small><b className="ht-next-none">{stay ? "No room" : "Ride"}</b></>}</div>
+  return <article className="ht-next dash-lead" data-tone={tone} aria-label="Do this next">
     <div className="ht-next-main">
+      <DashboardArt icon={icons[group]} />
+      <div className="dash-kicker">{(stay?.reference ? parts.slice(0, -1) : parts).join(" · ")}</div>
       <h2>{row.name}</h2>
       <Reasons row={row} />
-      <div className="ht-sub">{parts.map((part, i) => <span key={i}>{part}</span>)}</div>
-      <TaskNotes row={row} desk={desk} />
+      {stay && <div className="ht-sub">{!stay.roomNumber && "No room · "}{stay.reference}</div>}
     </div>
+    <TaskNotes row={row} desk={desk} />
     <div className="ht-next-actions">
-      <button type="button" className="si-button primary" disabled={desk.stale} onClick={open} aria-label={action + " · " + row.name}>{action}</button>
+      <button type="button" className="dash-next" disabled={desk.stale} onClick={open} aria-label={action + " · " + row.name}>{action}<ArrowRight size={16} aria-hidden /></button>
       {stay && action !== "Review booking" && <button type="button" className="si-button" onClick={() => desk.actions.onOpenReservation(row.id)}
         aria-label={"View booking · " + row.name}>View booking</button>}
       {onSkip && <button type="button" className="si-link" onClick={onSkip}>Skip for now</button>}
@@ -98,7 +100,7 @@ export function useDeskOrder(plan: ReturnType<typeof deskPlan> | null) {
   return { next: next as DeskTask | undefined, rest, skip: rest.length ? skip : undefined };
 }
 
-export function HavenPriorities({ tasks, desk, approvals }: Context & { tasks: DeskTask[] }) {
+export function HavenPriorities({ tasks, desk, approvals, title = "Then" }: Context & { tasks: DeskTask[]; title?: string }) {
   const [filter, setFilter] = useState<typeof filters[number]>("All");
   const [limit, setLimit] = useState(5);
   const rows = tasks.filter(row => {
@@ -112,7 +114,7 @@ export function HavenPriorities({ tasks, desk, approvals }: Context & { tasks: D
   });
   const urgent = tasks.filter(row => row.rank <= 2).length;
   return <section className="ht-priority" aria-labelledby="ht-priority">
-    <h2 id="ht-priority">Then <span className="ht-count">{rows.length}</span></h2>
+    <h2 id="ht-priority">{title} <span className="ht-count">{rows.length}</span></h2>
     <FocusTabs label="Filter the next tasks" value={filter} onChange={value => { setFilter(value); setLimit(5); }}
       options={filters.map(value => ({ value, label: value, count: value === "Urgent" && urgent ? urgent : undefined }))} />
     <div className="si-box">

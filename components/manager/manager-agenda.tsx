@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { SlidingRail } from "@/components/ui/sliding-rail";
 import { CalendarDays } from "lucide-react";
 import { deskTime, flagNames, tripNames } from "@/lib/haven-today";
 import type { CommandCenterData } from "@/lib/command-center";
@@ -42,12 +43,12 @@ export function ManagerAgenda({ today, board, navigate }: {
     <div className="si-heading"><h2><CalendarDays size={18} />Today’s operations</h2>
       {today && <small>{new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(today.today))} · Updated {deskTime(today.now)}</small>}
     </div>
-    <div className="hb-switch" role="group" aria-label="Agenda view">
+    <div className="hb-filter"><SlidingRail active={tab} scrollControls role="group" aria-label="Agenda view">
       {tabs.map((item, i) => <button key={item} type="button" aria-pressed={item === tab} onClick={() => { setTab(item); setExpanded(false); }}>
         {item} {item === "Room readiness" ? !!gaps && <b className="hb-risk"> · {gaps} short</b> : counts[i] ?? "—"}
         {item === "Departures" && !!overdue && <b className="hb-risk"> + {overdue} overdue</b>}
       </button>)}
-    </div>
+    </SlidingRail></div>
     {unavailable ? <p className="hb-note">{tab} unavailable.</p> : tab === "Room readiness" ? <>
       {today?.roomTypes.slice(0, limit).map(row => {
         const gap = row.arrivals - row.ready;

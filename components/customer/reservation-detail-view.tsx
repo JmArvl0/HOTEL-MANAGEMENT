@@ -169,7 +169,7 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
     noShowCutoffTime: "11:59 PM",
     hotelTimezone: "Asia/Manila",
   };
-  const isNoShow = Boolean(
+  const isNoShow = data.status === "no_show" || Boolean(
     data.cancellationReason &&
     (data.cancellationReason.toLowerCase().includes("no-show") ||
      data.cancellationReason.toLowerCase().includes("no show"))
@@ -227,7 +227,7 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
         <Link href="/account/stay-guide">Stay guide & directions <ArrowRight size={16} aria-hidden="true" /></Link>
       </nav>
       <header className="result-header customer-reservation-heading" data-tone={closed ? "attention" : pending ? "pending" : "success"}>
-        <StatusIcon className="result-icon" size={40} strokeWidth={1.6} aria-hidden="true" />
+        <span className="manage-state-icon"><StatusIcon className="result-icon" size={24} aria-hidden="true" /></span>
         <div>
           <h1>Manage reservation</h1>
           <p>{pending ? data.pendingNotice ?? "Awaiting payment confirmation." : friendly(data.status)}
@@ -335,7 +335,7 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
       </div>
       {group}
       {breakfast}
-      <SlidingRail active={tab} role="tablist" aria-label="Reservation details">
+      <SlidingRail active={tab} role="tablist" aria-label="Reservation details" scrollControls>
         {TABS.map(({ key, label, icon: Icon }) => (
           <button
             key={key}
@@ -509,6 +509,7 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
       <Modal
         isOpen={refundInfoOpen}
         onClose={() => setRefundInfoOpen(false)}
+        className="stay-refund-dialog"
         title="Refund Policy & Eligibility"
         description={`Reservation ${data.confirmationNumber} · ${data.roomType}`}
         size="md"
@@ -551,7 +552,7 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
               <div className="crd-refund-reason-text">
                 <h3>No payments or deposits collected</h3>
                 <p>
-                  No reservation deposit or stay payment was collected or verified for this booking prior to cancellation. Because the verified deposit and amount paid were {formatPeso(0)}, there is no collected payment balance to refund.
+                  No reservation deposit or stay payment was collected or verified before cancellation.
                 </p>
               </div>
             </div>
@@ -563,7 +564,7 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
               <div className="crd-refund-reason-text">
                 <h3>No-show forfeiture</h3>
                 <p>
-                  This reservation was marked as a no-show past the property&apos;s arrival cutoff time ({cancellationPolicy.noShowCutoffTime}). Under Haven&apos;s booking policy, deposits for no-show reservations are non-refundable.
+                  Your stay was marked as a no-show after {cancellationPolicy.noShowCutoffTime}. The deposit is non-refundable.
                 </p>
               </div>
             </div>
@@ -575,7 +576,7 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
               <div className="crd-refund-reason-text">
                 <h3>Non-refundable notice window</h3>
                 <p>
-                  Under the cancellation policy agreed to at booking, cancellations submitted less than {cancellationPolicy.partialRefundDays} days before scheduled arrival forfeit the reservation deposit.
+                  Your booking policy keeps the deposit for cancellations less than {cancellationPolicy.partialRefundDays} days before arrival.
                 </p>
               </div>
             </div>
@@ -592,7 +593,7 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
                 <b>{cancellationPolicy.partialRefundPercent}% Refund</b>
                 <small>&ge; {cancellationPolicy.partialRefundDays} days before arrival</small>
               </div>
-              <div className={`crd-refund-tier-chip ${collected != null && collected > 0 ? "active-outcome" : ""}`}>
+              <div className={`crd-refund-tier-chip ${!isNoShow && collected != null && collected > 0 ? "active-outcome" : ""}`}>
                 <b>Non-Refundable</b>
                 <small>&lt; {cancellationPolicy.partialRefundDays} days before arrival</small>
               </div>
@@ -603,7 +604,7 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
           </div>
 
           <div className="crd-refund-help-note">
-            <strong>Extenuating circumstances:</strong> If this cancellation was caused by an unexpected medical emergency or travel disruption, please visit our Help &amp; Support page or contact Guest Concierge to have your reservation reviewed.
+            For a medical emergency or travel disruption, request a review through Help &amp; Support or Guest Concierge.
           </div>
         </div>
       </Modal>

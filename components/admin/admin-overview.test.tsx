@@ -21,6 +21,18 @@ const data = {
 };
 
 describe("Admin governance overview", () => {
+  it("opens the audit log from the latest event and restores Brief by keyboard", () => {
+    const onNavigate = vi.fn();
+    render(<AdminOverview data={data} system={system} systemState="ready" onNavigate={onNavigate} />);
+    const timeline = screen.getByRole("button", { name: "Timeline" });
+    fireEvent.click(timeline);
+    expect(screen.getByRole("region", { name: "Recent activity" }).textContent).toContain("Account status changed");
+    fireEvent.click(screen.getByRole("button", { name: "View audit log" }));
+    expect(onNavigate).toHaveBeenCalledWith("audit");
+    fireEvent.keyDown(timeline, { key: "Home" });
+    expect(screen.getByRole("button", { name: "Brief", pressed: true })).toBeTruthy();
+  });
+
   it("filters real review signals, exposes evidence, and opens the source module", () => {
     const onNavigate = vi.fn();
     render(<AdminOverview data={data} system={system} systemState="ready" onNavigate={onNavigate} />);

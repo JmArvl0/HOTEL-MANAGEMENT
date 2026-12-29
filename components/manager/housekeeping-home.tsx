@@ -5,6 +5,9 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { ArrowRight, BedDouble, Check, ChevronRight, Clock3, DoorOpen, Handshake, Layers, List, QrCode, Search, Brush, Wrench, type LucideIcon } from "lucide-react";
 import { finishedChecklist, roomChecklist } from "@/lib/room-checklist";
 import { queueTaskOrder, type CleaningDraft } from "@/components/manager/housekeeping-queue-panel";
+import { DashboardArt, DashboardSwitch, DashboardTimeline, type DashboardEvent, type DashboardView } from "@/components/shared/dashboard-views";
+import { SlidingRail } from "@/components/ui/sliding-rail";
+import { ShiftProgress } from "@/components/shift/shift-progress";
 import { DoneMoment, Panel, ShiftNote, Stale, useFollow, useNow, useShiftSteps, type LostStep } from "@/components/shift/shift-kit";
 import { HavenSkeletonCard } from "@/components/ui/haven-data-controls";
 import { Modal } from "@/components/ui/Modal";
@@ -149,8 +152,10 @@ export default function HousekeepingHome({ userId, onOpenTasks, onScan, onReport
   const slots = [...new Set(race.map(item => item.time))].map(time => ({ time, list: race.filter(item => item.time === time) }));
   const nextSlot = slots.find(slot => slot.time && slot.list.some(item => lookOf(item.room) !== "ready"));
 
+  const [dashboard, setDashboard] = useState<DashboardView>("brief");
   const heading = useFollow(!tasks.data ? "" : current?.id ?? "clear");
   const title = (count?: ReactNode) => <header className="shift-top"><div><h1>My shift</h1>{count}</div>
+    <DashboardSwitch value={dashboard} onChange={setDashboard} />
     <div className="shift-links"><button type="button" className="shift-btn" onClick={onScan}><QrCode size={17} aria-hidden />Scan QR</button><button type="button" className="shift-btn" onClick={() => onOpenTasks("")}><List size={17} aria-hidden />All tasks</button>{onReport && <button type="button" className="shift-btn" onClick={onReport}><Wrench size={17} aria-hidden />Report another place</button>}</div></header>;
   if (!tasks.data) return <div className="shift-kit hk-home">{title()}{tasks.failed
     ? <Stale text="Your rooms could not be loaded." retry={() => void reload()} /> : <div role="status" aria-label="Loading your rooms"><HavenSkeletonCard hasHeader /></div>}</div>;
@@ -183,18 +188,41 @@ export default function HousekeepingHome({ userId, onOpenTasks, onScan, onReport
     <ChevronRight size={18} aria-hidden />
   </button>;
 
+  const timeline = () => [...line, ...held, ...later]
+    .map(task => {
+      const due = timed(task);
+      return { task, time: due.next_arrival === today ? timeOf(due.next_arrival_time) : null };
+    })
+    .sort((a, b) => (a.time ?? "99").localeCompare(b.time ?? "99"))
+    .map<DashboardEvent>(({ task, time }) => {
+      const reasons = reasonsOf(task);
+      const paused = resting(task) || task.maintenance_blocked;
+      const overdue = reasons.some(reason => reason.tone === "overdue")
+        || (isRequest(task) && Date.parse(String(requestFor(task)?.due_at)) < now.getTime());
+      return {
+        id: task.id, title: `${place(task)} · ${jobText(task, requestFor(task))}`,
+        time: time ? clockText(time, now) : undefined,
+        status: paused ? "On hold" : overdue ? "Overdue" : task.priority === "urgent" ? "Urgent"
+          : task.status === "in_progress" ? "In progress" : mine(task) ? "Assigned to you" : "Unassigned",
+        detail: onHold(task) || reasons.map(reason => reason.text).join(" · "),
+        tone: overdue || task.priority === "urgent" ? "bad" : paused || reasons.some(reason => reason.tone === "attention") ? "warn" : "info",
+        icon: task.maintenance_blocked ? Wrench : Brush,
+        action: "Room details", onOpen: () => setSheet({ kind: "room", id: task.id }),
+      };
+    });
+
   return <div className="shift-kit hk-home">
     {title(<p>{finished} finished today{nextSlot && <> · <b>Next guest {clockText(nextSlot.time!, now)}</b>, {untilText(nextSlot.time!, now)}</>}</p>)}
     {failed.length > 0 && <Stale text={`Could not refresh ${failed.join(", ")}.`} retry={() => { void reload(); void inventory.reload(); }} />}
 
-    <div className="hk-home-grid"><div className="shift-side">
+    {dashboard === "timeline" ? <DashboardTimeline title="Room care schedule" items={timeline()} /> : <div className="shift-pair">
     <section className="shift-now" aria-label="Do this now" data-clear={!current || undefined}>
       {current && action ? <div className="shift-now-body" key={current.id}>
         <div className="hk-home-lead">
+          <DashboardArt icon={isRequest(current) ? Brush : BedDouble} />
           <div className="hk-home-label">{current.status === "in_progress" ? "In progress" : mine(current) ? "Assigned to you" : "Available to claim"}</div>
           <h2 ref={heading} tabIndex={-1}>{current.room_number ? <>Room <b>{roomOf(current)}</b></> : "Room care"}</h2>
           <p>{[current.room_type, current.room_floor != null && `Floor ${current.room_floor}`].filter(Boolean).join(" · ")}</p>
-          <button type="button" className="hk-home-open" onClick={() => setSheet({ kind: "room", id: current.id })}>Room details <ChevronRight size={16} aria-hidden /></button>
         </div>
         <div className="hk-home-job"><h3>{jobText(current, requestFor(current))}</h3>
           {reasons.filter(reason => !["Already started", "Next in your assigned work"].includes(reason.text)).map(reason =>
@@ -202,24 +230,27 @@ export default function HousekeepingHome({ userId, onOpenTasks, onScan, onReport
         </div>
         {cleaning && <Checks legend={`Cleaning checklist · ${ticked} of ${roomChecklist.length}`} disabled={steps.busy} draft={draft} onCheck={(key, on) => check(current, key, on)} />}
         <div className="shift-acts shift-wide"><button type="button" className="shift-big" disabled={steps.busy} onClick={action.run}>{steps.busy ? "Saving…" : action.text}{current.status === "in_progress" ? <Check size={20} aria-hidden /> : <ArrowRight size={20} aria-hidden />}</button>
+          <button type="button" className="shift-more" onClick={() => setSheet({ kind: "room", id: current.id })}>Room details <ChevronRight size={16} aria-hidden /></button>
           <button type="button" className="shift-more" onClick={() => setSheet({ kind: "report", id: current.id })}><Wrench size={17} aria-hidden />Report a problem</button>
           {(isStay(current) || isRequest(current)) && current.status === "in_progress" && mine(current) && <button type="button" className="shift-more" onClick={() => setSheet({ kind: "defer", id: current.id })}>Do later</button>}
           {canHandOver(current) && <button type="button" className="shift-more" onClick={() => void handOver(current)}><Handshake size={17} aria-hidden />Hand over</button>}</div>
       </div> : <div className="shift-now-body"><div className="shift-plate"><Check size={52} strokeWidth={2.6} aria-hidden /></div><div><h2 ref={heading} tabIndex={-1}>Nothing left for you right now</h2><p className="shift-sub">{later.length ? `${place(later[0])} still asks not to be disturbed. New rooms will show here first.` : "New rooms will show here first."}</p></div></div>}
       <DoneMoment moment={steps.moment} />
     </section>
+    <ShiftProgress done={finished} open={queue.length} available={free.length} held={held.length + later.length} />
+    </div>}
     <ShiftNote steps={steps} />
-    {next && <section className="shift-panel hk-home-up" aria-label="Up next"><h2>Up next</h2>{nextButton(next)}
+    <div className="hk-home-grid" data-flat={!next || dashboard === "timeline" || undefined}>
+    {dashboard === "brief" && next && <section className="shift-panel hk-home-up" aria-label="Up next"><h2>Up next</h2>{nextButton(next)}
       {others.length > 0 && <details><summary>More tasks ({others.length})</summary>{others.map(nextButton)}</details>}</section>}
-    </div>
       <div className="shift-side">
       <section className="shift-panel" aria-label="Rooms today">
         <header className="hk-home-head"><div><h2>{view === "time" ? "Today’s arrivals" : "Rooms by floor"}</h2>
           {race.length > 0 && <p>{ready} of {race.length} arriving rooms ready</p>}</div>
-          <div className="hk-home-switch" role="group" aria-label="Show rooms">
+          <SlidingRail className="hk-home-switch" role="group" aria-label="Show rooms" active={view}>
             <button type="button" aria-pressed={view === "time"} onClick={() => setView("time")}><Clock3 size={16} aria-hidden />By time</button>
             <button type="button" aria-pressed={view === "floor"} onClick={() => setView("floor")}><Layers size={16} aria-hidden />By floor</button>
-          </div></header>
+          </SlidingRail></header>
         {!rooms.data || view === "time" && !arrivals.data ? <p className="hk-home-empty" role="status">{rooms.failed || arrivals.failed ? "Not available right now. Try again above." : "Loading rooms…"}</p>
           : view === "time" ? <>{slots.length ? <ol className="hk-home-slots">{slots.map(slot => { const left = slot.list.filter(item => lookOf(item.room) !== "ready").length;
             return <li key={slot.time ?? "none"} data-clear={!left || undefined}><div><strong>{slot.time ? clockText(slot.time, now) : "Any time"}</strong><small>{!left ? "All ready" : slot.time ? untilText(slot.time, now) : "No time given"}</small></div><ul>{slot.list.map(item => <li key={item.room}>{roomButton(item.room, "hk-home-chip")}</li>)}</ul></li>; })}</ol> : <p className="hk-home-empty">No assigned room has a guest arriving today.</p>}
@@ -249,6 +280,7 @@ export default function HousekeepingHome({ userId, onOpenTasks, onScan, onReport
         {reasonsOf(opened).map(reason => <div key={reason.text}><dt>Why</dt><dd>{reason.text}</dd></div>)}</dl>
         {onHold(opened) && <p className="hk-home-hold">{onHold(opened)}</p>}
         <div className="hk-home-links"><button type="button" className="hk-home-link" onClick={() => setSheet({ kind: "report", id: opened.id })}><Wrench size={16} aria-hidden />Report a problem in this room</button>
+          {(isStay(opened) || isRequest(opened)) && opened.status === "in_progress" && mine(opened) && <button type="button" className="hk-home-link" onClick={() => setSheet({ kind: "defer", id: opened.id })}><Clock3 size={16} aria-hidden />Do later</button>}
           {canHandOver(opened) && <button type="button" className="hk-home-link" onClick={() => void handOver(opened)}><Handshake size={16} aria-hidden />Hand over to a teammate</button>}
           <button type="button" className="hk-home-link" onClick={() => onOpenTasks(roomOf(opened))}><List size={16} aria-hidden />Open in Tasks</button></div></div></Modal>}
     {opened && sheet.kind === "finish" && <Modal isOpen onClose={() => setSheet(null)} confirmDiscard={false} title={`Finish ${place(opened).toLowerCase()}`} className="staff-task-dialog hk-home-dialog"

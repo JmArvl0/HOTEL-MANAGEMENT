@@ -1,5 +1,14 @@
 # AI Session Handoff
 
+## Dashboard, Executive Operations and My Reservations (2026-12-29)
+
+[[2026-12-29 - Dashboard Brief Executive Floor Map and Guest Stay Pass]]
+on `codex/brief-floor-map-stay-pass` from `9014bda8`. Dashboard Brief and
+Timeline, Owner Floor map and Watch, guest Stay pass and Calendar. Also
+centered the bed symbols in Room Configuration. Typecheck, ESLint, 5,160
+tests, build and offline browser checks passed. Removed study and review
+artifacts and reran 228 tests. Authenticated QA remains. No deployment.
+
 ## Room Configuration, Haven Money and Security (2026-12-29)
 
 [[2026-12-29 - Floor Studio Money Command and Security Journey]] on

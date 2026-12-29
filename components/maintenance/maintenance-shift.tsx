@@ -5,13 +5,15 @@ import { ArrowRight, Check, List, MapPin, QrCode, TriangleAlert, Wrench } from "
 import { Equipment } from "./equipment";
 import { RepairDialog, type SaveRepair } from "@/components/maintenance/repair-dialog";
 import { sendRepairStep } from "@/components/maintenance/save-repair";
+import { DashboardSwitch, DashboardTimeline, type DashboardEvent, type DashboardView } from "@/components/shared/dashboard-views";
+import { ShiftProgress } from "@/components/shift/shift-progress";
 import { DoneMoment, Panel, ShiftNote, Stale, useFollow, useNow, useShiftSteps, type LostStep } from "@/components/shift/shift-kit";
 import { HavenSkeletonCard } from "@/components/ui/haven-data-controls";
 import { useLiveRecords } from "@/components/ui/use-live-records";
 import { EARLIER_STEP_FAILED_MESSAGE } from "@/lib/error-messages";
 import type { MaintenanceHome } from "@/lib/maintenance-home";
 import { blocksRoom, isCritical, isFinished, isSeriousPlace, isUnchecked, isWaiting, nextAction, placeOf, priorityOf, SERIOUS_PLACE, sortRepairs, STATUS_TEXT, stepsDone, type Repair, type RepairAction } from "@/lib/repairs";
-import { guestText, hotelDay } from "@/lib/shift-time";
+import { clockText, guestText, hotelDay, timeOf } from "@/lib/shift-time";
 import "@/components/manager/staff-inbox.css";
 import "@/components/manager/staff-task-dialog.css";
 import "@/components/access/access.css";
@@ -86,8 +88,10 @@ export default function MaintenanceShift({ actorId, staffName, onOpenRepairs, on
     setOpenId("");
   };
 
+  const [dashboard, setDashboard] = useState<DashboardView>("brief");
   const heading = useFollow(!orders.data ? "" : current?.id ?? "clear");
   const title = (count?: ReactNode) => <header className="shift-top"><div><h1>{!orders.data || current ? "Your repairs today" : `All caught up${staffName?.trim() ? `, ${staffName.trim().split(/\s+/)[0]}` : ""}`}</h1>{count}</div>
+    <DashboardSwitch value={dashboard} onChange={setDashboard} />
     <div className="shift-links"><button type="button" className="shift-btn" onClick={onScan}><QrCode size={17} aria-hidden />Scan QR</button><button type="button" className="shift-btn" onClick={onOpenRepairs}><List size={17} aria-hidden />All repairs</button></div></header>;
   if (!orders.data) return <div className="shift-kit maintenance-home">{title()}{orders.failed
     ? <Stale text="Your repairs could not be loaded." retry={() => void reload()} /> : <div role="status" aria-label="Loading your repairs"><HavenSkeletonCard hasHeader /></div>}</div>;
@@ -108,10 +112,29 @@ export default function MaintenanceShift({ actorId, staffName, onOpenRepairs, on
   const reached = current ? stepsDone(current) : 0, action = current && act(current);
   const good = (home?.repeats.length ?? 0) + services.length;
 
+  const unassigned = todo.filter(order => !order.assigned_user_id).length;
+  const timeline = () => [...todo, ...held]
+    .map(order => ({ order, time: comes(order) ? timeOf(timeFor(order)) : null }))
+    .sort((a, b) => (a.time ?? "99").localeCompare(b.time ?? "99"))
+    .map<DashboardEvent>(({ order, time }) => {
+      const { text, tone } = why(order);
+      const priority = priorityOf(order);
+      const urgent = ["critical", "urgent", "high"].includes(priority);
+      return {
+        id: order.id, title: `${placeOf(order)} · ${order.issue}`, icon: Wrench,
+        time: time ? clockText(time, now) : undefined,
+        detail: [text, isWaiting(order) && order.waiting_reason].filter(Boolean).join(" · "),
+        status: urgent && order.status !== "resolved" ? `${priority[0].toUpperCase() + priority.slice(1)} · ${STATUS_TEXT[order.status]}` : STATUS_TEXT[order.status],
+        tone: isCritical(order) || tone === "bad" ? "bad" : tone === "good" ? "good" : urgent || isWaiting(order) || tone === "warn" ? "warn" : "info",
+        action: "Repair details", onOpen: () => setOpenId(order.id),
+      };
+    });
+
   return <div className="shift-kit maintenance-home">
     {title(<p>{current && <><b>{todo.length} to do</b>{coming > 0 && <>, {coming} before a guest arrives</>}. </>}{closed} closed today</p>)}
     {(orders.failed || check.failed) && <Stale text={orders.failed ? "Could not refresh. These are the last repairs loaded." : home ? "Guest arrivals could not be refreshed." : "Guest arrivals could not be checked, so repairs are sorted by priority and age."} retry={() => void reload()} />}
 
+    {dashboard === "timeline" ? <DashboardTimeline title="Repair schedule" items={timeline()} /> : <div className="shift-pair">
     <section className="shift-now" aria-label="Do this now" data-clear={!current || undefined}>
       {current && action ? <div className="shift-now-body" key={current.id}>
         <div className="maintenance-lead">
@@ -133,10 +156,12 @@ export default function MaintenanceShift({ actorId, staffName, onOpenRepairs, on
       </div> : <div className="shift-now-body"><div className="shift-plate"><Check size={52} strokeWidth={2.6} aria-hidden /></div><div><h2 ref={heading} tabIndex={-1}>Nothing left for you to repair</h2><p className="shift-sub">{held.length ? `${repairs(held.length)} on hold. Resume when the part is here.` : "New reports will show here first."}</p></div></div>}
       <DoneMoment moment={steps.moment} />
     </section>
+    <ShiftProgress done={closed} open={todo.length - unassigned} held={held.length} available={unassigned} />
+    </div>}
     <ShiftNote steps={steps} />
 
-    <div className="shift-cols" data-flat={!rest.length || undefined}>
-      {rest.length > 0 && <Panel title="Then, floor by floor" hint={rest.some(isCritical) ? "Critical problems first." : current && here ? `Stay on floor ${here}, then floors with a guest arriving.` : undefined}>
+    <div className="shift-cols" data-flat={dashboard === "timeline" || !rest.length || undefined}>
+      {dashboard === "brief" && rest.length > 0 && <Panel title="Then, floor by floor" hint={rest.some(isCritical) ? "Critical problems first." : current && here ? `Stay on floor ${here}, then floors with a guest arriving.` : undefined}>
         <ol className="maintenance-route">{route.map(({ floor, list }) => <li key={floor}>
           <div className="maintenance-stop"><b aria-hidden="true">{floor || <Wrench size={17} />}</b><span><strong>{floor ? `Floor ${floor}` : "Shared areas"}</strong>{current && floor > 0 && floor === here && <small>Same floor as {placeOf(current)}</small>}</span></div>
           <ul>{list.map(order => <li key={order.id}>

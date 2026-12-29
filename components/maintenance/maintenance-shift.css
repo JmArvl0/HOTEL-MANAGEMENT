@@ -9,17 +9,16 @@
 .maintenance-tags span[data-grade=critical] { color:var(--k-red); }
 .maintenance-lead svg { flex:none; }
 .maintenance-lead .maintenance-place { margin:6px 0; color:var(--k-muted); }
-.maintenance-home .maintenance-art { width:100%; max-height:163px; }
-.maintenance-home .shift-acts .shift-big { background:#2159c7; color:white; min-height:48px; }
-.maintenance-home .shift-acts .shift-big:hover { background:#164aaa; }
+.maintenance-home .maintenance-art { width:100%; max-height:163px; display:block; margin:auto; }
+.maintenance-home .shift-now .shift-more { flex:1 1 auto; }
 .maintenance-home .maintenance-steps { display:grid; grid-column:1/-1; grid-template-columns:repeat(5,minmax(0,1fr)); }
-.maintenance-steps li { position:relative; display:grid; justify-items:center; gap:6px; font-size:14px; font-weight:550; color:var(--k-muted); }
+.maintenance-steps li { position:relative; display:grid; align-content:start; text-align:center; justify-items:center; gap:6px; font-size:14px; font-weight:550; color:var(--k-muted); }
 .maintenance-steps li+li::before { position:absolute; content:""; left:calc(-50% + 20px); right:calc(50% + 20px); top:15px; height:2px; background:var(--k-line); }
 .maintenance-steps [data-state=done]+li::before { background:color-mix(in srgb,var(--k-green) 55%,var(--k-line)); }
 .maintenance-steps i { display:grid; place-items:center; width:32px; height:32px; border-radius:50%; font-style:normal; background:var(--k-soft); }
 .maintenance-steps [data-state=done] i { color:var(--k-green); background:color-mix(in srgb,var(--k-green) 12%,var(--k-paper)); }
 .maintenance-steps [data-state=next] { color:var(--k-blue); font-weight:650; }
-.maintenance-steps [data-state=next] i { color:white; background:#2159c7; box-shadow:0 0 0 5px color-mix(in srgb,var(--k-blue) 10%,transparent); }
+.maintenance-steps [data-state=next] i { color:white; background:#3754d9; box-shadow:0 0 0 5px color-mix(in srgb,var(--k-blue) 10%,transparent); }
 @container maintenance-card (max-width:590px) {
   .maintenance-home .shift-now:not([data-clear]) .shift-now-body { gap:16px 7px; padding:16px; grid-template-columns:minmax(0,1fr) 35%; }
   .maintenance-lead { display:contents; }
@@ -40,7 +39,7 @@
 /* The line joins one floor to the next, like the panel in a lift. */
 .maintenance-route > li:not(:last-child)::before { content: ""; position: absolute; top: 40px; bottom: -4px; left: 19px; width: 2px; background: var(--k-line); }
 .maintenance-stop { display: flex; align-items: center; gap: 14px; min-height: 44px; }
-.maintenance-stop > b { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border: 2px solid var(--k-line); border-radius: 50%; background: var(--k-paper); font-size: 16px; font-weight: 690; }
+.maintenance-stop > b { position: relative; flex:none; display: grid; place-items: center; width: 40px; height: 40px; border: 2px solid var(--k-line); border-radius: 50%; background: var(--k-paper); font-size: 16px; font-weight: 690; }
 .maintenance-stop strong { font-size: 15.5px; font-weight: 650; }
 .maintenance-stop small { margin-left: 10px; color: var(--k-muted); font-size: 13.5px; }
 .maintenance-route ul { padding-left: 54px !important; }
@@ -48,7 +47,7 @@
 .maintenance-job { display: grid; flex: 1; grid-template-columns: 62px minmax(0, 1fr); gap: 14px; align-items: center; min-width: 0; min-height: 60px; padding: 6px 8px 6px 0; border: 0; border-radius: 12px; background: none; color: inherit; text-align: start; }
 .maintenance-job > b { display: grid; place-items: center; min-height: 46px; padding: 4px; border-radius: 11px; background: var(--k-soft); box-shadow: inset 0 0 0 1px var(--k-line); font-size: 17px; font-weight: 680; line-height: 1.1; text-align: center; }
 .maintenance-route li:has(> .maintenance-job) .maintenance-job > b:not(:empty) { overflow-wrap: anywhere; }
-.maintenance-job strong { display: block; font-size: 15px; font-weight: 620; }
+.maintenance-job strong { display: block; overflow-wrap:anywhere; font-size: 15px; font-weight: 620; }
 .maintenance-job small { display: block; font-size: 13.5px; color: var(--k-muted); }
 .maintenance-job small[data-tone=bad] { color: var(--k-red); } .maintenance-job small[data-tone=warn] { color: var(--k-amber); } .maintenance-job small[data-tone=good] { color: var(--k-green); }
 @media (hover: hover) { .maintenance-job:hover strong { text-decoration: underline; text-underline-offset: 3px; } }

@@ -2,6 +2,7 @@ import { memo, useState } from "react";
 import type { PeriodView, TrendPoint } from "@/lib/analytics/performance";
 import { difference, hotelDate, pesos, shortDate } from "./executive-display";
 import styles from "./business-performance.module.css";
+import { SlidingRail } from "@/components/ui/sliding-rail";
 
 const scale = new Intl.NumberFormat("en-PH", { notation: "compact", maximumFractionDigits: 1 });
 const month = new Intl.DateTimeFormat("en-PH", { month: "long", year: "numeric", timeZone: "UTC" });
@@ -103,10 +104,10 @@ export function RevenueExplorer({ period }: { period: PeriodView }) {
   const chart = { trend, index, max, select: (i: number) => select(trend[i].date) };
   return <section className={"si-box " + styles.explorer} aria-label="Revenue performance">
     <div className="he-title"><h2>Revenue performance</h2>
-      {!!known && <div className="he-switch" role="group" aria-label="Revenue visualization">
+      {!!known && <SlidingRail active={calendar ? "calendar" : "trend"} role="group" aria-label="Revenue visualization">
         <button type="button" aria-pressed={!calendar} onClick={() => setCalendar(false)}>Trend</button>
         <button type="button" aria-pressed={calendar} onClick={() => setCalendar(true)}>Calendar</button>
-      </div>}
+      </SlidingRail>}
     </div>
     {!point || !known ? <p className="he-message">No recorded history for the last {days} nights.</p> : <>
       <div className={styles.headline}>
