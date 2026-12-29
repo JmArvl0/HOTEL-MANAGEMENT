@@ -9,6 +9,7 @@ import { ServiceScope, stayLabel } from "@/components/customer/service-stay";
 import { getGuestReservation, getGuestReservations } from "@/lib/booking";
 import { getCustomerRequests } from "@/lib/customer";
 import { requireCustomerSession } from "@/lib/customer-auth";
+import { isCalendarDate } from "@/lib/input-validation";
 import { groupRequestBatches, type RequestBatch } from "@/lib/request-batches";
 import { portalCatalogOptions } from "@/lib/request-catalog";
 import { paginateTableRows } from "@/lib/table-pagination";
@@ -25,7 +26,15 @@ function guestItem(row: Awaited<ReturnType<typeof getCustomerRequests>>[number])
     status, created_at, reservation_id, reservation, version, repair } = row;
   return {
     id, request, request_type, batch_id, approval_status, approved_at, department, status,
-    created_at, reservation_id, version, repair,
+    created_at, reservation_id, version,
+    repair: department === "maintenance" && repair && typeof repair === "object" && !Array.isArray(repair) ? {
+      equipment: typeof repair.equipment === "string" ? repair.equipment : undefined,
+      hasPhoto: repair.hasPhoto === true,
+    } : undefined,
+    requestedCheckOut: request_type === "stay_extension" && typeof row.requested_check_out === "string"
+      && isCalendarDate(row.requested_check_out) ? row.requested_check_out : undefined,
+    stayName: reservation?.status === "checked_in" && reservation.room_number
+      ? "Room " + reservation.room_number : reservation?.room_type,
     approval_note: approval_status === "rejected" ? row.approval_note : null,
     stay: reservation ? stayLabel(reservation) : undefined,
   };
@@ -67,9 +76,9 @@ export default async function RequestsPage({ searchParams }: {
         featured={featured && <GuestRequestCard key={featured.key} batch={featured} featured scoped={!!requestedStay} />}
       />
       {!requestedStay && <BookingHoldsSection userId={userId} />}
-      {!!history.length && <section className="gr-history gr-panel">
-        <div className="gr-between">
-          <h2>{featured ? "Other requests" : "Request history"}</h2>
+      {!!history.length && <section className="gr-log gr-panel">
+        <div className="gr-spread">
+          <h2>Request history</h2>
           <nav className="gr-tabs" aria-label="Filter request history"><SlidingRail active={filter}>
             {(["all", "active", "past"] as const).map(name => {
               const params = new URLSearchParams();

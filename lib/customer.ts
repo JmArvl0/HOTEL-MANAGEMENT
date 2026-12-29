@@ -223,7 +223,7 @@ export async function getCustomerRequests(userId: string) {
   const client = supabase;
   if (!client) return [];
   const requests = await readAllRows(() => client.from("guest_requests")
-    .select("id,version,reservation_id,request,request_type,repair:requested_action->repair,batch_id,approval_status,approval_note,approved_at,department,priority,severity,escalation_status,status,created_at,reservation:reservations!inner(id,confirmation_number,room_type,room_number,check_in,check_out,status,guest_id)")
+    .select("id,version,reservation_id,request,request_type,repair:requested_action->repair,requested_check_out:requested_action->>requestedCheckOut,batch_id,approval_status,approval_note,approved_at,department,priority,severity,escalation_status,status,created_at,reservation:reservations!inner(id,confirmation_number,room_type,room_number,check_in,check_out,status,guest_id)")
     .eq("reservation.user_id", userId).order("created_at", { ascending: false }));
   return requests.map((row) => ({ ...row, repair: row.department === 'maintenance' ? row.repair : undefined, reservation: relatedRow(row.reservation) ?? null }));
 }
@@ -235,7 +235,7 @@ function relatedRow<T>(value: T | T[] | null | undefined): T | undefined {
 }
 
 async function getPrimaryStay(client: NonNullable<typeof supabase>, userId: string) {
-  const owned = () => client.from("reservations").select(financialColumns).eq("user_id", userId);
+  const owned = () => client.from("reservations").select(`${financialColumns},breakfast_snapshot`).eq("user_id", userId);
   const current = await owned().eq("status", "checked_in")
     .order("check_out").order("check_in", { ascending: false }).order("id").limit(1).maybeSingle();
   if (current.error) throw current.error;

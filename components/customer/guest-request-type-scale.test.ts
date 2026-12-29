@@ -9,7 +9,7 @@ describe("guest request readability", () => {
   });
   it("keeps focus visible, changes columns on phones and respects motion preferences", () => {
     expect(css).toContain(":focus-visible");
-    expect(css).toMatch(/\.gr-split\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
+    expect(css).toMatch(/\.gr-service-layout\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
     expect(css).toContain("prefers-reduced-motion:no-preference");
   });
 });

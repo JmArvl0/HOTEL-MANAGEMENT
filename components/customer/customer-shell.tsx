@@ -16,7 +16,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { Award, Bell, BookOpenText, CalendarDays, CarTaxiFront, ChevronDown, ChevronRight, CircleHelp, Compass, Home, LogOut, Menu, ReceiptText, Search, Settings, UserRound } from "lucide-react";
+import { Award, Bell, ConciergeBell, CalendarDays, CarTaxiFront, ChevronDown, ChevronRight, CircleHelp, Compass, Home, LogOut, Menu, ReceiptText, Search, Settings, UserRound } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { isBookingFlow, isCustomerNavActive } from "@/lib/customer-nav";
 import { HavenNotificationPopover, HavenNotificationModal, type HavenNotification } from "@/components/ui/haven-notifications";
@@ -27,13 +27,16 @@ import ConciergeFloat from "@/components/customer/concierge-float";
 import { CommandPalette, type CommandItem } from "@/components/ui/command-palette";
 import { leaveBooking } from "@/lib/booking-leave";
 
-// Context-aware nav labels for guest portal
-const getGuestNavLabels = () => ({
-  requests: "My Requests",
-  // Add more context-aware labels here if needed
-});
-
-const NAV = [{ href: "/account", label: "My Stay", icon: Home, exact: true }, { href: "/account/find-room", label: "Find a Room", icon: Compass }, { href: "/my-reservations", label: "My Reservations", icon: CalendarDays }, { href: "/account/transportation", label: "Transportation", icon: CarTaxiFront }, { href: "/account/payments", label: "Payments & Folio", icon: ReceiptText }, { href: "/account/requests", label: getGuestNavLabels().requests, icon: BookOpenText }, { href: "/account/loyalty", label: "Rewards", icon: Award }];
+const stayLink = { href: "/account", label: "My Stay", icon: Home, exact: true };
+const paymentsLink = { href: "/account/payments", label: "Payments & Folio", icon: ReceiptText };
+const requestsLink = { href: "/account/requests", label: "My Requests", icon: ConciergeBell };
+const NAV = [stayLink, { href: "/account/find-room", label: "Find a Room", icon: Compass }, { href: "/my-reservations", label: "My Reservations", icon: CalendarDays }, { href: "/account/transportation", label: "Transportation", icon: CarTaxiFront }, paymentsLink, requestsLink, { href: "/account/loyalty", label: "Rewards", icon: Award }];
+const guestTabs = [
+  stayLink,
+  { ...requestsLink, label: "Requests" },
+  { ...paymentsLink, label: "Payments" },
+  { href: "/account/profile", label: "Account", icon: UserRound },
+];
 const HELP = { href: "/account/help", label: "Help & Support", icon: CircleHelp };
 const guestGroups = [
   { id: "stay", label: "Your stay", items: NAV.slice(0, 3) },
@@ -77,7 +80,6 @@ export function CustomerShell({ user, notifications, initialUnreadCount, session
   function toggleBell() { const next = !bellPinned; setBellPinned(next); if (next) startHistoryFetch() }
   const notificationsActive = isCustomerNavActive(pathname, "/account/notifications");
   function buildCommands(): CommandItem[] {
-    const labels = getGuestNavLabels();
     const navigate = (href: string) => leaveBooking(() => router.push(href));
     return [
       { id: "overview", label: "My Stay", category: "Navigation", hint: "Your reservations and next steps", icon: Home, onSelect: () => navigate("/account") },
@@ -85,7 +87,7 @@ export function CustomerShell({ user, notifications, initialUnreadCount, session
       { id: "reservations", label: "My Reservations", category: "Navigation", hint: "View your bookings and stays", icon: CalendarDays, onSelect: () => navigate("/my-reservations") },
       { id: "transportation", label: "Transportation", category: "Navigation", hint: "Airport transfers and rides", icon: CarTaxiFront, onSelect: () => navigate("/account/transportation") },
       { id: "payments", label: "Payments & Folio", category: "Navigation", hint: "Folio charges and receipts", icon: ReceiptText, onSelect: () => navigate("/account/payments") },
-      { id: "requests", label: labels.requests, category: "Navigation", hint: "Room services and assistance", icon: BookOpenText, onSelect: () => navigate("/account/requests") },
+      { id: "requests", label: requestsLink.label, category: "Navigation", hint: "Room services and assistance", icon: requestsLink.icon, onSelect: () => navigate(requestsLink.href) },
       { id: "rewards", label: "HAVEN Rewards", category: "Navigation", hint: "Points and membership tier", icon: Award, onSelect: () => navigate("/account/loyalty") },
       { id: "profile", label: "My Profile", category: "Navigation", hint: "Personal details and contact", icon: UserRound, onSelect: () => navigate("/account/profile") },
       { id: "help", label: "Help & Support", category: "Navigation", hint: "FAQs and concierge support", icon: CircleHelp, onSelect: () => navigate("/account/help") },
@@ -152,6 +154,15 @@ export function CustomerShell({ user, notifications, initialUnreadCount, session
         <CustomerToastProvider>
         <div className="customer-content">{children}</div>
         </CustomerToastProvider>
+        {guestTabs.some(tab => tab.href === pathname) && (
+          <nav aria-label="Guest shortcuts" className="guest-quick-tabs">
+            {guestTabs.map(({ href, label, icon: Icon }) => (
+              <Link key={href} href={href} prefetch={false} aria-current={pathname === href ? "page" : undefined}>
+                <Icon size={19} aria-hidden="true" />{label}
+              </Link>
+            ))}
+          </nav>
+        )}
         <HavenNotificationModal open={historyOpen} onClose={() => setHistoryOpen(false)} items={historyItems} loading={historyLoading} onLoadMore={loadMoreHistory} hasMore={!historyExhausted} onOpenItem={(item) => { markHistoryRead([item.id]); setHistoryOpen(false) }} onMarkRead={markHistoryRead} returnFocusRef={bellBtn} density="customer" />
         <CommandPalette isOpen={cmdOpen} onClose={() => setCmdOpen(false)} items={commandItems} />
       </main>

@@ -26,7 +26,7 @@ export function ReceiptDocumentView({ document }: { document: ReceiptDocument })
       <div className="receipt-heading"><h1>Payment receipt</h1><span><Check size={16} aria-hidden="true"/>Paid</span></div>
       <dl>
         {receiptRows(document).map((row) => (
-          <div key={row.label} className={row.emphasis ? "detail-balance" : undefined}>
+          <div key={row.label} className={row.emphasis ? "detail-balance" : undefined} data-paid={row.label === "Amount paid" || undefined}>
             <dt>{row.label}</dt>
             <dd>{row.value}</dd>
           </div>

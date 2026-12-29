@@ -1,5 +1,14 @@
 # AI Session Handoff
 
+## Guest Pocket, Gallery with Tray and Wallet (2026-12-30)
+
+[[2026-12-30 - Guest Pocket Gallery Tray and Wallet]] on
+`codex/guest-pocket-gallery-wallet` from `ede1f2d1`. Guest My Stay uses
+Pocket, My Requests combines Gallery and Tray, Payments & Folio uses Wallet.
+Updated supporting details, sheets, receipts and links. Typecheck, ESLint,
+5,181 tests, build and offline browser checks passed. Removed temporary
+prototypes and review files. No live authenticated QA or deployment.
+
 ## Dashboard, Executive Operations and My Reservations (2026-12-29)
 
 [[2026-12-29 - Dashboard Brief Executive Floor Map and Guest Stay Pass]]

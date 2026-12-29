@@ -1159,7 +1159,7 @@ Reload and close warnings depend on browser support.
 
 Guest history reads use the owning reservation or invoice relationship and
 page through the REST response cap. My Reservations renders six stays per
-page, Payments & Folio loads line items for four cards per page, and Requests
+page, Payments & Folio loads line items for four folios per page, and Requests
 pages ten complete submission batches. Counts, balances and filter totals
 are calculated across the matching guest history. My Stay selects its primary
 stay and the five most recent updates with bounded, guest-scoped reads.
@@ -1467,6 +1467,15 @@ sections on the existing profile and settings routes. Payments shows the folio
 state alongside the remaining balance. My Stay and My Reservations reuse the booking reference copy
 control. Account security and staff settings mount the password form only after
 the user opens Password options. Required credential flows are unchanged.
+
+**Guest portal (2026-12-30, local).** Pocket shows the current stay or next
+eligible reservation. Express Pass fetches the guest-scoped QR on demand.
+Arrival requirements use the booked policy. Breakfast links use the saved
+breakfast snapshot. My Stay shows three of the latest updates with a link to
+the full history. Gallery and Tray share the live request catalog and submit
+one reviewed batch. Wallet leads with the current stay and keeps summary
+totals across matching folios in the picker. Its meter uses reconciled
+verified payments only and never establishes settlement or receipt eligibility.
 
 My Stay links confirmed guests to the Express Pass. Once checked in, Request
 service opens the sheet for that reservation. Guest request and ride links

@@ -35,9 +35,11 @@ export function WithdrawRequestButton({ id, version, service, multiple }: { id: 
           {busy ? "Withdrawing…" : "Withdraw"}
         </button>
       </div>}>
-      <b>{service}</b>
-      <p>{multiple ? "Your other services will stay in the queue." : "Front Desk will stop processing this service."}</p>
-      {error && <p role="alert">{error}</p>}
+      <div className="gr-confirm-body">
+        <b>{service}</b>
+        <p>{multiple ? "Your other services will stay in the queue." : "Front Desk will stop processing this service."}</p>
+        {error && <p role="alert">{error}</p>}
+      </div>
     </Modal>
   </>;
 }

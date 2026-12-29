@@ -4,9 +4,10 @@ import { FormFieldError, formFieldProps } from "@/components/ui/form-field-error
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { HavenErrorAlert } from "@/components/ui/haven-data-controls";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Check, ChevronRight, Plus, Send } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, ChevronRight, ConciergeBell, Plus, Send } from "lucide-react";
 import { Modal, ModalCloseButton } from "@/components/ui/Modal";
-import { ServiceArt } from "@/components/shared/service-art";
+import { countedItems, RequestGallery, RequestTray, ServiceDrawing } from "./guest-request-gallery";
 import "./guest-requests.css";
 import { RequestQuantity } from "./request-quantity";
 import { initialServiceStay, ServiceStayField, ServiceSubmitted, type ServiceStay } from "./service-stay";
@@ -14,7 +15,7 @@ import { useServiceSheet } from "./use-service-sheet";
 import type { RequestOption } from "@/lib/request-options";
 
 const maxDescriptionLength = 500;
-const countedItems = new Set(["extra_towels", "extra_pillows"]);
+
 
 export function GuestRequestForm({ reservations, options, scope, featured, openInitially = false }: {
   reservations: ServiceStay[];
@@ -23,8 +24,9 @@ export function GuestRequestForm({ reservations, options, scope, featured, openI
 }) {
   const router = useRouter();
   const formId = useId();
+  const canRequest = !!reservations.length && !!options.length;
   const { open, setOpen, loading, fields, error, warning, clearErrors, showFields, send } =
-    useServiceSheet(openInitially, "/api/account/requests");
+    useServiceSheet(openInitially && canRequest, "/api/account/requests");
   const [stayId, setStayId] = useState(() => initialServiceStay(reservations));
   const stay = reservations.find(item => item.id === stayId);
   const [selected, setSelected] = useState<string[]>([]);
@@ -37,10 +39,17 @@ export function GuestRequestForm({ reservations, options, scope, featured, openI
     .join(", ");
   const noteLimit = maxDescriptionLength - (quantityNote ? quantityNote.length + 1 : 0);
   const [note, setNote] = useState("");
-  const [repair,setRepair]=useState<RepairDraft>({});
-  const maintenance=selected.includes("maintenance");
+  const [repair, setRepair] = useState<RepairDraft>({});
+  const maintenance = selected.includes("maintenance");
   const asked = options.filter(({ value }) => selected.includes(value));
   const [submitted, setSubmitted] = useState<ServiceStay | null>(null);
+
+  const departure = Date.parse(stay?.check_out + "T00:00:00Z");
+  const minCheckOut = Number.isFinite(departure) ? new Date(departure + 86400000).toISOString().slice(0, 10) : undefined;
+
+  function updateCount(value: string, next: number) {
+    setCounts(prev => ({ ...prev, [value]: next }));
+  }
 
   function toggle(value: string) {
     if (value === "maintenance" && maintenance) {
@@ -59,7 +68,7 @@ export function GuestRequestForm({ reservations, options, scope, featured, openI
     const form = new FormData(formElement);
     const requestedCheckOut = String(form.get("requestedCheckOut") ?? "");
     const payload = {
-      ...(maintenance?{repair:repairPayload(repair,note)}:{}),
+      ...(maintenance ? { repair: repairPayload(repair, note) } : {}),
       reservationId: String(form.get("reservationId")),
       requestTypes: asked.map(option => option.value),
       description: [quantityNote, String(form.get("description") ?? "").trim()].filter(Boolean).join("\n") || undefined,
@@ -104,14 +113,6 @@ export function GuestRequestForm({ reservations, options, scope, featured, openI
     router.replace(`/account/requests?reservation=${encodeURIComponent(submitted.id)}#request-history`);
   }
 
-
-  const priority = ["extra_towels", "extra_pillows", "housekeeping", "maintenance"];
-  const shortcuts = [...options].sort((a, b) => {
-    const rank = (key: string) => priority.includes(key) ? priority.indexOf(key) : priority.length;
-    return rank(a.value) - rank(b.value);
-  }).slice(0, 4);
-  const canRequest = !!reservations.length && !!options.length;
-
   function changeStep(toReview: boolean) {
     setReview(toReview);
     clearErrors();
@@ -123,48 +124,50 @@ export function GuestRequestForm({ reservations, options, scope, featured, openI
     });
   }
 
-  function begin(value?: string) {
-    if (value) toggle(value);
-    setReview(!!value);
+  function begin(toReview = false) {
+    setReview(toReview);
     setOpen(true);
   }
 
   const stepTitle = submitted ? "Request submitted" : review ? "Review request" : "Choose services";
   return <>
     <header className="gr-header">
-      <div><h1>My requests</h1>{scope}</div>
+      <h1>My requests</h1>
       {canRequest && <button type="button" className="btn btn-accent" onClick={() => begin()}>
         <Plus size={16} aria-hidden="true" />Make a request
       </button>}
     </header>
-    <div className="gr-split" id="request-history">
-      {featured ?? <div className="gr-panel gr-empty">
-        <div className="gr-illustration"><ServiceArt kind="bell" /></div>
-        <h2>No active requests</h2>
-      </div>}
-      {canRequest ? <section className="gr-panel gr-quick">
-        <div className="gr-between">
-          <h2>Quick requests</h2>
-          <button type="button" className="gr-link" onClick={() => begin()}>View all <ChevronRight size={16} aria-hidden="true" /></button>
-        </div>
-        <div className="gr-choices">
-          {shortcuts.map(option => <button key={option.value} type="button" onClick={() => begin(option.value)}>
-            <span className="gr-illustration"><ServiceArt kind={option.value} /></span>{option.label}
-          </button>)}
-        </div>
-      </section> : <p className="gr-panel gr-empty">{!reservations.length
-        ? "Requests are available for confirmed or checked-in stays."
-        : "Online requests are unavailable. Please contact Front Desk."}</p>}
+    {scope}
+    <div className="gr-service-layout" id="request-history" data-active={!!featured} data-picked={!!asked.length}>
+      {canRequest ? <section className="gr-services" aria-label="Room services">
+        <RequestGallery options={options} selected={selected} toggle={toggle} />
+      </section> : <section className="gr-panel gr-empty">
+        <ServiceDrawing kind="bell" />
+        <h2>{!reservations.length ? "No eligible stay" : "Online requests unavailable"}</h2>
+        {!reservations.length ? <>
+          <p>Requests are available for confirmed or checked-in stays.</p>
+          <Link href="/my-reservations" className="gr-link">My reservations <ArrowRight size={16} aria-hidden="true" /></Link>
+        </> : <p>Please contact Front Desk for assistance.</p>}
+      </section>}
+      <div className="gr-side">
+        {canRequest && <div className="gr-tray-wrap">
+          <RequestTray items={asked} counts={counts} stay={stay} remove={toggle} updateCount={updateCount} review={() => begin(true)} />
+        </div>}
+        {featured}
+        <Link href="/account/help" className="gr-panel gr-help">
+          <ConciergeBell size={20} aria-hidden="true" /> Help &amp; support <ChevronRight size={18} aria-hidden="true" />
+        </Link>
+      </div>
     </div>
     <Modal isOpen={open} onClose={close} title={stepTitle} size={review || submitted ? "md" : "xl"}
       className={"customer-guest-request-dialog guest-task-panel" + (review || submitted ? " gr-review" : "")}
       unsaved={!submitted && !!(note || checkOut || repair.photo || repair.flags?.length || selected.length)}
-      closeOnOverlayClick={!loading} closeOnEscape={!loading} showCloseButton={!loading}
+      closeOnOverlayClick={!loading && !repair.busy} closeOnEscape={!loading && !repair.busy} showCloseButton={!loading && !repair.busy}
       footer={<div className="cgr-modal-actions">{submitted ? <>
         <button type="button" className="btn btn-soft" onClick={() => setSubmitted(null)}>Submit another request</button>
         <button type="button" className="btn btn-accent" onClick={viewHistory}>View request history</button>
       </> : <>
-        <ModalCloseButton disabled={loading}>Cancel</ModalCloseButton>
+        <ModalCloseButton disabled={loading || repair.busy}>Cancel</ModalCloseButton>
         {review ? <button key="submit" type="submit" form={formId} className="btn btn-accent" disabled={loading || !stay || !asked.length || repair.busy}>
           <Send size={15} aria-hidden="true" />{loading ? "Submitting…" : "Submit request"}
         </button> : <button key="review" type="button" className="btn btn-accent" disabled={!asked.length || !stay}
@@ -174,39 +177,32 @@ export function GuestRequestForm({ reservations, options, scope, featured, openI
       </>}</div>}>
       {submitted ? <ServiceSubmitted stay={submitted} title="Submitted — Front Desk will review"
         detail={warning || "Track each service in your request history."} />
-      : <form id={formId} tabIndex={-1} aria-label={stepTitle} className="customer-request-form wide cgr-form" onSubmit={submit} inert={loading}>
+      : <form id={formId} tabIndex={-1} aria-label={stepTitle} className="cgr-form" onSubmit={submit} inert={loading}>
         <ServiceStayField stays={reservations} selected={stay} onChange={event => {
           setStayId(event.target.value);
+          setCheckOut("");
           clearErrors();
         }} />
         <FormFieldError errors={fields} field="requestTypes" prefix="request" />
         {!review ? <fieldset className="customer-request-options">
-          <legend>{options.length > 12 ? "Select up to 12 services" : "Select one or more"}</legend>
-          <div className="gr-choices gr-catalog">{options.map(option => {
-            const checked = selected.includes(option.value);
-            return <label key={option.value}>
-              <input type="checkbox" name="requestType" value={option.value} checked={checked}
-                disabled={!checked && selected.length >= 12} onChange={() => toggle(option.value)} />
-              <span className="gr-tick">{checked ? <Check size={15} aria-hidden="true" /> : <Plus size={15} aria-hidden="true" />}</span>
-              <span className="gr-illustration"><ServiceArt kind={option.value} /></span>
-              {option.label}
-            </label>;
-          })}</div>
+          <legend>{asked.length ? asked.length + (asked.length === 1 ? " service in your tray" : " services in your tray") : "Choose one or more"}</legend>
+          <RequestGallery inDialog options={options} selected={selected} toggle={toggle} />
         </fieldset> : <>
-          <div className="gr-between"><b>Your services</b>
+          <div className="gr-spread"><b>Your tray</b>
             <button type="button" className="gr-link" disabled={repair.busy} onClick={() => changeStep(false)}>Edit services</button>
           </div>
           <ul className="gr-lines">
             {asked.map(option => <li key={option.value}>
-              <span className="gr-illustration"><ServiceArt kind={option.value} /></span>
+              <ServiceDrawing kind={option.value} />
               <b>{option.label}</b>
               {countedItems.has(option.value) && <RequestQuantity label={option.label} value={counts[option.value] ?? 1}
-                onChange={value => setCounts(prev => ({ ...prev, [option.value]: value }))} />}
+                onChange={value => updateCount(option.value, value)} />}
             </li>)}
           </ul>
           {selected.includes("stay_extension") && <label>Requested new check-out
-            <input name="requestedCheckOut" type="date" value={checkOut} onChange={e => setCheckOut(e.target.value)}
+            <input name="requestedCheckOut" type="date" min={minCheckOut} value={checkOut} onChange={e => setCheckOut(e.target.value)}
               required {...formFieldProps(fields, "requestedCheckOut", "request")} />
+            <small>Front Desk will confirm availability and any additional charges.</small>
             <FormFieldError errors={fields} field="requestedCheckOut" prefix="request" />
           </label>}
           {maintenance ? <RepairFields draft={repair} setDraft={setRepair} issue={note} setIssue={setNote} role="guest" disabled={loading}>

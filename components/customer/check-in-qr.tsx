@@ -21,13 +21,13 @@ import { HavenSkeleton } from "@/components/ui/haven-skeleton";
  * Validity follows the stay lifecycle, not a countdown: it stays usable until
  * the stay is completed or the reservation is otherwise closed.
  */
-type PassData = { reservationId: string; confirmationNumber?: string; checkedIn?: boolean; inDialog?: boolean };
+type PassData = { reservationId: string; confirmationNumber?: string; checkedIn?: boolean; inDialog?: boolean; validIdRequired?: boolean };
 export function CheckInQr(props: PassData) {
   // A booking change must never flash another stay's token.
   return <PassCode key={props.reservationId} {...props} />;
 }
 
-function PassCode({ reservationId, confirmationNumber, checkedIn = false, inDialog = false }: PassData) {
+function PassCode({ reservationId, confirmationNumber, checkedIn = false, inDialog = false, validIdRequired }: PassData) {
   const [attempt, setAttempt] = useState(0);
   const [qr, setQr] = useState<{ dataUrl: string } | null>(null);
   const [failed, setFailed] = useState(false);
@@ -44,6 +44,7 @@ function PassCode({ reservationId, confirmationNumber, checkedIn = false, inDial
   if (failed) return <aside id="express-pass" tabIndex={-1} className="customer-checkin-qr" role="status">
     <h3>Digital Express Pass unavailable</h3>
     <p className="customer-checkin-qr-note">Show your booking reference at Front Desk if the pass won’t load.</p>
+    {inDialog && confirmationNumber && <strong className="stay-pass-reference">{confirmationNumber}</strong>}
     <button className="btn btn-soft" type="button" onClick={() => { setFailed(false); setAttempt(n => n + 1); }}>
       <RotateCcw size={16} aria-hidden="true" />Try again
     </button>
@@ -55,7 +56,7 @@ function PassCode({ reservationId, confirmationNumber, checkedIn = false, inDial
           <HavenSkeleton width={176} height={176} radius={12} />
         </div>
         <div className="customer-checkin-qr-copy customer-checkin-qr-skeleton">
-          <HavenSkeleton width={120} height={9} radius={999} /> <HavenSkeleton width={80} height={9} radius={999} /> <small>Preparing your check-in QR…</small>
+          <HavenSkeleton width={120} height={9} radius={999} /> <HavenSkeleton width={80} height={9} radius={999} /> <small>{checkedIn ? "Preparing your stay QR…" : "Preparing your check-in QR…"}</small>
         </div>
       </div>
     );
@@ -81,7 +82,10 @@ function PassCode({ reservationId, confirmationNumber, checkedIn = false, inDial
           <p className="customer-checkin-qr-hotel">HAVEN Hotel &amp; Residences</p>
         </div>}
         <p className="customer-checkin-qr-scan">{checkedIn ? "Show at the front desk" : "Scan at front desk or kiosk"}</p>
-        <p className="customer-checkin-qr-note">{checkedIn ? "Your pass stays active until checkout or closure." : "Front Desk must verify your ID first. Any balance must be settled before check-in."}</p>
+        <p className="customer-checkin-qr-note">{checkedIn ? "Your pass stays active until checkout or closure." : <>
+          {validIdRequired == null ? "See your reservation for check-in requirements. " : validIdRequired ? "Front Desk must verify your ID first. " : ""}
+          Any balance must be settled before check-in.
+        </>}</p>
       </div>
       <div className="customer-checkin-qr-action">
         <p className="customer-checkin-qr-status"><CheckCircle2 size={16} aria-hidden="true" /> {checkedIn ? "Stay in progress" : "Pass active"}</p>

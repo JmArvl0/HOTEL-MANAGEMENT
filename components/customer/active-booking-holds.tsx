@@ -6,7 +6,8 @@ import { userMessage } from "@/lib/errors";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ChevronDown, Clock3 } from "lucide-react";
+import "./guest-support.css";
 import { useActionDialogs } from "@/components/ui/action-dialogs";
 import { MyStayCard, type MyStayCardData } from "./my-stay-card";
 import { SideSlip } from "@/components/ui/modal-parts";
@@ -33,17 +34,19 @@ export function ActiveBookingHolds({ holds, featured = false }: { holds: Hold[];
   const visible = holds.filter((hold) => !released.includes(hold.token));
   useEffect(() => {
     if (!holds.length) return;
-    const remaining = Math.min(...holds.map((hold) => new Date(hold.expiresAt).getTime())) - Date.now();
+    const expiries = holds.filter((hold) => !released.includes(hold.token)).map((hold) => new Date(hold.expiresAt).getTime());
+    if (!expiries.length) return;
+    const remaining = Math.min(...expiries) - Date.now();
     const timer = setTimeout(() => router.refresh(), Math.max(0, remaining) + 200);
     return () => clearTimeout(timer);
-  }, [holds, router]);
+  }, [holds, released, router]);
   if (!visible.length) return null;
 
   async function release(hold: Hold) {
     const confirmed = await dialogs.askConfirm({
       title: Number(hold.rooms) > 1 ? `Release all ${hold.rooms} rooms?` : "Release this room hold?",
       message: Number(hold.rooms) > 1 ? "All rooms in this booking will become available for other guests to book." : "The room will become available for other guests to book.",
-      aside: <><h3>What you let go</h3><SideSlip title={hold.roomType} sub={hold.dates} lines={[{ label: Number(hold.rooms) > 1 ? `${hold.rooms} rooms` : "1 room", value: "Released", hot: true }]} /></>,
+      aside: <SideSlip title={hold.roomType} sub={hold.dates} lines={[{ label: Number(hold.rooms) > 1 ? `${hold.rooms} rooms` : "1 room", value: "On hold", hot: true }]} />,
       confirmText: "Release hold",
       cancelText: "Keep hold",
       variant: "danger",
@@ -76,17 +79,22 @@ export function ActiveBookingHolds({ holds, featured = false }: { holds: Hold[];
   </section>;
 
   return (
-    <section className="customer-active-holds" aria-label="Bookings in progress">
+    <section className="guest-holds" aria-label="Bookings in progress">
       <h2>Bookings in progress</h2>
       <ul>
         {visible.map((hold) => (
           <li key={hold.token}>
             <div>
               <h3>{hold.roomType}{hold.roomNumber ? ` · Room ${hold.roomNumber}` : ""}</h3>
-              <p>{hold.dates} · Held until <time dateTime={hold.expiresAt}>{hold.expiryLabel}</time> (hotel time)</p>
-              {Boolean(hold.preferences?.length) && <details><summary>Saved preferences ({hold.preferences!.length})</summary><p>Saved; subject to confirmation. Requests are sent to hotel teams once your stay is confirmed.</p><ul>{hold.preferences!.map((preference, index) => <li key={index}>{preference}</li>)}</ul></details>}
+              <p>{hold.dates}</p>
+              <p className="guest-hold-expiry"><Clock3 size={16} aria-hidden="true" /><span>Held until <time dateTime={hold.expiresAt}>{hold.expiryLabel}</time> (hotel time)</span></p>
+              {!!hold.preferences?.length && <details>
+                <summary>Saved preferences <ChevronDown size={16} aria-hidden="true" /></summary>
+                <ul>{hold.preferences.map((preference, index) => <li key={index}>{preference}</li>)}</ul>
+                <p>The hotel receives these requests after booking confirmation. Availability may vary.</p>
+              </details>}
             </div>
-            <div className="customer-active-hold-actions">
+            <div className="guest-hold-actions">
               <Link className="btn btn-accent" href={`/booking/review/${hold.token}`}>Resume booking <ArrowRight size={15} aria-hidden="true" /></Link>
               <button type="button" className="btn btn-soft" disabled={busy !== null} onClick={() => void release(hold)}>
                 {busy === hold.token ? "Releasing…" : "Release hold"}

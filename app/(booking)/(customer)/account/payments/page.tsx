@@ -1,5 +1,6 @@
 import { ReceiptText } from "lucide-react";
-import { FolioDesk } from "@/components/customer/guest-folio";
+import Link from "next/link";
+import { walletStays } from "@/components/customer/guest-folio";
 import { PaymentsFolioPanel, type FolioFilters } from "@/components/customer/payments-folio-panel";
 import { requireCustomerSession } from "@/lib/customer-auth";
 import { emailConfigured } from "@/lib/email";
@@ -52,7 +53,8 @@ export default async function PaymentsPage({
   let credit = 0;
   let settled = 0;
   for (const record of records) {
-    const searchable = `${record.confirmation_number ?? record.id} ${record.room_type} ${record.status} ${record.payment_status}`;
+    const room = record.status === "checked_in" ? record.room_number ?? "" : "";
+    const searchable = `${record.confirmation_number ?? record.id} ${record.room_type} ${room} ${record.status} ${record.payment_status}`;
     if (search && !searchable.toLocaleLowerCase("en").includes(search)) continue;
     const stayState = reservationCategory(record, today);
     const paymentState = financialPaymentState(record);
@@ -75,25 +77,30 @@ export default async function PaymentsPage({
       filtered.push(record);
     }
   }
-  const { rows, ...pagination } = paginateTableRows(filtered, Number(param("page") ?? 1), 4);
+  // Order before pagination so distant bookings never hide the current stay.
+  const ordered = FOLIO_STAY_FILTERS.flatMap(category => {
+    const group = filtered.filter(record => reservationCategory(record, today) === category);
+    return category === "upcoming" ? group.reverse() : group;
+  });
+  const { rows, ...pagination } = paginateTableRows(ordered, Number(param("page") ?? 1), 4);
   const cards = await getCustomerFolioDetails(rows);
 
   return (
     <div className="customer-content--payments">
       <section className="customer-page-title">
-        <h1>Charges &amp; payments</h1>
+        <h1>Payments &amp; Folio</h1>
       </section>
       {records.length === 0 ? (
         <div className="customer-empty">
           <ReceiptText />
-          <h2>No financial records yet</h2>
-          <p>Folios appear after a reservation is created.</p>
+          <h2>No folios yet</h2>
+          <p>Your charges will appear after you book a stay.</p>
+          <Link href="/account/find-room" className="btn btn-accent">Find a room</Link>
         </div>
       ) : (
         <PaymentsFolioPanel filters={filters} pagination={pagination} outstanding={outstanding} paidToDate={paidToDate}
-          credit={credit} settled={settled} stayCounts={stayCounts} paymentCounts={paymentCounts}>
-          <FolioDesk records={cards} emailAvailable={emailAvailable} today={today} catalog={catalog} />
-        </PaymentsFolioPanel>
+          credit={credit} settled={settled} stayCounts={stayCounts} paymentCounts={paymentCounts}
+          stays={walletStays(cards, emailAvailable, catalog)} />
       )}
     </div>
   );

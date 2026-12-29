@@ -71,6 +71,15 @@ function openBell() {
 }
 
 describe("CustomerShell navigation", () => {
+  it("pairs the current stay with direct guest shortcuts for requests, the wallet and account", () => {
+    renderShell();
+    const tabs = within(screen.getByRole("navigation", { name: "Guest shortcuts" }));
+    expect(tabs.getAllByRole("link").map(link => link.getAttribute("href"))).toEqual([
+      "/account", "/account/requests", "/account/payments", "/account/profile",
+    ]);
+    expect(tabs.getByRole("link", { current: "page" }).textContent).toBe("My Stay");
+  });
+
   it("has no sidebar concierge module — the floating bubble is the single entry", () => {
     renderShell();
     const nav = document.querySelector("#customer-navigation nav")!;

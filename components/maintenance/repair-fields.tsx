@@ -14,13 +14,14 @@ export function repairPayload(draft: RepairDraft, issue: string, category?: stri
   return { equipment: equipmentKey(issue, category, draft.equipment), flags: draft.flags ?? [], photo: draft.photo };
 }
 
-function Library({ active, select, close }: { active?: string; select: (item: EquipmentItem) => void; close: () => void }) {
+function Library({ active, select, close, guest }: { active?: string; select: (item: EquipmentItem) => void; close: () => void; guest: boolean }) {
   const [query, setQuery] = useState(""), [group, setGroup] = useState("Popular");
   const q = clean(query), best = q && detect(q);
   const matches = q ? inventory.filter(e => (" " + clean([e.name, e.group, ...e.aliases, ...e.issues].join(" "))).includes(" " + q))
     .sort((a,b) => Number(b.id === best) - Number(a.id === best)) :
     group === "Popular" ? common : group === "All" ? inventory : inventory.filter(e => e.group === group);
-  return <Modal isOpen onClose={close} title="What needs repair?" className="repair-library"
+  return <Modal isOpen onClose={close} title="What needs repair?"
+    className={guest ? "repair-library guest-task-panel" : "repair-library"} confirmDiscard={!guest}
     footer={<button type="button" className="rp-choice" onClick={() => select(unknown)}>
       <Equipment issue="" equipment="tools"/><span>Other / not sure</span><ChevronRight size={17} aria-hidden/>
     </button>}>
@@ -122,7 +123,7 @@ export function RepairFields({ draft, setDraft, issue, setIssue, role, setCatego
       <span><small>{selected && !draft.equipment ? "Suggested equipment" : "Equipment"}</small>{selected ? selected.name : "Choose equipment"}</span>
       {selected && <small>Change</small>}<ChevronRight size={17} aria-hidden/>
     </button>
-    {open && <Library active={current} select={select} close={()=>setOpen(false)}/>}
+    {open && <Library active={current} select={select} close={()=>setOpen(false)} guest={role === "guest"}/>}
     {draft.equipment && selected && selected.issues.length>0 && <div className="rp-symptoms" role="group" aria-label="Common problems">
       {selected.issues.map(text=>{ const title=describe(selected,text);
         return <button key={text} type="button" disabled={disabled} aria-pressed={issue===title} onClick={()=>{setIssue(title);update({template:title});}}>{text}</button>;

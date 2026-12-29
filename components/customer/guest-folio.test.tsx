@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { FolioCard, FolioDesk } from "./guest-folio";
+import { FolioCard, walletStays } from "./guest-folio";
 
 afterEach(cleanup);
 
@@ -29,28 +29,14 @@ const payment = {
 describe("Guest folio", () => {
   it("keeps the payment filter label beside the amount held as credit", () => {
     const paid = { ...stay, invoice: { ...stay.invoice, paid: 13000, balance: 0, status: "paid" } };
-    render(<FolioDesk today="2026-12-20" emailAvailable={false} catalog={[]} records={[paid, {
+    const stays = walletStays([paid, {
       ...paid, id: "stay2", room_type: "Garden Twin", confirmation_number: "HVN-0002",
       refunds: [{ id: "refund2", reservation_id: "stay2", reason: "Overpayment", paid_deposit: 4000,
         refund_basis_points: 750, eligible_amount: 300, status: "pending", reference: null,
         processed_at: null, created_at: "2026-12-20T03:00:00Z", reservations: [] }],
-    }]}/>);
-    expect(screen.getByRole("button", { name: /Deluxe King.*₱300\s*Settled · Credit/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Garden Twin.*₱300\s*Refund · Credit/ })).toBeTruthy();
-  });
-
-  it("moves keyboard focus to the chosen stay and back without changing the selection", async () => {
-    render(<FolioDesk today="2026-12-20" emailAvailable={false} catalog={[]} records={[stay, {
-      ...stay, id: "stay2", room_type: "Garden Twin", confirmation_number: "HVN-0002", status: "confirmed",
-    }]}/>);
-    const stayButton = screen.getByRole("button", { name: /Garden Twin.*HVN-0002/ });
-    fireEvent.click(stayButton, { detail: 0 });
-    const selected = screen.getByRole("region", { name: /Garden Twin/ });
-    await waitFor(() => expect(document.activeElement).toBe(selected));
-    expect(within(selected).getByRole("link").getAttribute("href")).toBe("/my-reservations/stay2");
-    fireEvent.keyDown(selected, { key: "Escape" });
-    await waitFor(() => expect(document.activeElement).toBe(stayButton));
-    expect(stayButton.getAttribute("aria-pressed")).toBe("true");
+    }], false, []);
+    expect(stays[0]).toMatchObject({ amount: "₱300", status: "Settled · Credit" });
+    expect(stays[1]).toMatchObject({ amount: "₱300", status: "Refund · Credit" });
   });
 
   it("uses the receipt rail to show only eligible payments, with a keyboard path back to all activity", () => {
@@ -59,10 +45,10 @@ describe("Guest folio", () => {
       { ...payment, id: "pending", status: "pending_verification", amount: 900 },
     ] }}/>);
     const list = within(screen.getByRole("list"));
-    fireEvent.keyDown(screen.getByRole("button", { name: "Activity" }), { key: "End" });
+    fireEvent.keyDown(screen.getByRole("button", { name: "All" }), { key: "End" });
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Receipts" }));
     expect(list.getAllByRole("listitem")).toHaveLength(1);
-    expect(list.getByRole("button", { name: /View Receipt/i })).toBeTruthy();
+    expect(list.getByRole("button", { name: /Latest receipt/i })).toBeTruthy();
     fireEvent.keyDown(document.activeElement!, { key: "Home" });
     expect(list.getAllByRole("listitem")).toHaveLength(3);
     expect(list.getByText("Refund")).toBeTruthy();
@@ -77,9 +63,9 @@ describe("Guest folio", () => {
     expect(screen.getByText("₱8,700")).toBeTruthy();
     expect(screen.getByText("Verified payments").nextElementSibling?.textContent).toBe("₱4,000");
     expect(screen.getByText("Folio credit").nextElementSibling?.textContent).toBe("₱300");
-    const latest = screen.getByRole("heading", { name: /Latest payment/ }).closest("section")!;
+    const latest = screen.getByRole("button", { name: /Latest receipt/ });
     expect(within(latest).getByText("₱3,000")).toBeTruthy();
-    expect(within(latest).getByRole("button", { name: /View Receipt/i })).toBeTruthy();
+    expect(screen.queryByText(/% paid/)).toBeNull();
     expect(container.querySelectorAll(".receipt-trigger")).toHaveLength(2);
     expect(container.querySelector("ol li")?.textContent).toContain("Refund");
   });
@@ -91,6 +77,18 @@ describe("Guest folio", () => {
     expect(screen.queryByText(/Balance due/i)).toBeNull();
   });
 
+  it("explains manual verification without offering a second payment or a receipt", () => {
+    render(<FolioCard emailAvailable={false} record={{ ...stay, status: "pending",
+      payments: [{ ...payment, method: "manual_gcash", status: "pending_verification" }],
+    }} />);
+    expect(screen.getByRole("heading", { name: "Payment needs review" })).toBeTruthy();
+    expect(screen.queryByText(/legacy|latest receipt/i)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Payment status" }));
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByText("GCash")).toBeTruthy();
+    expect(dialog.getByRole("link", { name: "Check payment status" }).getAttribute("href")).toBe("/booking/confirmation/stay1");
+  });
+
   it("keeps an unverified gateway session separate from verified receipts and flags reversed charges", () => {
     const { container } = render(<FolioCard emailAvailable={false} record={{ ...stay,
       payments: [{ ...payment, status: "pending_verification" }],
@@ -100,5 +98,52 @@ describe("Guest folio", () => {
     expect(container.querySelector(".receipt-trigger")).toBeNull();
     expect(container.querySelector("ol s")?.textContent).toBe("₱900");
     expect(screen.getByText("Reversed")).toBeTruthy();
+  });
+
+  it("opens the breakdown and charge details, including reversed amounts, without conflating them with receipts", () => {
+    render(<FolioCard emailAvailable={false} record={{ ...stay, charges: [
+      { id: "line1", invoice_id: "bill1", reservation_id: "stay1", description: "Minibar", category: "other", status: "reversed", amount: 900, created_at: "2026-12-20T04:20:00Z" },
+    ] }} />);
+    fireEvent.click(screen.getByRole("button", { name: "View breakdown" }));
+    const dialog = screen.getByRole("dialog", { name: "Charge breakdown" });
+    expect(within(dialog).getByText("Minibar")).toBeTruthy();
+    expect(within(dialog).getByText("₱900").tagName).toBe("S");
+    expect(within(dialog).getByText("₱8,700")).toBeTruthy();
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: /Minibar/ }));
+    expect(within(screen.getByRole("dialog")).getByText("Reversed")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Ask Front Desk" }).getAttribute("href")).toBe("/account/help");
+  });
+
+  it("separates required deposits from the balance and conceals advance room assignment", () => {
+    render(<FolioCard emailAvailable={false} record={{ ...stay, status: "pending", invoice: null, payment_due_at: "2026-12-19T06:00:00Z" }} />);
+    expect(screen.getByText("₱3,900")).toBeTruthy();
+    expect(screen.getByText("Balance").nextElementSibling?.textContent).toBe("₱13,000");
+    expect(screen.queryByText(/Room 305/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Deposit details" }));
+    const dialog = screen.getByRole("dialog", { name: "Deposit details" });
+    expect(within(dialog).getByText("Payment deadline")).toBeTruthy();
+    expect(within(dialog).getByRole("link").getAttribute("href")).toBe("/booking/confirmation/stay1");
+  });
+
+  it("never rounds up to paid while money is still due", () => {
+    render(<FolioCard emailAvailable={false} record={{ ...stay, invoice: { ...stay.invoice, paid: 12999.99, balance: .01, credit_balance: 0 } }} />);
+    expect(screen.getByText("99% paid")).toBeTruthy();
+    expect(screen.getByText("₱0.01")).toBeTruthy();
+    expect(screen.queryByText("No balance due")).toBeNull();
+  });
+
+  it("keeps a refund's eligible amount and payment reference separate", () => {
+    render(<FolioCard emailAvailable={false} record={{ ...stay, status: "cancelled",
+      invoice: { ...stay.invoice, balance: 0, terminal_settlement: { feeAmount: 1200 } },
+      refunds: [{ id: "r", reservation_id: "stay1", reason: "Cancellation", paid_deposit: 4000,
+        refund_basis_points: 7000, eligible_amount: 2800, status: "pending", reference: "RF-22",
+        processed_at: null, created_at: "2026-12-20T03:00:00Z", reservations: [] }],
+    }} />);
+    expect(screen.getByText("₱2,800")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Refund details" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("₱1,200")).toBeTruthy();
+    expect(within(dialog).getByText("RF-22")).toBeTruthy();
   });
 });
