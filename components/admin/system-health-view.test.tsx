@@ -384,14 +384,12 @@ describe("SystemHealthView", () => {
       /^\.sys-health-title h1\{/m,
       /^\.panel-heading h3\{/m,
     ];
-    for (const file of ["system-health.css", "security-config.css"]) {
-      const css = readFileSync(resolve(process.cwd(), "components/admin", file), "utf8");
+    for (const file of ["admin/system-health.css", "security/security.css"]) {
+      const css = readFileSync(resolve(process.cwd(), "components", file), "utf8");
       for (const leak of leaks) expect(css).not.toMatch(leak);
     }
-    // Security Configuration headings carry unwrapped icons and depend on a flex
-    // row for the icon/label gap; that rule must live in that module, not leak in.
-    expect(readFileSync(resolve(process.cwd(), "components/admin/security-config.css"), "utf8"))
-      .toContain(".sec-panel .panel-heading h3");
+    expect(readFileSync(resolve(process.cwd(), "components/security/security.css"), "utf8"))
+      .toContain(".hsec-dialog .hs-preview h3");
   });
 
   it("shows checkout readiness separately from changes to the selected preview", () => {

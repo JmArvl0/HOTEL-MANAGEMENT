@@ -81,6 +81,8 @@ export interface ModalProps {
   returnFocusRef?: React.RefObject<HTMLElement | null>;
   className?: string;
   footer?: ReactNode;
+  /** Give a scrollable, read-only body a keyboard stop when it has no controls. */
+  focusableBody?: boolean;
   /** A live result beside the form on a desktop and under it on a phone. */
   aside?: ReactNode;
   /**
@@ -116,6 +118,7 @@ export function Modal({
   initialFocusRef,
   returnFocusRef,
   className = "",
+  focusableBody = false,
   footer,
   aside,
   portal = true,
@@ -329,7 +332,7 @@ export function Modal({
               </button>
             )}
           </div>
-          <div className="modal-body">{children}</div>
+          <div className="modal-body" tabIndex={focusableBody ? 0 : undefined}>{children}</div>
           {aside && <aside className="modal-aside">{aside}</aside>}
           {footer && <div className="modal-footer" hidden={asking}>{footer}</div>}
           {asking && (

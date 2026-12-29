@@ -16,7 +16,13 @@ vi.mock("@/lib/admin-route", () => {
         eq(){return this;}, is(){return this;}, gt(){return this;}, gte(){return this;}, lte(){return this;},
         or(){return this;}, limit(){return this;},
         range(start:number, end:number) {
-          return Promise.resolve(table === sample.broken ? {error:"unavailable"} : {data:rows.slice(start,end+1)});
+          // readAllRows asks PostgREST for an exact count with the first page.
+          const page = { data: rows.slice(start, end + 1), count: null as number | null };
+          return Object.assign(Promise.resolve(table === sample.broken ? {error:"unavailable"} : page), {
+            setHeader(name: string, value: string) {
+              if (name === "Prefer" && value === "count=exact") page.count = rows.length;
+            },
+          });
         },
         then(resolve:(result:unknown)=>void) { resolve({ count:rows.length, data:[] }); },
       };
@@ -63,4 +69,11 @@ it("never presents unavailable commitment data as an unrestricted room", async (
   const response = await roster();
   expect(response.status).toBe(500);
   expect((await response.json()).data).toBeUndefined();
+});
+
+it("shares one type cover with the roster without sending the whole gallery", async () => {
+  sample.tables.room_types = [{name:"Suite", beds:"King", photo_urls:["","/cover.webp","/second.webp"]}];
+  const {roomTypes} = await (await roster()).json();
+  expect(roomTypes).toEqual([{name:"Suite", beds:"King", cover:"/cover.webp"}]);
+  expect(sample.reads.filter(name => name === "room_types")).toHaveLength(1);
 });

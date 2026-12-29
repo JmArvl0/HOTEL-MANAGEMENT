@@ -96,7 +96,7 @@ export function OnlineDialog({ item, waiting, live, send, onClose }: Base & { it
   return <MoneyDialog title={`${possessive(item.guest)} online payment`} about={`${dateOf(item.at)}, booking ${item.booking}`} task={task} action="Save and close check" blocked={asking} onClose={onClose}
     aside={<Hero label={item.late ? "Paid after the room was released" : "We do not know if this went through"} value={peso(item.amount)}><p>{item.late ? "Xendit has the guest's money, but the booking no longer holds a room." : "The checkout stopped before Xendit confirmed it."}</p></Hero>}
     form={live && !closed && <>
-      <div className="hm-ask"><div><strong>Ask Xendit first</strong><small>Gets the current status of this payment.</small></div><button type="button" className="btn btn-soft" disabled={asking || task.busy} onClick={() => void ask()}><RefreshCw size={16} aria-hidden />{asking ? "Checking…" : asked ? "Check again" : "Check status"}</button>
+      <div className="hm-ask"><div><strong>Xendit status</strong></div><button type="button" className="btn btn-soft" disabled={asking || task.busy} onClick={() => void ask()}><RefreshCw size={16} aria-hidden />{asking ? "Checking…" : asked ? "Check again" : "Check status"}</button>
         {item.needsSession && <TextField id="hm-session" label="Xendit session ID" value={session} onChange={setSession} task={task} hint="Starts with ps-" max={63} />}
         {asked && <p role="status">{asked}</p>}{failed && <p className="hr-error" role="alert">{failed}</p>}</div>
       <NoteField id="hm-found" label="What did you find?" value={note} onChange={setNote} task={task} hint={item.late ? "Example: refund reference, or the new booking" : "Example: not paid, checked in Xendit on December 23"} />
@@ -122,12 +122,12 @@ export function DayDialog({ day, records, live, onOpen, onClose }: { day: MoneyD
     } catch (problem) { setTold({ text: userMessage(problem, "The file could not be prepared. Try again."), bad: true }); }
     finally { setBusy(""); }
   }
-  return <MoneyDialog title={`${weekday(day.date)}, ${dayText(day.date)}`} about="Saved when the day closed" onClose={onClose}
+  return <MoneyDialog title={`${weekday(day.date)}, ${dayText(day.date)}`} about={day.date.slice(0, 4) + " · Closed day"} onClose={onClose}
     aside={<><h3>The day in figures</h3><dl className="hm-figures"><div><dt>Received</dt><dd><Figure value={day.received} /></dd></div><div><dt>Refunded</dt><dd><Figure value={day.refunded} /></dd></div><div><dt>Room revenue</dt><dd><Figure value={day.rooms} /></dd></div></dl></>}>
-    <section><h3>What went to Finance</h3>{records.length ? <ul className="hm-sent">{records.map(record => { const ask = live && answersFor(record).length > 0; return <li key={record.id}><div><strong>{recordName(record)}</strong><small>{FINANCE_STATE[record.state]}</small></div><b>{record.amount < 0 ? "-" : ""}{peso(record.amount)}</b>
-      <button type="button" className="btn btn-soft" aria-label={`${ask ? "Record Finance's answer for" : "View"} ${recordName(record)}`} onClick={() => onOpen(record)}>{ask ? "Answer" : "View"}</button></li>; })}</ul> : <p className="hs-note">HAVEN has no Finance records for this day.</p>}</section>
+    <section><h3>What went to Finance</h3>{records.length ? <ul className="hm-sent">{records.map(record => { const ask = live && answersFor(record).length > 0, resend = live && canResend(record); return <li key={record.id}><div><strong>{recordName(record)}</strong><small>{FINANCE_STATE[record.state]}</small></div><b>{record.amount < 0 ? "-" : ""}{peso(record.amount)}</b>
+      <button type="button" className="btn btn-soft" aria-label={`${ask ? "Record Finance's answer for" : resend ? "Review returned" : "View"} ${recordName(record)}`} onClick={() => onOpen(record)}>{ask ? "Answer" : resend ? "Review" : "View"}</button></li>; })}</ul> : <p className="hs-note">HAVEN has no Finance records for this day.</p>}</section>
     <section><h3>Download this day</h3>{complete ? <div className="hm-files">{FILES.map(([format, name]) => <button key={format} type="button" className="btn btn-soft" disabled={Boolean(busy)} aria-label={`Download ${name}`} onClick={() => void file(format, name)}><Download size={16} aria-hidden />{busy === format ? "Preparing…" : name}</button>)}</div>
-      : <p className="hs-note">A file needs every figure of the day, and one was not saved.</p>}
+      : <p className="hs-note">Download unavailable. The day is missing a saved figure.</p>}
       {told.text && <p className={`hs-note${told.bad ? " hr-error" : ""}`} role={told.bad ? "alert" : "status"}>{told.text}</p>}</section>
   </MoneyDialog>;
 }
@@ -163,8 +163,8 @@ export function LimitDialog({ limit, send, onClose }: Base & { limit: OwnerMoney
     await send("/api/owner/correction-limit", { ...body, expectedVersion: limit.version }, "PUT");
     return "Limit saved.";
   }, body);
-  return <MoneyDialog title="Change the correction limit" about={`Now ${peso(limit.amount)} for each correction`} task={task} action="Save limit" onClose={onClose}
-    aside={<Hero label="Each correction, up to" value={peso(amount ?? limit.amount)}><ModalRows rows={[["Now", peso(limit.amount)], ["After", amount === null ? "–" : peso(amount)]]} /><p>Applies to the day-close Manager right away. You have no limit.</p></Hero>} form={<>
+  return <MoneyDialog title="Change the correction limit" about="Applies to day-close Managers" task={task} action="Save limit" onClose={onClose}
+    aside={<Hero label="Each correction, up to" value={peso(amount ?? limit.amount)}><ModalRows rows={[["Now", peso(limit.amount)], ["After", amount === null ? "–" : peso(amount)]]} /><p>Applies immediately. Your own corrections have no limit.</p></Hero>} form={<>
     <PesoField id="hm-limit" label="New limit" value={text} onChange={setText} task={task} />
     <NoteField id="hm-why" label="Why are you changing it?" value={reason} onChange={setReason} task={task} hint="Example: busy holiday weeks" /></>} />;
 }

@@ -4,14 +4,14 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { CheckCircle2 } from "lucide-react";
 import { offBy, possessive } from "@/components/cash-review/review-dialog";
 import { peso } from "@/components/folios/folio-dialog";
-import { Modal } from "@/components/ui/Modal";
+import { Modal, ModalCloseButton } from "@/components/ui/Modal";
 import { userMessage } from "@/lib/errors";
 import { FINANCE_STATE, type FinanceRecord } from "@/lib/owner-money";
 
 export const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 export const weekday = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString("en-PH", { weekday: "long", timeZone: "UTC" });
 /** Kept null means HAVEN has no saved figure. It must never read as zero. */
-export const Figure = ({ value }: { value: number | null }) => value === null ? <em className="hm-none">Not available</em> : <>{peso(value)}</>;
+export const Figure = ({ value }: { value: number | null }) => value === null ? <em className="hm-none">Not available</em> : <>{value < 0 && "−"}{peso(value)}</>;
 
 export const recordName = (record: FinanceRecord) => record.kind === "day" ? "Day total" : `${possessive(record.who)} ${record.kind}`;
 export const recordAbout = (record: FinanceRecord) => record.kind === "day" ? "After refunds" : record.kind === "drawer" ? `${peso(record.amount)} counted, ${offBy(record).toLowerCase()}` : record.about;
@@ -45,8 +45,8 @@ export function MoneyDialog({ title, about, task, action, form, back, blocked, a
   const id = useId(), top = useRef<HTMLDivElement>(null), saved = task?.saved, open = Boolean(form) && !saved, busy = task?.busy || blocked;
   // The form goes away after saving, so the keyboard moves to the result.
   useEffect(() => { if (saved) top.current?.focus(); }, [saved]);
-  const leave = back && <button type="button" className="btn btn-soft" disabled={busy} onClick={back.go}>{back.name}</button>;
-  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={title} description={about} className="staff-task-dialog ax-dialog hs-dialog hc-dialog" aside={aside}
+  const leave = back || open ? <ModalCloseButton disabled={busy}>{back?.name ?? "Cancel"}</ModalCloseButton> : null;
+  return <Modal isOpen onClose={() => { if (!busy) (back?.go ?? onClose)(); }} closeOnEscape={!busy} closeOnOverlayClick={!busy} title={title} description={about} className="staff-task-dialog ax-dialog hs-dialog hc-dialog hm-dialog" aside={aside}
     footer={open || saved || back ? <div className="staff-task-actions hr-foot">{leave}{open ? <button type="submit" form={id} className="btn btn-accent" disabled={busy}>{task?.busy ? "Saving…" : action}</button> : saved && <button type="button" className="btn btn-accent" onClick={onClose}>Done</button>}</div> : undefined}>
     <div className="hs-form hr-form hf-form hc-form hm-form" ref={top} tabIndex={-1}>
       {saved && <p className="hs-note hf-saved" role="status"><CheckCircle2 size={19} aria-hidden />{saved}</p>}

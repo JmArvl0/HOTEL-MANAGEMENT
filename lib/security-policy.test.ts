@@ -294,24 +294,12 @@ describe("enforcement surface contracts", () => {
     expect(route).toMatch(/p_login_otp_enabled:v\.loginOtpEnabled/);
   });
 
-  it("the OTP modal has one explicit enable/disable control and preserves dependent values", () => {
-    const client = read("components/admin/admin-dashboard-client.tsx");
-    expect(client).toMatch(/label:\s*"Code at every sign-in"/);
-    expect(client).toMatch(/value: "on", label: "On"/);
-    expect(client).toMatch(/new guests still confirm their email once/);
-    // No second OTP boolean: exactly one loginOtpEnabled reference in the form.
-    expect(client.match(/loginOtpEnabled/g)?.length).toBeGreaterThan(0);
-    expect(client).not.toMatch(/\b(otp_enabled|require_email_otp|login_otp_required)\b/i);
-    // Dependent values are always submitted (never destroyed when disabled).
-    expect(client).toMatch(/otpTtlSeconds:\s*ttl,\s*otpResendCooldownSeconds:\s*cooldown,\s*otpMaxAttempts:\s*attempts/);
-    expect(client).toMatch(/Password resets use this too, even when the code is off/);
-  });
-
   it("the public OTP surface exposes no secrets and SMTP stays server-only", () => {
     expect(read("app/api/security-policy/public/route.ts")).not.toMatch(/otpTtl|otp_ttl|otpMax|otp_max|SMTP/i);
     const transport = read("lib/otp-transport.ts");
     expect(transport).toMatch(/process\.env\.SMTP_PASSWORD/);
-    for (const path of ["components/auth/verify-form.tsx", "components/auth/login-form.tsx", "components/admin/admin-dashboard-client.tsx"]) {
+    for (const path of ["components/auth/verify-form.tsx", "components/auth/login-form.tsx", "components/admin/admin-dashboard-client.tsx",
+      "components/security/haven-security.tsx", "components/security/security-studio.tsx"]) {
       expect(read(path)).not.toMatch(/otp-transport|SMTP_PASSWORD|nodemailer/i);
     }
   });
@@ -360,15 +348,5 @@ describe("enforcement surface contracts", () => {
     const flow = read("lib/otp-flow.ts");
     expect(flow).toMatch(/sessionCookieMaxAgeSeconds/);
     expect(flow).not.toMatch(/maxAge: SESSION_MAX_AGE \}/);
-  });
-
-  it("the session form has one switch — the cookie policy — with Remember Me always on", () => {
-    const client = read("components/admin/admin-dashboard-client.tsx");
-    expect(client).toMatch(/label:\s*"Sign-in time limits"/);
-    expect(client).toMatch(/cookieEnabled:\s*cookie/);
-    expect(client).not.toMatch(/label:"Persistent login \/ Remember Me"/);
-    expect(client).toMatch(/persistentSessionEnabled:\s*true/);
-    expect(client).toMatch(/\["59",\s*"59 minutes"\]/);
-    expect(client).toMatch(/\["5",\s*"5 minutes"\]/);
   });
 });

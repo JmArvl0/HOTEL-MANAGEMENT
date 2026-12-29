@@ -1,5 +1,12 @@
 # AI Session Handoff
 
+## Room Configuration, Haven Money and Security (2026-12-29)
+
+[[2026-12-29 - Floor Studio Money Command and Security Journey]] on
+`codex/room-studio-money-security` from `70fa4fd8`. Typecheck, lint, 5,143
+tests, build and offline Edge checks passed. Removed studies and review
+artifacts and reran 191 tests. Authenticated QA remains. No deployment.
+
 ## System Health, Integration Status, Policies and Payments (2026-12-29)
 
 [[2026-12-29 - Health Command Policy Studio and Payment Diagnostics]] was developed
