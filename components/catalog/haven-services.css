@@ -1,9 +1,6 @@
 /* Haven Services. Shared cards, chips and pills come from haven-governance.css. */
 .hs .hs-panel { display: grid; gap: 18px; min-width: 0; }
 .hs .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.hs .hs-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; border: 1px solid var(--si-line); border-radius: 12px; background: var(--si-soft); }
-.hs .hs-tabs button { min-height: 36px; padding: 0 20px; border: 0; border-radius: 9px; background: none; font-size: 13px; font-weight: 600; color: var(--si-muted); white-space: nowrap; }
-.hs .hs-tabs button:is([aria-selected=true], [aria-pressed=true]) { background: var(--si-paper); color: var(--si-fg); box-shadow: var(--st-shadow-xs); }
 .hs .hs-hero dl, .hs .hs-hero dl div { display:flex; flex-wrap:wrap; align-items:baseline; margin:0; gap:6px; }
 .hs .hs-hero dl { gap:8px 24px; }
 .hs .hs-hero dt { font-size:14px; color:var(--si-muted); }
@@ -117,12 +114,12 @@ html:not(.theme-light) .hs .hs-phone { border-color: #33435f; }
   .hs :is(.hs-cols, .hs-row > button) { grid-template-columns: 22px 44px minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, .8fr) 60px; column-gap: 12px; }
 }
 @container staff-inbox (max-width: 759px) {
-  .hs :is(.hs-tabs button, .hs-edit) { min-height: 44px; }
+  .hs :is(.hs-edit) { min-height: 44px; }
   .hs .hs-tools .haven-search-input input { font-size: 16px; }
 }
 @container staff-inbox (max-width: 640px) {
   .hs .si-title .si-options { width: 100%; }
-  .hs .si-title :is(.hs-tabs, .si-options > .si-button) { flex: 1 1 200px; justify-content: center; }
+  .hs .si-title :is(.si-options > .si-button) { flex: 1 1 200px; justify-content: center; }
   .hs .hs-tools .gv-pills { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
   .hs .hs-tools .gv-pills button { flex: none; }
   .hs .hs-go span { display: none; }

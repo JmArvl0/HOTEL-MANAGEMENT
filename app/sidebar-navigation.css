@@ -83,9 +83,9 @@ html:not(.theme-light) .haven-logo-mark img{filter:brightness(0) invert(1)}
 .account-sidebar .sn-search:hover { border-color:var(--sn-quiet) }
 .sn-search kbd { margin-left:auto; font:500 11px/1.4 var(--font-sans),sans-serif; color:inherit }
 .sn-tabs,.sn-entry,.sn-remember,.sn-popup-title { display:flex; align-items:center }
-.sn-tabs { gap:4px; margin-bottom:6px; border-bottom:1px solid var(--sn-line) }
-.account-sidebar .sn-tabs button:not(.sn-icon) { border-radius:0; gap:5px; padding:0 5px; height:36px; color:var(--sn-quiet); font-size:12px; border-bottom:2px solid transparent }
-.account-sidebar .sn-tabs button[aria-pressed=true] { color:var(--sn-accent); border-bottom-color:currentColor }
+.sn-tabs { gap:4px; margin-bottom:8px }
+.sn-tabs > [role=group] { flex:1 }
+.account-sidebar .sn-tabs [role=group] button { gap:5px; padding-inline:6px; min-height:32px; font-size:12px }
 .sn-tabs .sn-icon { margin-left:auto }
 .account-sidebar .sn-row { position:relative; min-height:40px; padding:8px 10px; width:100%; gap:10px; margin:1px 0 }
 .account-sidebar .sn-entry .sn-row { flex:1; min-width:0 }
@@ -175,37 +175,21 @@ html:has(.account-sidebar[data-mobile]) { overflow:hidden }
 @media(max-width:767px) {
   .housekeeping-shell .account-sidebar .sn-list > :is(.sn-search,.sn-scroll,.sn-foot) { display:none }
 }
-/* Pages that share one menu entry. The strip continues the top bar in the menu's
-   colors, so it never reads as one of the blue controls inside a page. */
+/* Page switches share the same Glide control as the sections inside them. */
 .page-tabs {
-  display:flex; flex:none; min-width:0; padding:0 28px;
+  display:flex; align-items:center; flex:none; min-width:0; padding:10px 28px;
   background:var(--st-bg-surface); border-bottom:1px solid var(--st-border-color);
 }
-/* The first tab lines up with the name in the top bar, or with the menu button beside it. */
+.page-tabs button[data-back] {
+  display:inline-flex; align-items:center; gap:8px; min-height:40px; padding:0 13px;
+  border:1px solid var(--sn-line); border-radius:10px; background:var(--sn-paper);
+  color:var(--sn-ink); font:600 14px/1.3 var(--font-sans),Arial,sans-serif; cursor:pointer;
+}
+.page-tabs button[data-back]:hover { color:var(--sn-accent); background:var(--sn-soft) }
+.page-tabs button[data-back]:focus-visible {outline:2px solid var(--sn-ring);outline-offset:2px}
 @media(min-width:1001px) {
   .page-tabs { padding-left:44px }
-  .front-desk-shell .page-tabs { padding:0 20px 0 36px }
+  .front-desk-shell .page-tabs { padding-inline:36px 20px }
 }
-@media(max-width:720px) { .page-tabs { padding:0 16px } }
-.page-tabs-rail { position:relative; display:flex; min-width:0; margin:0 -12px -1px; overflow-x:auto; scrollbar-width:none }
-.page-tabs-rail::-webkit-scrollbar { display:none }
-.page-tabs button {
-  display:inline-flex; align-items:center; gap:8px; flex:none; min-height:44px; padding:0 12px; margin:0;
-  border:0; border-radius:8px; box-shadow:none; background:transparent; color:var(--sn-quiet);
-  font:600 14px/1.3 var(--font-sans),Arial,sans-serif; letter-spacing:normal; text-transform:none; white-space:nowrap; cursor:pointer;
-}
-.page-tabs button:hover { color:var(--sn-ink) }
-.page-tabs button[aria-current] { color:var(--sn-accent) }
-.page-tabs button:focus-visible { outline:2px solid var(--sn-ring); outline-offset:-5px }
-.page-tabs button[data-back] { margin-left:-12px }
-/* The line sits under the words, not under the padding around them. */
-.page-tabs-marker {
-  position:absolute; left:0; bottom:0; height:2px; box-sizing:border-box; padding:0 12px;
-  background:var(--sn-accent) content-box; pointer-events:none;
-}
-@media (prefers-reduced-motion:no-preference) {
-  .page-tabs button { transition:color 130ms ease-out }
-  .page-tabs-marker[data-slide=true] { transition:transform 170ms ease-out, width 170ms ease-out }
-}
-@media (forced-colors:active) { .page-tabs-marker { background:Highlight content-box } }
+@media(max-width:720px) { .page-tabs { padding:8px 14px } }
 @media print { :is(.account-sidebar,.page-tabs) { display:none } }

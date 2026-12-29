@@ -706,10 +706,10 @@ export default function FrontOfficeRack({
           </button>
         </section>}
     <section aria-label={workspace === "rooms" ? "Room management" : canViewRooms ? "Room reservations" : "Booking list and filters"} className="data-panel room-rack">
-      {workspace === "combined" && <div className="board-viewtabs" role="group" aria-label="Room bookings views">
+      {workspace === "combined" && <SlidingRail active={view} role="group" aria-label="Room bookings views">
         <button type="button" className={view === "board" ? "active" : ""} aria-pressed={view === "board"} onClick={() => setView("board")}>Board</button>
         <button type="button" className={view !== "board" ? "active" : ""} aria-pressed={view !== "board"} onClick={() => { setView("all"); setTab("all"); }}>Desk</button>
-      </div>}
+      </SlidingRail>}
       {notice && !notify && <p role="status" className="rack-notice">{notice}</p>}
       {error && (snapshot || inRoomCalendar) && <div role="alert" className="rack-notice">{error} {snapshot && "Displayed room data may be out of date."} <button type="button" className="btn btn-soft" onClick={() => void reload()}>Retry room board</button></div>}
       <div className={`board-layout${view === "board" ? " room-calendar-layout" : ""}`}>

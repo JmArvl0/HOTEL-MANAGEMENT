@@ -19,18 +19,13 @@
    Unrestated, the heading sits flush on the card border at x=0 while the cells
    below it are inset 14px by the same theme file. */
 .system-health-ledger-content .panel-heading{padding:15px 16px;margin:0;border-bottom:1px solid var(--dl)}
-.system-health-tablist{display:flex;gap:6px;flex-wrap:wrap}
-.system-health-tablist button{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border:1px solid var(--dl);border-radius:999px;background:var(--ds);color:var(--dm);font:600 12px var(--font-sans);white-space:nowrap;cursor:pointer}
-.system-health-tablist button:hover{border-color:var(--dg);color:var(--dt)}
-.system-health-tablist button.active{background:#111827;border-color:#0b132b;color:#fff}
-.system-health-tablist button:focus-visible{outline:2px solid var(--dg);outline-offset:2px}
 .system-health-ledger-content{margin-bottom:0;min-width:0}
 /* Inset with MARGIN, never padding — the D-026 guard in system-health-view.test.tsx
    asserts this rule carries no padding/background/border (transparent at every width). */
 .system-health-searchrow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 16px}
 .system-health-searchrow .haven-search-input{flex:1 1 auto;max-width:360px}
 .system-health-count{flex:none;font-size:12px;color:var(--dm);font-variant-numeric:tabular-nums}
-@media(max-width:680px){.system-health-searchrow{flex-wrap:wrap}.system-health-searchrow .haven-search-input{max-width:none;flex-basis:100%}.system-health-tablist{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.system-health-tablist button{flex:none;min-height:44px}}
+@media(max-width:680px){.system-health-searchrow{flex-wrap:wrap}.system-health-searchrow .haven-search-input{max-width:none;flex-basis:100%}}
 .system-health-tablewrap{max-width:100%}
 /* Column geometry lives HERE, not in the markup.
    The tables stay at width:100% so the header band and row rules span the card,

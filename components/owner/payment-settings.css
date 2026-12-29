@@ -16,8 +16,6 @@
 .payment-view > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 18px 24px; }
 .payment .payment-view .gv-pills { padding: 0; }
 .payment .payment-side { display: none; }
-.payment .payment-side button { min-height: 44px; }
-.payment .payment-side button[aria-pressed=true] { background: var(--si-paper); color: var(--si-fg); box-shadow: var(--st-shadow-xs); }
 .payment-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 390px)); justify-content: center; gap: 28px; padding: 22px 24px; background: var(--si-soft); border-block: 1px solid var(--si-line); }
 .payment-phone { display: grid; grid-template-rows: auto 1fr; gap: 10px; min-width: 0; }
 .payment-phone figcaption { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 26px; font-size: 14px; }
@@ -62,7 +60,7 @@
   .payment-view > header { padding: 16px; }
   .payment .payment-view .gv-pills { width: 100%; }
   .payment .payment-view .gv-pills button { flex: 1; }
-  .payment .payment-side { display: grid; width: 100%; box-sizing: border-box; }
+  .payment .payment-side { display: flex; width: 100%; box-sizing: border-box; }
   .payment-pair { grid-template-columns: minmax(0, 390px); padding: 14px 16px; }
   .payment-pair[data-show=on] > :not([data-on]), .payment-pair[data-show=off] > [data-on] { display: none; }
   .payment-phone figcaption b { display: none; }

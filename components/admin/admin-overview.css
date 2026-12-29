@@ -12,10 +12,6 @@
 .hc-detail { background:var(--si-soft); border-radius:0 14px 14px 0; }
 .hc-detail > button,.hc-event { justify-self:start; }
 .hc-detail:focus-visible { outline:2px solid var(--si-blue); outline-offset:-2px; }
-.hc-tabs { display:flex; flex-wrap:wrap; background:var(--si-soft); padding:3px; border-radius:10px; gap:2px; }
-.hc-tabs button { border:1px solid transparent; background:none; color:var(--si-muted); min-height:34px; padding:5px 10px; font-size:13px; border-radius:8px; font-weight:600; flex:auto; }
-.hc-tabs button[aria-pressed=true] { background:var(--si-paper); border-color:var(--si-line); color:var(--si-fg); box-shadow:var(--st-shadow-xs); }
-.hc-tabs button:hover { color:var(--si-blue); }
 .hc-issue { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:6px 12px; padding:14px; min-height:56px; background:var(--si-paper); border:1px solid var(--si-line); color:var(--si-fg); font-size:14px; text-align:left; border-radius:10px; }
 .hc-issue + .hc-issue { margin-top:-6px; }
 .hc-issue[aria-pressed=true],.hc-issue:hover { background:var(--si-tint); border-color:var(--si-blue); }
@@ -33,8 +29,6 @@
 @container staff-inbox (max-width:490px) {
   .hc .hc-issue small { grid-column:2; }
   .hc-issue { grid-template-columns:auto 1fr; }
-  .hc-tabs { width:100%; }
-  .hc-tabs button { min-height:42px; padding-inline:6px; }
   .hc-services > div { grid-template-columns:1fr; align-content:start; }
   .hc-services small { grid-column:1; }
 }

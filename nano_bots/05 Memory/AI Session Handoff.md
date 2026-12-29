@@ -1,5 +1,13 @@
 # AI Session Handoff
 
+## Accounts, governance, Website Content and tabs (2026-12-29)
+
+[[2026-12-29 - Accounts Roster Governance Desk and Website Studio]] was
+integrated from `codex/roster-desk-studio-glide` at `e6ba1ba4`. Glide covers
+all 11 menu groups. Typecheck, touched-file lint, 5,090 tests, build and offline
+Edge checks passed. Removed the prototypes and review files and reran 84 tests.
+Authenticated verification remains. No deployment.
+
 ## Fleet joint test preparation (2026-12-29)
 
 [[2026-12-29 - Fleet Joint Test Preparation]] is on branch `fleet-joint-test`, not merged or deployed.

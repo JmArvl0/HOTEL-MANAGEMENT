@@ -467,14 +467,19 @@ Keep sibling rows stationary when changing the active link. The list scrolls
 natively without a visible scrollbar. Guest drawers use the existing 900px
 breakpoint and staff drawers use 1000px. Housekeeping retains the bottom tabs.
 
-**Page tabs (2026-12-29).** Pages that share one menu entry show a 44px strip right
-under the top bar (`components/ui/page-tabs.tsx`). It continues the menu: the same
-green, a 2px line under the words and no box, so it never reads as one of the blue
-rails inside a page. The top bar keeps the entry's name and each tab keeps its page's
-own name, because help and error texts send people there by name. A page that a button
-opened shows one link back in the same place. The first tab lines up with the top bar
-title. The strip scrolls sideways on phones and does not stick. Use it only for pages
-of one menu entry. A page's own views stay in its own rail.
+**Glide tabs (2026-12-29).** Pages sharing a menu entry use the Glide switcher
+under the top bar (`components/ui/page-tabs.tsx`). Pair each label with its icon.
+The active tab sits on a raised surface that slides on selection. Use the same
+`SlidingRail` for views inside a page and in dialogs. Keep arrow keys, Home,
+End, visible focus, reduced motion and horizontal scrolling on narrow screens.
+Menu groups follow each role's allowed pages. Linked pages keep a back button.
+
+**Accounts, governance and website editing (2026-12-29).** Admin and Owner use
+the Roster for accounts. Open the profile for details, permissions and history.
+Desk keeps the selected role or Admin report beside its comparison or queue.
+Show only the permitted account actions. Studio pairs a section picker with
+the website form and guest preview. On a phone, switch between editing and
+previewing without resetting the form. Location has a separate save and map.
 
 The shared theme toggle uses a brief crossfade with a soft ink wash at the
 control. Animate transform and opacity only. Skip the effect for reduced

@@ -1,5 +1,6 @@
 "use client";
 
+import { SlidingRail } from "@/components/ui/sliding-rail";
 import { useCallback, useRef, useState } from "react";
 import { CheckCircle2, Loader2, RefreshCw, SendHorizontal } from "lucide-react";
 import { PageHeader } from "@/components/ui";
@@ -72,9 +73,9 @@ export default function IntegrationStatusPanel() {
       action={<button type="button" className="btn btn-soft" onClick={() => void refresh()} disabled={loading}>Try again</button>} />
     : !loaded || !overview ? <div className="empty" role="status"><Loader2 className="spin" aria-hidden="true" /><h3>Loading integration status…</h3></div>
     : <>
-      <div className="approval-tabs" role="group" aria-label="Message type">
+      <SlidingRail active={view} className="integration-filters" role="group" aria-label="Message type">
         {VIEWS.map(([id, label]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => { setView(id); page.setPage(1); }}>{label}</button>)}
-      </div>
+      </SlidingRail>
       <p className="integration-status-note">{NOTES[view]}</p>
 
       <section className="data-panel" aria-labelledby="integration-status-review">

@@ -1,5 +1,6 @@
 "use client";
 
+import { SlidingRail } from "@/components/ui/sliding-rail";
 import { StockReview } from "./outlook-stock";
 import { OutlookNights } from "./outlook-nights";
 import { staffSections } from "@/config/role-navigation";
@@ -367,11 +368,11 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
       </div>
       {toast && <p className="insights-toast" role="status">{toast}</p>}
 
-      <div className={`${styles.tabs}${role === "owner" ? ` ${ownerStyles.tabs}` : ""}`} role="tablist" aria-label="Forecast views" onKeyDown={handleTabKeys}>
+      <SlidingRail active={activeForecastTab} className={styles.tabs} role="tablist" aria-label="Forecast views" onKeyDown={handleTabKeys}>
         {allowedTabs.map(({ key, label: tabLabel, short, icon: TabIcon }) => (
-          <button key={key} ref={(element) => { tabRefs.current[key] = element; }} type="button" role="tab" aria-label={tabLabel} id={`forecast-tab-${key}`} aria-selected={activeForecastTab === key} aria-controls={`forecast-panel-${key}`} tabIndex={activeForecastTab === key ? 0 : -1} className={`${activeForecastTab === key ? "active" : ""}${role === "owner" ? ` ${ownerStyles.tabButton}` : ""}`} onClick={() => setActiveForecastTab(key)}><TabIcon size={14} aria-hidden="true" />{short}</button>
+          <button key={key} ref={(element) => { tabRefs.current[key] = element; }} type="button" role="tab" aria-label={tabLabel} id={`forecast-tab-${key}`} aria-selected={activeForecastTab === key} aria-controls={`forecast-panel-${key}`} tabIndex={activeForecastTab === key ? 0 : -1} onClick={() => setActiveForecastTab(key)}><TabIcon size={14} aria-hidden="true" />{short}</button>
         ))}
-      </div>
+      </SlidingRail>
 
       {allowedTabs.filter(tab => tab.key !== activeForecastTab).map(tab => <div key={tab.key} id={`forecast-panel-${tab.key}`} hidden />)}
       {activeForecastTab === "plan" && (data.plan

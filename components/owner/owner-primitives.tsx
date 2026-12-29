@@ -1,5 +1,6 @@
 "use client";
 
+import { SlidingRail } from "@/components/ui/sliding-rail";
 import { useId, useMemo, type ReactNode } from "react";
 import {
   CircleDollarSign,
@@ -323,7 +324,7 @@ export function OwnerTabs({
   label: string;
 }) {
   return (
-    <div className="owner-tabs" role="tablist" aria-label={ariaLabel}>
+    <SlidingRail active={active} role="tablist" aria-label={ariaLabel}>
       {tabs.map((tab) => (
         <button
           key={tab.key}
@@ -339,6 +340,6 @@ export function OwnerTabs({
           )}
         </button>
       ))}
-    </div>
+    </SlidingRail>
   );
 }

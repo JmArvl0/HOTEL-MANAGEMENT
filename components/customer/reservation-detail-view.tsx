@@ -1,5 +1,6 @@
 "use client";
 
+import { SlidingRail } from "@/components/ui/sliding-rail";
 import { useRef, useState } from "react";
 import { AmenitySnapshot } from "@/components/booking/amenity-snapshot";
 import { ChangeDetails, ChangeNotice, changeStatus, useChangeDetails, type BookingChange } from "./reservation-change";
@@ -334,7 +335,7 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
       </div>
       {group}
       {breakfast}
-      <div className="crd-tabs" role="tablist" aria-label="Reservation details">
+      <SlidingRail active={tab} role="tablist" aria-label="Reservation details">
         {TABS.map(({ key, label, icon: Icon }) => (
           <button
             key={key}
@@ -352,7 +353,7 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
             <Icon size={15} aria-hidden="true" />{label}
           </button>
         ))}
-      </div>
+      </SlidingRail>
 
       <section className="customer-detail-card crd-panel" role="tabpanel" id="crd-panel-stay" aria-labelledby="crd-tab-stay" hidden={tab !== "stay"}>
         <h2>Guest details</h2>

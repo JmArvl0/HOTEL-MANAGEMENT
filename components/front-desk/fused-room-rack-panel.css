@@ -3,11 +3,6 @@
    only below). Toolbar wrapper stays transparent per HAVEN_UI_STANDARDS. */
 .app-shell .room-rack.data-panel,
 .room-rack{display:grid;gap:16px;padding:0;background:transparent;border:0;box-shadow:none;overflow:visible}
-.board-viewtabs{display:flex;flex-wrap:wrap;gap:4px 20px;border-bottom:1px solid var(--dl);padding:0 4px}
-.board-viewtabs button{min-height:40px;padding:10px 2px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--dm);font-size:13px;font-weight:600;font-family:inherit;cursor:pointer;white-space:nowrap;transition:color .15s ease,border-color .15s ease}
-.board-viewtabs button:hover{color:var(--dt)}
-.board-viewtabs button.active{border-bottom-color:var(--dg);color:var(--dt)}
-.board-viewtabs button:focus-visible{outline:2px solid var(--dg);outline-offset:2px}
 
 .rack-notice{margin:0;padding:10px 12px;border:1px solid var(--dl);border-radius:8px;background:var(--ds2);color:var(--dt);font-size:12px;line-height:1.5}
 .board-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,260px);gap:16px;align-items:start}

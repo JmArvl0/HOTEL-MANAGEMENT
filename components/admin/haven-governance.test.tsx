@@ -32,10 +32,10 @@ const db = { from(table: string) {
 const ask = (params = "") => governanceResponse(new Request("http://localhost/api/admin/data?section=reports&" + params), db);
 const report = async (params = "") => (await (await ask(params)).json()).data as GovernanceReport;
 
-function show() {
+function show(openAccount?: (account: Account) => void) {
   const openDirectory = vi.fn();
   vi.stubGlobal("fetch", async (url: string) => governanceResponse(new Request("http://localhost" + url), db));
-  render(<HavenGovernance actorId="admin" openDirectory={openDirectory} />);
+  render(<HavenGovernance actorId="admin" openDirectory={openDirectory} openAccount={openAccount} />);
   return openDirectory;
 }
 afterEach(() => { cleanup(); broken = ""; vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -90,11 +90,12 @@ describe("Haven Governance", () => {
   it("filters from a status, a check and a role", async () => {
     const openDirectory = show();
     await screen.findByText("Person fd-nolink");
-    fireEvent.click(within(screen.getByRole("group", { name: "Accounts that cannot sign in" })).getByRole("button", { name: /Suspended/ }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Accounts by sign-in status" })).getByRole("button", { name: /Suspended/ }));
     await screen.findByText("Person fd-blocked");
     expect(screen.queryByText("Person fd-nolink")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Setup link needed/ }));
     await screen.findByText("Person fd-nolink");
+    fireEvent.click(screen.getByRole("button", { name: "By role" }));
     fireEvent.click(screen.getByRole("button", { name: /Maintenance/ }));
     await screen.findByText("No one has this role.");
     fireEvent.click(screen.getByRole("button", { name: /Open in Users/ }));
@@ -105,7 +106,7 @@ describe("Haven Governance", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Issue link, Person fd-nolink" }));
     expect(await screen.findByRole("dialog")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    fireEvent.click(screen.getByRole("button", { name: /Can change system settings/ }));
+    fireEvent.click(screen.getByRole("button", { name: /System permissions/ }));
     await screen.findByText("Person owner");
     expect(screen.getByText("Protected")).toBeTruthy();
     expect(screen.getByText("You")).toBeTruthy();
@@ -116,9 +117,69 @@ describe("Haven Governance", () => {
     broken = "user_accounts";
     show();
     expect((await screen.findByRole("alert")).textContent).toContain("Accounts could not be checked");
-    expect(screen.queryByText("Can sign in now")).toBeNull();
+    expect(screen.queryByText("Can sign in")).toBeNull();
     broken = "";
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    await screen.findByText("Can sign in now");
+    await screen.findByText("Can sign in");
+  });
+
+  it("links profiles, keeps role filters and resets pagination when switching lists", async () => {
+    const openAccount = vi.fn();
+    const openDirectory = show(openAccount);
+    fireEvent.click(await screen.findByRole("button", { name: "View profile, Person fd-nolink" }));
+    expect(openAccount).toHaveBeenCalledWith(expect.objectContaining({ id: "fd-nolink" }));
+    fireEvent.click(screen.getByRole("button", { name: /Can sign in/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Next page of accounts" }));
+    await screen.findByText("Showing 6–10 of 504 accounts");
+    fireEvent.keyDown(screen.getByRole("button", { name: "Review first" }), { key: "ArrowRight" });
+    expect(screen.getByRole("button", { name: "By role" }).getAttribute("aria-pressed")).toBe("true");
+    await screen.findByText("Person fd-blocked");
+    fireEvent.click(screen.getByText("Role capabilities"));
+    expect(screen.getByText("Reservations")).toBeTruthy();
+    const filters = screen.getByRole("group", { name: "Filter Front Desk by status" });
+    fireEvent.click(within(filters).getByRole("button", { name: /Suspended/ }));
+    await screen.findByText("Person fd-blocked");
+    expect(screen.queryByText("Person fd-nolink")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Open in Users/ }));
+    expect(openDirectory).toHaveBeenCalledWith({ role: "front_desk", status: "suspended" });
+  });
+
+  it("opens an export sheet with only role and status totals for CSV and print", async () => {
+    show();
+    const trigger = await screen.findByRole("button", { name: "Export" });
+    fireEvent.click(trigger);
+    expect(screen.getByRole("dialog").textContent).toContain("No names or emails");
+    const create = vi.fn(() => "blob:report");
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const OriginalUrl = URL;
+    vi.stubGlobal("URL", class extends OriginalUrl {
+      static createObjectURL = create;
+      static revokeObjectURL = () => {};
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Download CSV" }));
+    expect(create).toHaveBeenCalledWith(expect.any(Blob));
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const print = vi.spyOn(window, "print").mockImplementation(() => {});
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole("button", { name: "Print or save as PDF" }));
+    await vi.waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+    const table = screen.getByText("Accounts by role and status").closest("table");
+    expect(table?.textContent).toContain("All accounts");
+    expect(table?.textContent).not.toContain("Person");
+  });
+
+  it("opens a narrow detail sheet, preserves the queue after a guarded action and dismisses it", async () => {
+    show();
+    await screen.findByText("Person fd-nolink");
+    const panel = screen.getByRole("region", { name: "Setup link needed" });
+    panel.style.display = "none";
+    fireEvent.click(screen.getByRole("button", { name: /Password reset needed/ }));
+    const sheet = await screen.findByRole("dialog");
+    fireEvent.click(await within(sheet).findByRole("button", { name: "Issue link, Person hk-reset" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    expect((await screen.findByRole("dialog")).textContent).toContain("Person hk-reset");
+    fireEvent.keyDown(document, { key: "Escape" });
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 });

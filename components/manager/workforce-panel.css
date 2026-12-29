@@ -1,24 +1,89 @@
-.app-shell .workforce-panel { min-width: 0; margin-block: 20px; color: var(--dt, var(--tail-text)); }
-.app-shell .workforce-panel .panel-heading { flex-wrap: wrap; gap: 12px; }
-.app-shell .workforce-panel h3 { margin: 0 0 6px; }
-.app-shell .workforce-panel p { line-height: 1.6; max-width: 75ch; }
-.app-shell .workforce-summary, .app-shell .workforce-own, .app-shell .workforce-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
-.app-shell .workforce-notice { padding-block: 12px; font-weight: 500; }
-.app-shell .workforce-panel details { padding-block: 14px; border-block-start: 1px solid var(--dl, var(--tail-border)); }
-.app-shell .workforce-panel summary { cursor: pointer; font-weight: 600; min-height: 44px; padding-block: 12px; }
-.app-shell .workforce-table-scroll { overflow-x: auto; margin-block: 12px; }
-.app-shell .workforce-panel table { width: 100%; border-collapse: collapse; font-size: 14px; }
-.app-shell .workforce-panel th, .app-shell .workforce-panel td { padding: 12px; text-align: start; vertical-align: top; border-block-end: 1px solid var(--dl, var(--tail-border)); overflow-wrap: anywhere; min-width: 125px; }
-.app-shell .workforce-panel small { display: block; margin-block-start: 6px; font-size: 14px; }
-.app-shell .workforce-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: 16px; margin-block: 16px 28px; }
-.app-shell .workforce-form label { display: grid; gap: 8px; min-width: 0; font-size: 14px; }
-.app-shell .workforce-form input:not([type="checkbox"]), .app-shell .workforce-form select { width: 100%; min-height: 44px; font-size: 16px; }
-.app-shell .workforce-form .workforce-check { display: flex; align-items: center; gap: 10px; min-height: 44px; }
-.app-shell .workforce-check input { width: 20px; height: 20px; flex-shrink: 0; }
-.app-shell .workforce-footnote { font-size: 14px; margin-block-end: 0; }
-@media (max-width: 680px) {
-  .app-shell .workforce-form { grid-template-columns: minmax(0, 1fr); }
-  .app-shell .workforce-actions { flex-direction: column; align-items: stretch; }
-  .app-shell .workforce-own { align-items: start; flex-direction: column; }
-  .app-shell .workforce-panel .panel-heading .btn { min-height: 44px; }
+/* Admin's connection and the staff queue share evidence, never inferred availability. */
+.workforce-panel.si-workspace { margin-block: 22px; --si-text: 14px; --si-control: 42px; }
+.workforce-panel .wf-card { padding: 20px; display: grid; grid-template-columns: minmax(0,1fr); gap: 14px; }
+.workforce-panel[data-compact=true] { margin-block: 12px 0; }
+.workforce-panel[data-compact=true] .wf-card { padding: 8px 0; background: transparent; box-shadow: none; border: none; }
+.wf-heading, .wf-tools, .wf-own, .wf-summary, .wf-badge, .wf-notice, .wf-id, .wf-card summary, .wf-impact, .wf-current {
+  display: flex; align-items: center; gap: 9px; min-width: 0;
+}
+.wf-heading, .wf-tools, .wf-own, .wf-summary, .wf-current { flex-wrap: wrap; }
+.wf-heading, .wf-current { justify-content: space-between; }
+.workforce-panel .wf-heading h3 { margin: 0; font-size: 19px; color: var(--si-fg); font-weight: 650; letter-spacing: -.025em; }
+.workforce-panel .wf-card p { margin: 0; font-size: 14px; line-height: 1.55; }
+.workforce-panel .wf-tools .si-button:last-child { padding-inline: 0; width: 42px; }
+.wf-card svg, .wf-impact svg { flex: none; }
+.wf-summary, .wf-own { color: var(--si-muted); }
+.wf-summary > span:not(.wf-badge) { margin-left: auto; font-size: 13px; }
+.wf-badge { display: inline-flex; width: fit-content; gap: 6px; border-radius: 7px; padding: 5px 8px; background: color-mix(in srgb,currentColor 9%,transparent); color: var(--si-muted); font-weight: 590; font-size: 13px; line-height: 1.4; }
+.wf-badge[data-tone=good], .wf-success { color: var(--si-green); }
+.wf-badge[data-tone=warn] { color: var(--si-amber); }
+.wf-notice { color: var(--si-amber); font-weight: 560; }
+.workforce-panel .wf-card details { margin: 0; padding: 0; border: 0; border-top: 1px solid var(--si-line); }
+.workforce-panel .wf-card summary {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 7px; padding: 10px 0 0;
+  min-height: 44px; list-style: none; cursor: pointer; font-size: 14px; font-weight: 610; color: var(--si-fg);
+}
+.wf-card summary::-webkit-details-marker { display: none; }
+.wf-card details:not([open]) > summary > svg { transform: rotate(-90deg); }
+.wf-card summary small { margin-left: auto; font-size: 13px; font-weight: 450; color: var(--si-muted); }
+.workforce-panel .wf-card .wf-explain summary { font-weight: 540; color: var(--si-muted); }
+.workforce-panel .wf-card details > p { padding-top: 8px; color: var(--si-muted); max-width: 76ch; }
+.workforce-panel .wf-search { display: flex; align-items: center; position: relative; min-width: 0; max-width: 340px; margin-top: 12px; }
+.wf-search svg { position: absolute; left: 12px; color: var(--si-muted); }
+.workforce-panel .wf-search input { width: 100%; min-width: 0; min-height: 42px; padding-inline: 38px 10px; color: var(--si-fg); background: var(--si-paper); border: 1px solid var(--si-line); border-radius: 9px; font: inherit; }
+.workforce-panel .wf-table { width: 100%; min-width: 0; margin-top: 10px; font-size: 14px; table-layout: fixed; border-collapse: collapse; }
+.workforce-panel .wf-table :is(th,td) {
+  border: 0; border-bottom: 1px solid var(--si-line); background: transparent; color: var(--si-fg); text-transform: none; letter-spacing: normal;
+  text-align: left; vertical-align: middle; font-weight: 450; white-space: normal; overflow-wrap: anywhere; padding: 13px 9px; font-size: 14px;
+}
+.workforce-panel .wf-table thead th { color: var(--si-muted); font-weight: 590; font-size: 13px; }
+.workforce-panel .wf-table th:last-child { width: 11%; }
+.workforce-panel .wf-table th:nth-child(3) { width: 19%; }
+.workforce-panel .wf-table tbody tr:last-child > * { border-bottom: 0; }
+.wf-table small { display: block; color: var(--si-muted); font-size: 13px; line-height: 1.5; margin-top: 3px; }
+.wf-table .wf-id { background: none; padding: 0; border: 0; color: var(--si-blue); font-weight: 570; gap: 5px; text-align: left; overflow-wrap: anywhere; min-height: 38px; }
+.wf-id:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.wf-dialog fieldset { display: grid; gap: 16px; padding: 0; border: 0; margin: 0; min-width: 0; }
+.wf-dialog .modal-content label { display: grid; gap: 7px; font-weight: 570; font-size: 16px; color: var(--modal-ink); }
+.wf-dialog .modal-content :is(input:not([type=checkbox]), select, textarea) {
+  width: 100%; min-width: 0; min-height: 44px; padding: 9px 12px; background: var(--modal-paper);
+  color: var(--modal-ink); border: 1px solid var(--modal-line); border-radius: 9px; font: inherit; font-weight: 450; text-overflow: ellipsis;
+}
+.wf-dialog .modal-content .wf-toggle { display: flex; gap: 10px; align-items: center; min-height: 44px; cursor: pointer; }
+.wf-dialog .wf-toggle input { flex: none; width: 19px; height: 19px; }
+.wf-dialog .modal-content .wf-impact, .wf-current { align-items: flex-start; padding: 14px; margin: 0; border-radius: 11px; background: var(--modal-soft); line-height: 1.5; }
+.wf-impact svg { color: var(--modal-info); margin-top: 2px; }
+.wf-dialog .modal-content .wf-impact[data-danger=true] { background: color-mix(in srgb,var(--modal-warn) 9%,var(--modal-paper)); }
+.wf-impact[data-danger=true] svg { color: var(--modal-warn); }
+.wf-current strong { overflow-wrap: anywhere; }
+.wf-dialog [role=alert] { color: var(--modal-bad); }
+@container staff-inbox (max-width: 930px) {
+  .wf-summary > span:not(.wf-badge) { margin-left: 0; }
+  .workforce-panel .wf-table, .workforce-panel .wf-table tbody { display: block; }
+  .workforce-panel .wf-table thead { position: absolute; height: 1px; width: 1px; overflow: hidden; clip-path: inset(50%); }
+  .workforce-panel .wf-table tbody { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+  .workforce-panel .wf-table tbody tr { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); padding: 14px; gap: 12px; border: 1px solid var(--si-line); border-radius: 12px; }
+  .workforce-panel .wf-table tbody tr > :is(th,td) { display: block; border: 0; padding: 0; }
+  .wf-table tbody td:nth-child(3) { grid-row: 1; grid-column: 2; justify-self: end; }
+  .wf-table tbody td:nth-child(2) { grid-row: 2; grid-column: 1; }
+  .wf-table td[data-label]::before { content: attr(data-label); display: block; color: var(--si-muted); font-size: 13px; margin-bottom: 4px; }
+  .wf-table .wf-id { min-height: 28px; }
+}
+@container staff-inbox (max-width: 692px) {
+  .workforce-panel .wf-table tbody { grid-template-columns: minmax(0,1fr); }
+  .wf-card .wf-tools { gap: 7px; }
+  .workforce-panel .wf-search input { font-size: 16px; }
+}
+@container staff-inbox (max-width: 440px) {
+  .workforce-panel .wf-card { padding: 14px; }
+  .wf-card .wf-heading .wf-tools:has(button:nth-child(2)) { width: 100%; }
+  .wf-card .wf-tools .si-button:not(:last-child) { flex: 1; font-size: 13px; padding-inline: 7px; }
+  .wf-card summary small { margin-left: 23px; }
+  .workforce-panel .wf-table tbody tr { padding: 12px; }
+}
+@container staff-inbox (max-width: 370px) {
+  .wf-card .wf-tools .si-button:not(:last-child) svg { display: none; }
+  .workforce-panel .wf-table tbody tr { grid-template-columns: minmax(0,1fr); }
+  .wf-table tbody td:nth-child(3), .wf-table tbody td:nth-child(2) { grid-area: auto; justify-self: start; }
 }

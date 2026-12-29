@@ -34,6 +34,19 @@ it("moves with the arrow keys, Home and End", () => {
   }
 });
 
+it("uses the shared Glide indicator and keeps text labels available with icons", () => {
+  const { rerender } = render(at("folios"));
+  const first = screen.getByRole("button", { name: "Guest Folios" });
+  expect(first.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+  const marker = first.parentElement?.querySelector(':scope > span[aria-hidden="true"]');
+  expect(marker).toBeTruthy();
+  fireEvent.keyDown(first, { key: "ArrowLeft", altKey: true });
+  expect(open).not.toHaveBeenCalled();
+  rerender(at("cash"));
+  expect(first.parentElement?.querySelector(":scope > span")).toBe(marker);
+  expect(current()).toBe("Cash & Shifts");
+});
+
 it("keeps the entry's own tab marked on a page that switches by itself", () => {
   render(at("reports"));
   expect(current()).toBe("Guest Folios");

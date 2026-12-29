@@ -48,4 +48,25 @@ describe("Access boundaries", () => {
     expect(query.in).toHaveBeenCalledWith("role", ["owner", "admin"]);
     expect(from).toHaveBeenCalledTimes(1);
   });
+  it("sorts the scoped directory before paging, with deterministic name and id tie breaks", async () => {
+    const rows = {
+      select: vi.fn().mockReturnThis(), in: vi.fn().mockReturnThis(),
+      order: vi.fn().mockReturnThis(), range: vi.fn().mockResolvedValue({ data: [], count: 8 }),
+    };
+    const from = vi.fn(() => rows);
+    const result = await accessResponse(new Request("http://localhost/?sort=role&dir=desc&summary=0&page=2"),
+      { from } as unknown as Parameters<typeof accessResponse>[1], "owner");
+    expect(result.status).toBe(200);
+    expect(rows.in).toHaveBeenCalledWith("role", ["owner", "admin"]);
+    expect(rows.order.mock.calls).toEqual([["role", { ascending:false, nullsFirst:false }], ["name"], ["id"]]);
+    expect(rows.order.mock.invocationCallOrder.at(-1)).toBeLessThan(rows.range.mock.invocationCallOrder[0]);
+    expect(rows.range).toHaveBeenCalledWith(5, 9);
+  });
+  it.each(["sort=auth_version", "dir=sideways"])("rejects unsupported sorting options before reading accounts (%s)", async param => {
+    const from = vi.fn();
+    const result = await accessResponse(new Request("http://localhost/?" + param),
+      { from } as unknown as Parameters<typeof accessResponse>[1], "admin");
+    expect(result.status).toBe(400);
+    expect(from).not.toHaveBeenCalled();
+  });
 });

@@ -1,10 +1,10 @@
 "use client";
 
-import { useRef, useState, type CSSProperties } from "react";
-import { BriefcaseBusiness, ChevronRight, CircleCheck, CirclePause, Clock3, ConciergeBell, Crown, KeyRound, Link2Off,
+import { useRef, useState } from "react";
+import { ArrowRight, ArrowUpRight, Download, FileSpreadsheet, Printer, BriefcaseBusiness, ChevronRight, CircleCheck, CirclePause, Clock3, ConciergeBell, Crown, KeyRound, Link2Off,
   LockKeyhole, ReceiptText, RefreshCw, ShieldCheck, Brush, UserRound, UserRoundX, Wrench, type LucideIcon } from "lucide-react";
 import { AccessDialog, type AccessTask } from "@/components/access/access-task";
-import { DownloadMenu, printDownload } from "@/components/ui/download-menu";
+import { SlidingRail } from "@/components/ui/sliding-rail";
 import { HavenSkeletonCard } from "@/components/ui/haven-data-controls";
 import { Modal } from "@/components/ui/Modal";
 import { TablePagination } from "@/components/ui/table-pagination";
@@ -13,7 +13,7 @@ import { accessPageSize, accessRestriction, accountState, roleName, type AccessF
 import { ROLE_CAPABILITIES } from "@/lib/admin";
 import { ProfilePhoto } from "@/components/ui/profile-photo";
 import { formatHotelDateTime } from "@/lib/format";
-import { accessChecks, accountStates, blocked, directoryFilters, governanceCsv,
+import { accessChecks, accountStates, blocked, directoryFilters, governanceCsv, startingRole,
   type AccessCheck, type AccountState, type GovernanceReport, type GovernanceSummary, type Selection } from "@/lib/governance";
 import type { Role } from "@/lib/types";
 import "@/components/manager/staff-inbox.css";
@@ -27,38 +27,46 @@ const roleIcons: Record<Role, LucideIcon> = {
 const stateIcons: Record<AccountState, LucideIcon> = {
   Active: CircleCheck, "Setup pending": Clock3, "Recovery required": KeyRound, Suspended: CirclePause, Inactive: UserRoundX,
 };
-const checks: Record<AccessCheck, { title: string; hint: string; why: string; tone: AccountState; icon: LucideIcon }> = {
-  link: { title: "Setup link needed", hint: "Staff with no working link", tone: "Suspended", icon: Link2Off,
-    why: "These staff cannot sign in and have no working setup link. A new link lasts one hour, so issue it when they are ready." },
-  reset: { title: "Password reset needed", hint: "Locked out until it is done", tone: "Recovery required", icon: KeyRound,
-    why: "Confirm the request came from the account holder before issuing a link." },
-  block: { title: "Suspended accounts", hint: "Check that each block still applies", tone: "Suspended", icon: CirclePause,
-    why: "A suspended account stays blocked until someone reviews it." },
-  power: { title: "Can change system settings", hint: "Owners and administrators", tone: "Setup pending", icon: ShieldCheck,
-    why: "These roles can change accounts, security and hotel policies. Check that each person still needs this access." },
+
+const checks: Record<AccessCheck, { title: string; why: string; tone?: AccountState; icon: LucideIcon }> = {
+  link: { title: "Setup link needed", tone: "Setup pending", icon: Link2Off,
+    why: "These staff have no working link. Issue a one-hour link when they’re ready." },
+  reset: { title: "Password reset needed", tone: "Recovery required", icon: KeyRound,
+    why: "Verify who requested the reset before issuing a link." },
+  block: { title: "Suspended accounts", tone: "Suspended", icon: CirclePause,
+    why: "Review the reason before restoring access." },
+  power: { title: "System permissions", icon: ShieldCheck,
+    why: "Owners and administrators can change system settings. Check who still needs this access." },
 };
 const none: Selection = { role: "", state: "", check: "" };
 const plural = (count: number) => count + (count === 1 ? " account" : " accounts");
-const displayRole = (role: Role) => role === "guest" ? "Guests" : roleName(role);
+const displayRole = (role: Role) => role === "admin" ? "Admin" : roleName(role);
+type OpenAccount = (account: Account, action?: "status" | "recovery") => void;
 
-function Meter({ states }: { states: Record<AccountState, number> }) {
-  return <span className="gv-meter" aria-hidden="true">{accountStates.filter(state => states[state] > 0).map(state =>
-    <i key={state} data-state={state} style={{ "--n": states[state] } as CSSProperties} />)}</span>;
-}
-
-function AccountRow({ row, actorId, byRole, open }: { row: Account; actorId: string; byRole: boolean; open: (task: AccessTask) => void }) {
+function AccountRow({ row, actorId, byRole, open, openAccount }: {
+  row: Account; actorId: string; byRole: boolean; open: (task: AccessTask) => void; openAccount?: OpenAccount;
+}) {
   const state = accountState(row);
   const Icon = stateIcons[state];
   const restriction = accessRestriction("admin", actorId, row);
   const recovery = state === "Setup pending" || state === "Recovery required";
   const action = recovery ? "Issue link" : "Review";
+  const identity = <>
+    <ProfilePhoto self={row.id === actorId} size={36} />
+    <span className="gv-name"><strong>{row.name}</strong><small>{byRole ? row.email : displayRole(row.role)}</small></span>
+  </>;
   return <li>
-    <span className="ax-avatar" aria-hidden="true"><ProfilePhoto self={row.id === actorId} /></span>
-    <span className="gv-name"><strong>{row.name}</strong><small>{byRole ? row.email : roleName(row.role)}</small></span>
+    {openAccount ? <button className="gv-profile" aria-label={"View profile, " + row.name} onClick={() => openAccount(row)}>{identity}</button>
+      : <span className="gv-profile">{identity}</span>}
     <span className="gv-pill" data-state={state}><Icon size={14} aria-hidden />{state}</span>
-    {restriction ? <span className="gv-lock" title={restriction}><LockKeyhole size={14} aria-hidden />{row.id === actorId ? "You" : "Protected"}<span className="sr-only">. {restriction}</span></span>
-      : state !== "Active" && <button className="si-button" aria-label={action + ", " + row.name}
-        onClick={() => open({ action: recovery ? "recovery" : "status", item: row })}>{action}</button>}
+    {restriction ? <span className="gv-lock" title={restriction}>
+      <LockKeyhole size={14} aria-hidden />{row.id === actorId ? "You" : "Protected"}<span className="sr-only">. {restriction}</span>
+    </span> : state !== "Active" ? <button className="si-link" aria-label={action + ", " + row.name}
+      onClick={() => open({ action: recovery ? "recovery" : "status", item: row })}>
+      {action}<ArrowRight size={14} aria-hidden />
+    </button> : openAccount && <button className="si-link" aria-label={"View " + row.name} onClick={() => openAccount(row)}>
+      View<ArrowRight size={14} aria-hidden />
+    </button>}
   </li>;
 }
 
@@ -81,30 +89,51 @@ function downloadCsv(summary: GovernanceSummary) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function HavenGovernance({ actorId, openDirectory }: { actorId: string; openDirectory: (filters: Partial<AccessFilters>) => void }) {
-  const [chosen, setChosen] = useState<Selection>();
+
+function ExportReport({ summary, close }: { summary: GovernanceSummary; close: () => void }) {
+  const [error, setError] = useState(false);
+  return <Modal isOpen size="sm" title="Export account report" onClose={close} className="staff-task-dialog gv-sheet"
+    description={formatHotelDateTime(summary.asOf)}>
+    <div className="si-workspace gv-desk gv-export">
+      <p>{plural(summary.total)} by role and status. No names or emails.</p>
+      {error && <p role="alert">The file could not be prepared. Try again.</p>}
+      <button className="si-button primary" onClick={() => {
+        try { downloadCsv(summary); close(); } catch { setError(true); }
+      }}><FileSpreadsheet size={17} aria-hidden />Download CSV</button>
+      <button className="si-button" onClick={() => {
+        close();
+        requestAnimationFrame(() => window.print());
+      }}><Printer size={17} aria-hidden />Print or save as PDF</button>
+    </div>
+  </Modal>;
+}
+
+export function HavenGovernance({ actorId, openDirectory, openAccount }: {
+  actorId: string; openDirectory: (filters: Partial<AccessFilters>) => void; openAccount?: OpenAccount;
+}) {
+  const [selection, setSelection] = useState<Selection>({ ...none, check: "link" });
+  const [mode, setMode] = useState<"checks" | "roles">("checks");
   const [page, setPage] = useState(1);
   const [revision, setRevision] = useState(0);
-  const [report, setReport] = useState<GovernanceReport>();
+  const [lastSummary, setLastSummary] = useState<GovernanceSummary>();
   const [sheet, setSheet] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [task, setTask] = useState<AccessTask>();
   const [message, setMessage] = useState("");
   const detail = useRef<HTMLElement>(null);
-  const params = new URLSearchParams({ ...(chosen ?? none), page: String(page) });
+  const params = new URLSearchParams({ ...selection, page: String(page) });
   const { data, failed, retry } = useRecords<GovernanceReport>("/api/admin/data?section=reports&" + params, revision);
-  // Keep the last checked totals on screen while another list loads.
-  if (data && data !== report) setReport(data);
-  const summary = (data ?? report)?.summary;
-  const selection = chosen ?? (data ?? report)?.selection ?? none;
+  // Keep only the last checked totals while the selected five-row list loads.
+  if (data && data.summary !== lastSummary) setLastSummary(data.summary);
+  const summary = data?.summary ?? lastSummary;
 
   function choose(next: Partial<Selection>) {
-    setChosen({ ...none, ...next });
+    setSelection({ ...none, ...next });
     setPage(1);
     setMessage("");
   }
   function open(next: Partial<Selection>) {
     choose(next);
-    // Narrow workspaces hide the side panel, so the same list opens in a sheet.
     if (detail.current && getComputedStyle(detail.current).display === "none") setSheet(true);
   }
   function refresh(note = "") {
@@ -112,103 +141,124 @@ export function HavenGovernance({ actorId, openDirectory }: { actorId: string; o
     setRevision(value => value + 1);
   }
 
-  const title = <div><small>Administration</small><h1>Haven Governance</h1>
-    <p className="gv-muted">{summary ? "Checked " + formatHotelDateTime(summary.asOf) : failed ? "The last check did not finish" : "Checking accounts…"}</p></div>;
-  if (!summary) return <section className="si-workspace gv" aria-label="Haven Governance">
+  const title = <div><h1>Admin reports</h1>
+    <p className="gv-muted">{summary ? "Checked " + formatHotelDateTime(summary.asOf) :
+      failed ? "The last check did not finish" : "Checking accounts…"}</p></div>;
+  if (!summary) return <section className="si-workspace gv-desk" aria-label="Admin reports">
     <header className="si-title">{title}</header>
     {failed ? <div className="si-box si-empty" role="alert"><h3>Accounts could not be checked</h3>
-      <p>No numbers are shown because they may be wrong. Your accounts are not affected.</p>
-      <button className="si-button primary gv-retry" onClick={retry}><RefreshCw size={15} />Try again</button></div>
+      <button className="si-button gv-retry" onClick={retry}><RefreshCw size={15} aria-hidden />Try again</button></div>
       : <div role="status" aria-label="Loading account report"><HavenSkeletonCard hasHeader /></div>}
   </section>;
 
   const { role, state, check } = selection;
   const current = summary.roles.find(row => row.role === role);
-  const review = checks[check || "link"];
-  const heading = check ? review.title : role ? displayRole(role) : state;
-  const HeadIcon = check ? review.icon : role ? roleIcons[role] : stateIcons[state || "Active"];
-  const total = check ? summary.checks[check] : current ? current.total : summary.states[state || "Active"];
+  const heading = check ? checks[check].title : role ? displayRole(role) : state;
+  const total = data?.total ?? (check ? summary.checks[check] : current ?
+    (state ? current.states[state] : current.total) : summary.states[state || "Active"]);
   const staff = summary.roles.filter(row => row.role !== "guest");
   const guests = summary.roles.find(row => row.role === "guest");
   const sum = (rows: typeof staff, active = false) => rows.reduce((n, row) => n + (active ? row.states.Active : row.total), 0);
-  const openChecks = accessChecks.filter(key => summary.checks[key] > 0);
-  const clear = !openChecks.some(key => key !== "power");
-
-  const panel = (inSheet: boolean) => <>
-    <header className="gv-subject">
-      <span className="gv-chip" data-state={check ? review.tone : role ? undefined : state}><HeadIcon size={24} aria-hidden /></span>
-      <div>{!inSheet && <h2 id="gv-subject">{heading}</h2>}
-        <p className="gv-muted">{plural(total)}{current && !check && total > 0 && " · " + (blocked(current) ? blocked(current) + " cannot sign in" : "all can sign in")}</p></div>
-    </header>
-    {check ? <p className="gv-why">{review.why}</p> : current && role && <>
-      <p className="gv-why"><strong>Can use:</strong> {ROLE_CAPABILITIES[role].join(", ")}</p>
-      {total > 0 && <div className="gv-pills" role="group" aria-label={"Filter " + heading + " by status"}>
-        <button aria-pressed={!state} onClick={() => choose({ role })}>All <b>{total}</b></button>
-        {accountStates.filter(value => current.states[value] > 0).map(value =>
-          <button key={value} aria-pressed={state === value} onClick={() => choose({ role, state: value })}>{value} <b>{current.states[value]}</b></button>)}
-      </div>}
+  const clear = !accessChecks.some(key => key !== "power" && summary.checks[key]);
+  const panel = <>
+    {check && total > 0 && <p className="gv-why">{checks[check].why}</p>}
+    {current && role && <>
+      <details key={role}><summary>Role capabilities</summary>
+        <ul>{ROLE_CAPABILITIES[role].map(item => <li key={item}>{item}</li>)}</ul>
+      </details>
+      {(current.total > 0 || state) && <SlidingRail active={state || "all"} className="haven-glide"
+        role="group" aria-label={"Filter " + heading + " by status"}>
+        <button aria-pressed={!state} onClick={() => choose({ role })}>All <b>{current.total}</b></button>
+        {accountStates.filter(value => current.states[value] > 0 || state === value).map(value =>
+          <button key={value} aria-pressed={state === value} onClick={() => choose({ role, state: value })}>
+            {value} <b>{current.states[value]}</b>
+          </button>)}
+      </SlidingRail>}
     </>}
     {message && <p className="gv-why" role="status">{message}</p>}
-    {failed ? <div className="si-empty gv-line" role="alert"><h3>This list could not be loaded</h3><button className="si-button gv-retry" onClick={retry}>Try again</button></div>
-      : !data ? <div className="gv-line gv-loading" role="status">Loading accounts…</div>
-      : !data.rows.length ? <div className="si-empty gv-line"><h3><CircleCheck size={17} aria-hidden />No accounts here</h3><p>{role && !state ? "No one has this role." : "No one is in this list right now."}</p></div>
-      : <ul className="gv-people gv-line">{data.rows.map(row => <AccountRow key={row.id} row={row} actorId={actorId} byRole={!!role} open={setTask} />)}</ul>}
+    {failed ? <div className="si-empty" role="alert"><h3>This list could not be loaded</h3>
+      <button className="si-button gv-retry" onClick={retry}>Try again</button></div>
+      : !data ? <div className="gv-loading" role="status">Loading accounts…</div>
+      : !data.rows.length ? <div className="si-empty"><h3><CircleCheck size={17} aria-hidden />
+        {role && !state ? "No one has this role." : "No accounts in this list."}</h3></div>
+      : <ul className="gv-people">{data.rows.map(row =>
+        <AccountRow key={row.id} row={row} actorId={actorId} byRole={!!role} open={setTask} openAccount={openAccount} />)}</ul>}
     <footer className="gv-foot">
-      {data && data.total > 0 && <TablePagination page={data.page} pageCount={data.pageCount} total={data.total}
-        start={(data.page - 1) * accessPageSize + 1} end={(data.page - 1) * accessPageSize + data.rows.length} noun="accounts"
-        onPageChange={next => { setChosen(selection); setPage(next); }} />}
-      <button className="si-button" onClick={() => openDirectory(directoryFilters(selection))}>Open in Users &amp; Staff<ChevronRight size={15} aria-hidden /></button>
+      <button className="si-link" onClick={() => openDirectory(directoryFilters(selection))}>
+        {check === "link" ? "All pending setups" : "Open in Users & Staff"}<ArrowUpRight size={15} aria-hidden />
+      </button>
+      {data && data.pageCount > 1 && <TablePagination page={data.page} pageCount={data.pageCount} total={data.total}
+        start={(data.page - 1) * accessPageSize + 1} end={(data.page - 1) * accessPageSize + data.rows.length}
+        noun="accounts" onPageChange={setPage} />}
     </footer>
   </>;
 
-  return <section className="si-workspace gv" aria-label="Haven Governance">
+  return <section className="si-workspace gv-desk" aria-label="Admin reports">
     <header className="si-title">{title}
       <div className="si-options">
-        <button className="si-button" onClick={() => refresh()}><RefreshCw size={15} aria-hidden />Refresh</button>
-        <DownloadMenu label="Export account report" disabled={failed} actions={[
-          { value: "csv", label: "Download CSV", run: () => downloadCsv(summary) }, printDownload]} />
+        <button className="si-button gv-refresh" aria-label="Refresh report" title="Refresh report" onClick={() => refresh()}>
+          <RefreshCw size={17} aria-hidden />
+        </button>
+        <button className="si-button primary" disabled={!data} onClick={() => setExporting(true)}>
+          <Download size={16} aria-hidden />Export
+        </button>
       </div>
     </header>
-    <div className="gv-lead">
-      <section className="gv-hero" aria-labelledby="gv-access">
-        <h2 id="gv-access">Can sign in now</h2>
-        <p className="gv-total">{summary.states.Active}<span>of {plural(summary.total)}</span></p>
-        <p className="gv-split"><span>Staff <b>{sum(staff, true)} of {sum(staff)}</b></span>{guests && <span>Guests <b>{guests.states.Active} of {guests.total}</b></span>}</p>
-        <Meter states={summary.states} />
-        <div className="gv-keys" role="group" aria-label="Accounts that cannot sign in">
-          {accountStates.slice(1).map(value => <button key={value} data-state={value} aria-pressed={state === value && !role} onClick={() => open({ state: value })}>
-            <b>{summary.states[value]}</b><small>{value}</small></button>)}
-        </div>
-      </section>
-      <section className="si-box" aria-labelledby="gv-first">
-        <header className="si-heading"><h2 id="gv-first">Review first</h2><small>{clear ? "All clear" : "Most urgent on top"}</small></header>
-        <ul className="gv-checks">
-          {clear && <li><div><span className="gv-chip" data-state="Active"><CircleCheck size={18} aria-hidden /></span>
-            <span className="gv-name"><strong>No access problems</strong><small>Staff setup links, resets and suspensions checked</small></span></div></li>}
-          {openChecks.map(key => { const { title: name, hint, tone, icon: Icon } = checks[key]; return <li key={key}>
-            <button aria-pressed={check === key} onClick={() => open({ check: key })}>
-              <span className="gv-chip" data-state={tone}><Icon size={18} aria-hidden /></span>
-              <span className="gv-name"><strong>{name}</strong><small>{hint}</small></span><b>{summary.checks[key]}</b><ChevronRight size={16} aria-hidden />
-            </button></li>; })}
-        </ul>
-      </section>
+    <div className="gv-states si-box" role="group" aria-label="Accounts by sign-in status">
+      {accountStates.map(value => {
+        const Icon = stateIcons[value];
+        return <button key={value} data-state={value} aria-pressed={state === value && !role} onClick={() => open({ state: value })}>
+          <Icon size={17} aria-hidden /><span>{value === "Active" ? "Can sign in" : value}</span>
+          <strong>{summary.states[value]}{value === "Active" && <small> of {summary.total}</small>}</strong>
+        </button>;
+      })}
     </div>
     <div className="gv-main">
-      <section className="si-box" aria-labelledby="gv-roles">
-        <header className="si-heading"><h2 id="gv-roles">Roles</h2><small>{plural(summary.total)} in total</small></header>
-        <div className="gv-roles">{summary.roles.map(row => { const Icon = roleIcons[row.role]; return <button key={row.role}
-          aria-pressed={role === row.role} onClick={() => open({ role: row.role })}>
-          <span className="gv-chip"><Icon size={18} aria-hidden /></span>
-          <span className="gv-name"><strong>{displayRole(row.role)}</strong>
-            <small>{!row.total ? "No accounts" : (row.role === "accounting" ? "Retired role · " : "") + (blocked(row) ? blocked(row) + " cannot sign in" : "All can sign in")}</small>
-            <Meter states={row.states} /></span><b>{row.total}</b>
-        </button>; })}</div>
+      <section className="si-box gv-queue" aria-label="Account groups">
+        <SlidingRail className="haven-glide" active={mode} role="group" aria-label="Account totals">
+          <button aria-pressed={mode === "checks"} onClick={() => {
+            setMode("checks");
+            choose({ check: accessChecks.find(key => summary.checks[key] > 0) ?? "link" });
+          }}>Review first</button>
+          <button aria-pressed={mode === "roles"} onClick={() => {
+            setMode("roles");
+            choose({ role: startingRole(summary.roles) });
+          }}>By role</button>
+        </SlidingRail>
+        {mode === "checks" ? <div className="gv-list">
+          {clear && <p className="gv-clear"><CircleCheck size={17} aria-hidden />No setup, reset or suspension issues</p>}
+          {accessChecks.map(key => {
+            const { title: name, tone, icon: Icon } = checks[key];
+            return <button key={key} aria-pressed={check === key} onClick={() => open({ check: key })}>
+              <span className="gv-chip" data-state={tone}><Icon size={18} aria-hidden /></span>
+              <span className="gv-name">{name}</span><b>{summary.checks[key]}</b><ChevronRight size={16} aria-hidden />
+            </button>;
+          })}
+        </div> : <div className="gv-list">
+          {summary.roles.map(row => {
+            const Icon = roleIcons[row.role];
+            return <button key={row.role} aria-pressed={role === row.role} onClick={() => open({ role: row.role })}>
+              <Icon size={18} aria-hidden /><span className="gv-name">{displayRole(row.role)}
+                <small>{row.role === "accounting" ? "Retired role" : !row.total ? "No accounts" :
+                  blocked(row) ? blocked(row) + " can’t sign in" : "All active"}</small>
+              </span><b>{row.total}</b><ChevronRight size={16} aria-hidden />
+            </button>;
+          })}
+        </div>}
       </section>
-      <section className="si-box gv-detail" ref={detail} aria-labelledby="gv-subject">{panel(false)}</section>
+      <section className="si-box gv-detail" ref={detail} aria-labelledby="gv-subject">
+        <header className="gv-subject"><h2 id="gv-subject">{heading}</h2><span aria-live="polite">{plural(total)}</span></header>
+        {!sheet && panel}
+      </section>
     </div>
+    <div className="gv-split"><span>Staff <b>{sum(staff, true)} of {sum(staff)}</b> can sign in</span>
+      {guests && <span>Guests <b>{guests.states.Active} of {guests.total}</b> can sign in</span>}</div>
     <PrintTable summary={summary} />
-    {sheet && !task && <Modal isOpen onClose={() => setSheet(false)} title={heading} className="staff-task-dialog ax-dialog gv-sheet">
-      <div className="si-workspace gv">{panel(true)}</div></Modal>}
-    {task && <AccessDialog task={task} scope="admin" close={() => setTask(undefined)} saved={note => { setChosen(selection); refresh(note); }} />}
+    {sheet && !task && <Modal isOpen onClose={() => setSheet(false)} title={heading} size="lg"
+      description={plural(total)} className="staff-task-dialog gv-sheet">
+      <div className="si-workspace gv-desk">{panel}</div>
+    </Modal>}
+    {task && <AccessDialog task={task} scope="admin" close={() => setTask(undefined)} saved={note => refresh(note)} />}
+    {exporting && data && <ExportReport summary={summary} close={() => setExporting(false)} />}
   </section>;
 }

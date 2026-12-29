@@ -121,13 +121,6 @@ html:not(.theme-light) :is(.oc-section, .oc-dialog) {
 .oc-charge .oc-card small { margin-top: 5px; }
 .oc-tools { margin-bottom: 12px; }
 .oc-tools .haven-search-input { width: min(100%,285px); }
-.oc-section .oc-tabs { display: flex; gap: 4px; padding: 4px; border-radius: 13px; background: var(--oc-soft); border: 1px solid var(--oc-line); }
-.oc-section .oc-tabs button {
-  flex: 1 0 auto; padding: 7px 13px; min-height: 37px; border-radius: 9px; background: transparent;
-  border: 1px solid transparent; color: var(--oc-muted); font: inherit; font-weight: 600; font-size: 14px;
-}
-.oc-section .oc-tabs button[aria-pressed=true] { background: var(--oc-paper); color: var(--oc-blue); border-color: var(--oc-line); box-shadow: 0 1px 3px #101f3312; }
-.oc-section .oc-tabs button:hover { color: var(--oc-blue); }
 .oc-section .oc-fee { grid-template-columns: minmax(0,1fr) minmax(95px,.26fr) minmax(125px,.2fr) auto; }
 .oc-fee .oc-tag { justify-self: start; }
 .oc-fee b { text-align: right; }
@@ -165,11 +158,11 @@ html:not(.theme-light) :is(.oc-section, .oc-dialog) {
   .oc-history > span:last-child { grid-column: 2/-1; }
 }
 @container oc (max-width: 600px) {
-  .oc-section :is(.oc-button,.oc-tabs button) { min-height: 44px; padding: 8px 10px; }
+  .oc-section .oc-button { min-height: 44px; padding: 8px 10px; }
   .oc-section .oc-card { padding: 14px; }
   .oc-section .oc-history { grid-template-columns: auto minmax(0,1fr); }
   .oc-history > span:nth-child(3) { grid-column: 2; }
-  .oc-tools > :is(.oc-tabs,.haven-search-input) { width: 100%; }
+  .oc-tools > :is([role=group],.haven-search-input) { width: 100%; }
   .oc-section .oc-fee { grid-template-columns: 1fr auto auto; gap: 6px 8px; padding-inline: 0; }
   .oc-fee .oc-tag { grid-row: 2; grid-column: 1/-1; }
   .oc-candidate { grid-template-columns: minmax(0,1fr); }
@@ -178,7 +171,6 @@ html:not(.theme-light) :is(.oc-section, .oc-dialog) {
 @container oc (max-width: 380px) {
   .oc-section .oc-fields { grid-template-columns: minmax(0,1fr); }
   .oc-charge > .oc-row button { flex: 1 1 auto; }
-  .oc-section .oc-tabs button { padding-inline: 3px; }
   .oc-section .oc-card { padding: 12px; }
   .oc-section .oc-fee { grid-template-columns: minmax(0,1fr) auto; }
   .oc-fee b { grid-column: 1; grid-row: 2; text-align: left; }

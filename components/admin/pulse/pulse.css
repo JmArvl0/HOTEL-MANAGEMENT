@@ -71,8 +71,6 @@
   .hp-pair article { padding-right:0; }
   .hp-pair article+article { margin-top:18px; border-left:none; border-top:1px solid var(--si-line); padding:18px 0 0; }
   .hp-verdict span:last-child { margin-left:0; }
-  .hp .hp-evidence .system-health-tablist { flex-wrap:wrap; overflow:visible; }
-  .hp .hp-evidence .system-health-tablist button { min-height:44px; flex:auto; }
 }
 @container staff-inbox (max-width:490px) {
   .hp .si-title > div { flex:1 1 100%; }

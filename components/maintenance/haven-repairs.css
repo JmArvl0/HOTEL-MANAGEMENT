@@ -126,7 +126,6 @@
   .hr .hr-headline { font-size: 21px; }
   .hr .hr-hero .si-button { grid-column: 1 / -1; }
   .hr .si-title .si-options { flex-wrap: wrap; }
-  .hr .si-title .si-options > .hs-tabs { flex: 1 0 100%; }
   .hr .hr-map > header { padding: 18px 16px 12px; }
   .hr .hr-map > ul:not(.hr-key) { padding-inline: 16px; }
   .hr .hr-map > ul:not(.hr-key) > li { grid-template-columns: minmax(0, 1fr); gap: 10px; }

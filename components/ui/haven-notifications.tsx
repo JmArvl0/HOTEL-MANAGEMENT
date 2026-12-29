@@ -1,5 +1,6 @@
 "use client";
 
+import { SlidingRail } from "@/components/ui/sliding-rail";
 import Link from "next/link";
 import { useMemo, useState, type RefObject } from "react";
 import { Bell, CalendarDays, ChevronRight, List, type LucideIcon } from "lucide-react";
@@ -263,14 +264,14 @@ export function HavenNotificationModal({
       portal
     >
       <div className="nh-filters">
-        <div className="nh-tabs" role="group" aria-label="Filter notifications">
+        <SlidingRail active={tab} role="group" aria-label="Filter notifications">
           {(["all", "unread", "read"] as const).map((value) => (
             <button key={value} type="button" className={`nh-tab${tab === value ? " is-active" : ""}`} aria-pressed={tab === value} onClick={() => setTab(value)}>
               {value === "all" ? "All" : value === "unread" ? "Unread" : "Read"}
-              <span>{value === "all" ? items.length : value === "unread" ? unreadTotal : readTotal}</span>
+              <b>{value === "all" ? items.length : value === "unread" ? unreadTotal : readTotal}</b>
             </button>
           ))}
-        </div>
+        </SlidingRail>
         <HavenSelect
           value={daySel === "specific" && specific && dayOptions.some((option) => option.value === specific) ? specific : daySel}
           onChange={(value) => {

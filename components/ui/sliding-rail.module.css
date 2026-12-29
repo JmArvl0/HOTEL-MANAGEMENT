@@ -1,34 +1,63 @@
+.frame {position:relative; width:fit-content; min-width:0; max-width:100%}
+.frame > .rail {scrollbar-width:none; scroll-padding-inline:34px}
+.frame > :is(.previous,.more) {
+  display:none; position:absolute; top:4px; bottom:4px; width:30px; place-items:center; cursor:pointer;
+  padding:0; border:none; border-radius:10px; box-shadow:0 1px 7px #14294522;
+  background:var(--st-bg-surface,#fff); color:var(--st-text-primary,#192840);
+}
+.frame > .previous {left:0}
+.frame > .more {right:0}
+.frame > :is(.previous,.more):not([hidden]) {display:grid}
+.frame > :is(.previous,.more):focus-visible {outline:2px solid currentColor;outline-offset:-2px}
 .rail {
-  --rail-base:var(--st-bg-surface,#fff); --rail-ink:var(--st-text-secondary,#465b76);
-  --rail-active:var(--info-fg,#184fc7); --rail-border:var(--st-border-color,#d7e1ee);
-  position:relative; isolation:isolate; display:flex; align-items:stretch; gap:2px; padding:4px;
-  border:1px solid var(--rail-border); border-radius:13px; background:var(--st-bg-surface-subtle,#eef3fa);
-  max-width:100%; min-width:0; overflow-x:auto; scrollbar-width:none;
+  --rail-tray:#24334a; --rail-base:#354967; --rail-ink:#becce0; --rail-active:#f1f6ff;
+  --rail-hover:#2d405c; --rail-focus:#a7c7ff;
+  position:relative; isolation:isolate; display:flex; align-items:stretch; gap:3px;
+  padding:4px; margin:0; background:var(--rail-tray); border:0; border-radius:13px;
+  width:fit-content; max-width:100%; min-width:0; box-sizing:border-box; overflow-x:auto;
+  overscroll-behavior-inline:contain; scrollbar-width:thin; scrollbar-color:var(--rail-ink) transparent;
+  scroll-padding-inline:6px;
 }
-:global(.modal-content) .rail {
-  --rail-ink:var(--modal-ink,#233b56); --rail-active:var(--modal-info,#184fc7);
-  --rail-border:var(--modal-line,#ced9e8); --rail-base:var(--modal-paper,white);
-  background:var(--modal-soft,#f1f5fa);
+:global(.theme-light) .rail {
+  --rail-tray:#e9eef4; --rail-base:white; --rail-ink:#4b607b; --rail-active:#304ed5;
+  --rail-hover:#f5f8fc; --rail-focus:#3254cd;
 }
-.rail > button {
-  position:relative; flex:1 0 auto; display:inline-flex; align-items:center; justify-content:center; gap:7px;
-  padding:0 13px; white-space:nowrap; min-height:35px; margin:0; border-radius:9px;
-  background:transparent; border:0; color:var(--rail-ink); font:600 14px/1.3 var(--font-sans,system-ui); cursor:pointer;
+.rail > :is(button,a) {
+  box-sizing:border-box; position:relative; flex:1 0 auto; display:inline-flex; align-items:center; justify-content:center;
+  gap:7px; padding:7px 13px; margin:0; white-space:nowrap; min-height:36px; border-radius:10px; border:0;
+  text-decoration:none; text-transform:none; letter-spacing:-.01em; box-shadow:none; background:transparent;
+  color:var(--rail-ink); font:580 13.5px/1.32 var(--font-sans,system-ui),sans-serif; cursor:pointer;
+}
+.rail > :is(button,a) svg {flex-shrink:0}
+.rail > :is(button,a) {scroll-margin-inline:6px}
+:global(.modal-content) .rail > :is(button,a) {min-height:42px}
+.rail > :is(button,a):is([aria-selected=true],[aria-pressed=true],[aria-current=page],[aria-current=true]) {
+  color:var(--rail-active); font-weight:635;
+}
+.rail > :is(button,a) b {
+  font-size:12px; line-height:1.4; padding:1px 5px; font-weight:640; border-radius:5px;
+  background:color-mix(in srgb,currentColor 8%,transparent); color:inherit;
 }
 .rail[data-icons] > button {min-width:39px; padding-inline:8px}
-.rail > button:is([aria-selected=true],[aria-pressed=true],:hover) {color:var(--rail-active)}
-.rail > button:focus-visible {outline:2px solid var(--rail-active);outline-offset:1px}
+.rail > :is(button,a):focus-visible {outline:2px solid var(--rail-focus);outline-offset:-2px}
+.rail > button:disabled {cursor:default;opacity:.6}
 .marker {
-  position:absolute; z-index:-1; inset:4px auto 4px 0; border-radius:9px; pointer-events:none;
-  background:var(--rail-base); box-shadow:0 1px 4px rgb(15 34 60 / .14);
+  position:absolute; z-index:-1; inset:4px auto 4px 0; border-radius:10px; pointer-events:none;
+  background:var(--rail-base); box-shadow:0 1px 4px #17304524,0 0 0 1px #10254a07;
 }
-.rail[role=tablist] .marker {background:#2358d5}
-.rail[role=tablist] > button[aria-selected=true] {color:white}
+@media (hover:hover) {
+  .rail > :is(button,a):hover:not(:disabled,[aria-selected=true],[aria-pressed=true],[aria-current]) {
+    color:var(--rail-active); background:var(--rail-hover);
+  }
+}
 @media (prefers-reduced-motion:no-preference) {
-  .marker[data-slide=true] { transition:transform 240ms cubic-bezier(.22,.74,.17,1),width 240ms cubic-bezier(.22,.74,.17,1); }
-  .rail > button { transition:color 130ms; }
+  .marker[data-slide=true] { transition:transform 220ms cubic-bezier(.2,.8,.18,1),width 220ms cubic-bezier(.2,.8,.18,1); }
+  .rail > :is(button,a) { transition:color 130ms,background-color 130ms; }
 }
 @media (forced-colors:active) {
-  .rail > button:is([aria-selected=true],[aria-pressed=true]) {outline:2px solid Highlight;outline-offset:-3px}
+  .rail > :is(button,a):is([aria-selected=true],[aria-pressed=true],[aria-current]) {outline:2px solid Highlight;outline-offset:-3px}
 }
-@media (pointer:coarse),(max-width:760px) { .rail > button { min-height:40px; padding-inline:10px; } }
+@media (pointer:coarse),(max-width:760px) {
+  .rail > :is(button,a) { min-height:42px; padding-inline:10px; font-size:13px; }
+  .rail {scrollbar-width:none}
+}
