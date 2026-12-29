@@ -32,8 +32,8 @@ export function Grip({ at, label, text, badge, tone, place, onDrag, onStep, onHo
 }
 
 export type Part = { key: string; from: number; to: number; tone: string; text: string };
-export function Lane({ parts, slim }: { parts: Part[]; slim?: boolean }) {
-  return <div className="policy-lane" data-slim={slim || undefined} aria-hidden="true">{parts.filter(part => part.to - part.from > .001).map(part =>
+export function Lane({ parts }: { parts: Part[] }) {
+  return <div className="policy-lane" aria-hidden="true">{parts.filter(part => part.to - part.from > .001).map(part =>
     <span key={part.key} data-tone={part.tone} style={{ left: `${part.from * 100}%`, width: `${(part.to - part.from) * 100}%` }}><b>{part.text}</b></span>)}</div>;
 }
 /** Where a rule was before this edit. */

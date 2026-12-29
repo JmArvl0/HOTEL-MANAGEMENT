@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { assessMaintenanceRisk } from "@/lib/analytics/maintenance";
 import { forecastOccupancy } from "@/lib/analytics/occupancy";
 import PredictiveInsightsPanel from "./predictive-insights-panel";
+import ForecastEvaluationPanel from "./forecast-evaluation-panel";
 
 // jsdom has no ResizeObserver and no layout; recharts' ResponsiveContainer needs both.
 // Direct globalThis assignments (not vi.stubGlobal) so afterEach's vi.unstubAllGlobals
@@ -279,6 +280,24 @@ describe("PredictiveInsightsPanel", () => {
     expect(summary.getByText("5 pp")).toBeTruthy();
     expect(screen.getByText(/^MAPE /).closest("details")?.open).toBe(false);
     expect(screen.queryByText("How we measure accuracy")).toBeNull();
+  });
+  it("lets Admin inspect saved days and open the evidence without counting missing values as zero", async () => {
+    const rows = [72, null, 83].map((actual, index) => {
+      const targetDate = "2026-09-0" + (index + 1);
+      return { id: targetDate, targetDate, windowStart: targetDate, generatedAt: targetDate + "T02:35:00+08:00",
+        actual, predicted: 76, baseline: 78, modelVersion: "occupancy-v1", unit: "%",
+        historicalObservations: 12, dataQuality: "medium", exclusion: actual == null ? "Actual unavailable" : null };
+    });
+    mockFetch({ "/api/analytics/evaluation": { data: { from: "2026-09-01", through: "2026-09-03", rows, databaseMode: "supabase" } } });
+    render(<ForecastEvaluationPanel command snapshotAt={null} />);
+    expect(await screen.findByText("83%")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Previous date" }));
+    expect(screen.getByText("—")).toBeTruthy();
+    expect(screen.queryByLabelText("Forecast accuracy summary")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "View daily evidence" }));
+    const records = within(screen.getByRole("dialog", { name: "Daily evidence" }));
+    expect(records.getByText("Actual unavailable")).toBeTruthy();
+    expect(records.getAllByRole("row")).toHaveLength(4);
   });
   it("refreshes predictions through the generate endpoint", async () => {
     const fetchMock = mockFetch({

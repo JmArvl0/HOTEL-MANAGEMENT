@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { ArrowRight, ChartNoAxesCombined, Download, RotateCcw } from "lucide-react";
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { ArrowRight, ChartNoAxesCombined, ChevronLeft, ChevronRight, Download, RotateCcw, Table2 } from "lucide-react";
+import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { BASELINE_VERSION, MIN_MATCHED_PAIRS, scoreForecasts, type EvaluationMetric, type EvaluationRow } from "@/lib/analytics/evaluation";
 import { FORECAST_LEADS } from "@/lib/analytics/occupancy";
 import { shiftDate } from "@/lib/analytics/types";
+import { Modal, ModalCloseButton } from "@/components/ui/Modal";
 import { ForecastCard } from "./forecast-workspace";
 import styles from "./forecast-evaluation-panel.module.css";
 import workspace from "./forecast-workspace.module.css";
@@ -108,11 +109,28 @@ export function ForecastAccuracyPreview({ metric, description, snapshotAt, inven
   </ForecastCard>;
 }
 
-export default function ForecastEvaluationPanel({ snapshotAt, reportRange, initialMetric = "occupancy", initialItem, action }: {
+function EvidenceRecords({ command, count, children }: { command: boolean; count: number; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  if (!command) return <details className={styles.details}>
+    <summary>Forecast records <span>{count}</span></summary>{children}
+  </details>;
+  return <>
+    <button type="button" className="btn btn-soft" onClick={() => setOpen(true)} aria-haspopup="dialog">
+      <Table2 size={16} aria-hidden />View daily evidence
+    </button>
+    {open && <Modal isOpen title="Daily evidence" onClose={() => setOpen(false)} size="xl" footer={<ModalCloseButton>Done</ModalCloseButton>}>
+      <div className={styles.evidence}>{children}</div>
+    </Modal>}
+  </>;
+}
+
+export default function ForecastEvaluationPanel({ snapshotAt, reportRange, initialMetric = "occupancy", initialItem, action, command = false }: {
+  command?: boolean;
   action?: ReactNode;
   snapshotAt: string | null; reportRange?: { from: string; through: string }; initialMetric?: EvaluationMetric; initialItem?: string;
 }) {
   const filterId = useId();
+  const [selectedDay, selectDay] = useState("");
   const [metric, setMetric] = useState<EvaluationMetric>(initialMetric);
   const [lead, setLead] = useState<number>(1);
   const [period, setPeriod] = useState("30");
@@ -150,8 +168,13 @@ export default function ForecastEvaluationPanel({ snapshotAt, reportRange, initi
     }
   }
 
+  const standalone = command || !!reportRange;
+  const selected = rows.find(row => row.targetDate === selectedDay) ?? rows.at(-1);
+  const dayIndex = selected ? rows.indexOf(selected) : -1;
   return (
-    <article className={`${styles.panel} insights-tabpanel`} role={reportRange ? "region" : "tabpanel"} id="forecast-panel-evaluation" aria-label={reportRange ? "Forecast Accuracy" : undefined} aria-labelledby={reportRange ? undefined : "forecast-tab-evaluation"} tabIndex={0}>
+    <article className={`${styles.panel} insights-tabpanel`} data-command={command || undefined}
+      role={standalone ? "region" : "tabpanel"} id="forecast-panel-evaluation"
+      aria-label={standalone ? "Forecast Accuracy" : undefined} aria-labelledby={standalone ? undefined : "forecast-tab-evaluation"} tabIndex={0}>
       <header className={styles.header}>
         <h3>Forecast Accuracy</h3>
         {action}
@@ -186,10 +209,13 @@ export default function ForecastEvaluationPanel({ snapshotAt, reportRange, initi
           <p>{data.databaseMode === "demo" ? "The sample has no saved forecast batches or timestamped actuals. Accuracy and 7-day baseline errors can’t be measured." : "Daily snapshots build the comparison as target dates close. Choose a wider period or check back after a forecast has elapsed."}</p>
         </div>
       ) : <>
+        <div className={command ? styles.comparison : undefined}>
+        <div className={command ? styles.verdict : undefined}>
         <p className={styles.scope}>{fmtDay(data.from)}–{fmtDay(data.through)} · {metric === "inventory" ? currentMetric.horizon : `${lead} ${lead === 1 ? "day" : "days"} ahead`} · Manila time · {activeModel}</p>
         <div className={styles.answer} role="status">
           <strong>{enoughEvidence ? closer : "Still collecting comparable results"}</strong>
-          <p>{scores.modelObservations} of {rows.length} saved forecasts have an actual and an estimate. {scores.observations} also have the baseline.</p>
+          <p>{command ? `${scores.observations} matched results from ${rows.length} forecasts.` :
+            `${scores.modelObservations} of ${rows.length} saved forecasts have an actual and an estimate. ${scores.observations} also have the baseline.`}</p>
           <p>{enoughEvidence
             ? "A smaller average error means a closer forecast."
             : `A head-to-head score requires at least ${MIN_MATCHED_PAIRS} matched forecasts.`}</p>
@@ -206,8 +232,9 @@ export default function ForecastEvaluationPanel({ snapshotAt, reportRange, initi
           <p className={styles.note}>Average difference from what happened{metric === "occupancy" ? " · pp means percentage points" : ""}.</p>
         </>}
 
+        </div>
         <figure className={styles.figure} aria-label={`${currentMetric.label}, actual vs predicted vs baseline`}>
-          <figcaption><strong>What happened compared with the forecasts</strong><span>{metric === "inventory" ? `${unit} per three-day window` : unit === "%" ? "Occupancy (%)" : "Measured labor hours"}</span></figcaption>
+          <figcaption><strong>{command ? "Actual vs forecast" : "What happened compared with the forecasts"}</strong><span>{metric === "inventory" ? `${unit} per three-day window` : unit === "%" ? "Occupancy (%)" : "Measured labor hours"}</span></figcaption>
           <ul className={styles.legend} aria-label="Chart series">
             {SERIES.map(series => <li key={series.key}><i data-series={series.key} aria-hidden="true" />{series.label}</li>)}
           </ul>
@@ -215,6 +242,7 @@ export default function ForecastEvaluationPanel({ snapshotAt, reportRange, initi
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartRows} margin={{ top: 10, right: 12, left: 0, bottom: 0 }} accessibilityLayer>
                 <CartesianGrid vertical={false} stroke="var(--fe-line)" />
+                {command && selected && <ReferenceLine x={selected.targetDate} stroke="var(--fe-muted)" strokeDasharray="3 4" />}
                 <XAxis dataKey="targetDate" tickFormatter={fmtDay} minTickGap={35} tick={{ fill: "var(--fe-muted)", fontSize: 12 }} tickLine={false} axisLine={false} />
                 <YAxis tick={{ fill: "var(--fe-muted)", fontSize: 12 }} tickLine={false} axisLine={false} width={38} domain={metric === "occupancy" ? [0, 100] : [0, "auto"]} />
                 <Tooltip labelFormatter={fmtDay} formatter={(value: number) => fmt(value, unit)} contentStyle={{ background: "var(--fe-surface)", borderColor: "var(--fe-line)", color: "var(--fe-ink)" }} />
@@ -223,10 +251,20 @@ export default function ForecastEvaluationPanel({ snapshotAt, reportRange, initi
               </LineChart>
             </ResponsiveContainer>
           </div>
+          {command && selected && <div className={styles.day}>
+            <div className={styles.dayControls}>
+              <button type="button" className="btn btn-soft" disabled={dayIndex === 0} aria-label="Previous date" onClick={() => selectDay(rows[dayIndex - 1].targetDate)}><ChevronLeft size={17} aria-hidden /></button>
+              <b>{metric === "inventory" && `${fmtDay(selected.windowStart)} – `}{fmtDay(selected.targetDate)}</b>
+              <button type="button" className="btn btn-soft" disabled={dayIndex === rows.length - 1} aria-label="Next date" onClick={() => selectDay(rows[dayIndex + 1].targetDate)}><ChevronRight size={17} aria-hidden /></button>
+            </div>
+            <dl aria-live="polite" aria-atomic="true">
+              {SERIES.map(series => <div key={series.key}><dt>{series.label}</dt><dd>{fmt(selected[series.key], unit)}</dd></div>)}
+            </dl>
+          </div>}
         </figure>
+        </div>
 
-        <details className={styles.details}>
-          <summary>Forecast records <span>{rows.length}</span></summary>
+        <EvidenceRecords command={command} count={rows.length}>
           <p className={styles.note}>Last saved forecast batch {snapshotAt ? stamp.format(new Date(snapshotAt)) : "unavailable"} · Latest matched actual {latestActual ? stamp.format(new Date(latestActual)) : "unavailable"} · Manila time</p>
           {enoughEvidence && <p className={styles.scope}>MAPE {fmt(scores.percentageError, "%")} · {scores.percentageObservations} nonzero results · {scores.zeroActuals} zero results</p>}
           <div className={styles.tableScroll} tabIndex={0} role="region" aria-label="Forecast comparison records">
@@ -239,7 +277,7 @@ export default function ForecastEvaluationPanel({ snapshotAt, reportRange, initi
               </tr>)}</tbody>
             </table>
           </div>
-        </details>
+        </EvidenceRecords>
       </>}
     </article>
   );

@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { services, diagnostic } from "./pulse/services";
 import { reminderResult } from "./pulse/automations";
 import { SystemHealthView } from "./admin-dashboard-client";
@@ -68,24 +68,30 @@ afterEach(cleanup);
 
 describe("SystemHealthView", () => {
   const click = (name: RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+  const openLedger = () => click(/^Migration ledger$/);
+  const closeDialog = () => fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", {name: "Done"}));
   it("filters the eight services and updates selected evidence without refetching", () => {
     const refresh = vi.fn();
     render(<SystemHealthView data={health()} onRefresh={refresh} />);
     expect(screen.getByRole("heading", { name: "System health" })).toBeTruthy();
     expect(screen.getByText(/Last checked ·/)).toBeTruthy();
     expect(screen.getByText(/Updates every minute while visible/)).toBeTruthy();
-    expect(document.querySelectorAll(".hp-choices button")).toHaveLength(8);
+    expect(document.querySelectorAll(".hp-tiles .hp-service")).toHaveLength(8);
     expect(document.querySelectorAll(".mod-kpi")).toHaveLength(4);
+    expect(within(screen.getByRole("region", { name: "Guest experience" })).getAllByRole("button")).toHaveLength(4);
+    expect(within(screen.getByRole("region", { name: "Infrastructure" })).getAllByRole("button")).toHaveLength(4);
     click(/Healthy/);
     click(/^Database/);
     expect(screen.getByText("142 ms")).toBeTruthy();
     expect(screen.getByText("Pending approvals").nextElementSibling?.textContent).toBe("2");
+    closeDialog();
     click(/^Xendit sandbox/);
     expect(screen.getByText("/api/webhooks/xendit")).toBeTruthy();
+    closeDialog();
     click(/^Critical/);
     expect(screen.getByText("No services in this group")).toBeTruthy();
     click(/Show all/);
-    expect(document.querySelectorAll(".hp-choices button")).toHaveLength(8);
+    expect(document.querySelectorAll(".hp-tiles .hp-service")).toHaveLength(8);
     expect(refresh).not.toHaveBeenCalled();
   });
 
@@ -94,10 +100,13 @@ describe("SystemHealthView", () => {
     click(/^Deployment/);
     expect(screen.getByText("production · main · abc1234")).toBeTruthy();
     expect(screen.getByText("preview · def5678 · building")).toBeTruthy();
+    closeDialog();
     click(/^Public domain/);
     expect(screen.getByText("Not connected")).toBeTruthy();
+    closeDialog();
     click(/^Room photos/);
     expect(screen.getByText("room-photos")).toBeTruthy();
+    closeDialog();
     click(/^Application/);
     expect(screen.getByText("1.0.0")).toBeTruthy();
   });
@@ -115,6 +124,7 @@ describe("SystemHealthView", () => {
   it("reports missing configuration and links to security without claiming delivery", () => {
     const goSection = vi.fn();
     render(<SystemHealthView data={health({ email: { status:"not_configured" }, gateway: { xenditConfigured: false } })} onRefresh={vi.fn()} goSection={goSection} />);
+    click(/^Email delivery/);
     expect(screen.getByText("SMTP").nextElementSibling?.textContent).toBe("Not configured");
     expect(screen.getByRole("button", {name:/Test connection/}).hasAttribute("disabled")).toBe(true);
     click(/Open security/);
@@ -130,10 +140,13 @@ describe("SystemHealthView", () => {
       activity: { lastAuditAt: null, pendingApprovals: null, auditEvents24h: null }, recentProbes: null,
     })} onRefresh={vi.fn()} />);
     expect(screen.getByRole("alert").textContent).toContain("Database unreachable");
+    click(/^Database/);
     expect(screen.getByText("Pending approvals").nextElementSibling?.textContent).toBe("Unknown");
-    expect(screen.getByText(/Comparison unavailable/)).toBeTruthy();
+    click(/^Review audit trail$/);
+    fireEvent.click(screen.getByRole("tab", {name:"Migrations"}));
+    expect(within(screen.getByRole("dialog")).getByText(/Comparison unavailable/)).toBeTruthy();
     expect(screen.queryByText(/View pending files/)).toBeNull();
-    fireEvent.click(screen.getByRole("tab", {name:/Audit Trail/}));
+    fireEvent.click(screen.getByRole("tab", {name:/Audit trail/}));
     expect(screen.getByText("Audit history unavailable")).toBeTruthy();
     expect(screen.getByText(/Count unavailable/)).toBeTruthy();
   });
@@ -197,6 +210,7 @@ describe("SystemHealthView", () => {
   it("shows both sides of drift and keeps pending files read-only", () => {
     render(<SystemHealthView data={health({ migrations: { ...health().migrations, status:"remote_behind",
       pending:[{version:"20260925010000",name:"local_change",appliedAt:null}], remoteOnly:[health().migrations.applied[0]] } })} onRefresh={vi.fn()}/>);
+    openLedger();
     click(/^Pending$/);
     expect(screen.getByText("local change")).toBeTruthy();
     click(/^Differences$/);
@@ -209,6 +223,7 @@ describe("SystemHealthView", () => {
 
   it("keeps the migration search on the shared input without a toolbar card", () => {
     render(<SystemHealthView data={health()} onRefresh={() => {}} />);
+    openLedger();
     const search = screen.getByLabelText("Search migrations");
     // Shared HavenSearchInput; no bordered toolbar wrapper around it (D-026).
     expect(search.closest(".haven-data-toolbar,.reservation-filters,.table-tools")).toBeNull();
@@ -216,6 +231,7 @@ describe("SystemHealthView", () => {
 
   it("renders the migration ledger rows with dates and the applied count", () => {
     render(<SystemHealthView data={health()} onRefresh={() => {}} />);
+    openLedger();
     expect(migrationRows()).toHaveLength(2);
     expect(screen.getByText("system health ledger")).toBeTruthy();
     expect(screen.getByText("2 applied · 2 local")).toBeTruthy();
@@ -227,7 +243,7 @@ describe("SystemHealthView", () => {
 
   it("names the actor behind each audit-trail action", () => {
     render(<SystemHealthView data={health()} onRefresh={() => {}} />);
-    fireEvent.click(screen.getByRole("tab", { name: /Audit Trail/ }));
+    click(/^Audit trail$/);
     expect(screen.getByRole("columnheader", { name: "By" })).toBeTruthy();
     expect(screen.getByText("Ada (System Administrator)")).toBeTruthy();
   });
@@ -246,6 +262,7 @@ describe("SystemHealthView", () => {
   it("searches the migration ledger without refetching", async () => {
     const onRefresh = vi.fn();
     render(<SystemHealthView data={health()} onRefresh={onRefresh} />);
+    openLedger();
     fireEvent.change(screen.getByLabelText("Search migrations"), { target: { value: "stay_extension" } });
     // HavenSearchInput debounces — wait for the filtered rows.
     await waitFor(() => expect(migrationRows()).toHaveLength(1));
@@ -257,25 +274,32 @@ describe("SystemHealthView", () => {
   it("switches ledger tabs without triggering a probe refetch", () => {
     const onRefresh = vi.fn();
     render(<SystemHealthView data={health()} onRefresh={onRefresh} />);
-    fireEvent.click(screen.getByRole("tab", { name: /Audit Trail/ }));
+    openLedger();
+    fireEvent.click(screen.getByRole("tab", { name: "Audit trail" }));
     expect(screen.getByText("security policy updated")).toBeTruthy();
     expect(screen.getByText(/37 in the last 24 hours/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("tab", { name: /Payment Configuration/ }));
+    closeDialog();
+    click(/^Payment configuration$/);
     expect(screen.getByText(/Refresh checks to verify payment/)).toBeTruthy();
     expect(onRefresh).not.toHaveBeenCalled();
   });
 
-  it("supports arrow-key tab navigation", () => {
-    render(<SystemHealthView data={health()} onRefresh={() => {}} />);
-    const list = screen.getByRole("tablist", { name: "System health ledgers" });
-    // Ledger tab styling is ledger-scoped, detached from the table card.
-    expect(list.classList.contains("system-health-tablist")).toBe(true);
-    fireEvent.keyDown(list, { key: "ArrowRight" });
-    const paymentTab = screen.getByRole("tab", { name: /Payment Configuration/ });
-    expect(paymentTab.getAttribute("aria-selected")).toBe("true");
-    expect(paymentTab.classList.contains("active")).toBe(true);
-    fireEvent.keyDown(list, { key: "End" });
-    expect(screen.getByRole("tab", { name: /Audit Trail/ }).getAttribute("aria-selected")).toBe("true");
+  it("navigates tools and ledger tabs by keyboard", () => {
+    render(<SystemHealthView data={health()} onRefresh={vi.fn()} />);
+    const first = screen.getByRole("button", { name: "Migration ledger" });
+    first.focus();
+    fireEvent.keyDown(first, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Payment configuration" }));
+    fireEvent.keyDown(document.activeElement!, { key: "Home" });
+    expect(document.activeElement).toBe(first);
+    openLedger();
+    const migrations = screen.getByRole("tab", {name:"Migrations"});
+    fireEvent.keyDown(migrations, { key: "ArrowRight" });
+    const audit = screen.getByRole("tab", { name: "Audit trail" });
+    expect(audit.getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(audit);
+    fireEvent.keyDown(audit, { key: "Home" });
+    expect(migrations.getAttribute("aria-selected")).toBe("true");
   });
 
   it("uses native design-system classes with zero Tailwind utilities", () => {
@@ -295,6 +319,7 @@ describe("SystemHealthView", () => {
 
   it("renders migration versions as monospace code, not bold body text", () => {
     render(<SystemHealthView data={health()} onRefresh={() => {}} />);
+    openLedger();
     const cell = screen.getByText("20260924010000");
     expect(cell.tagName).toBe("CODE");
     expect(cell.classList.contains("version-code")).toBe(true);
@@ -302,6 +327,7 @@ describe("SystemHealthView", () => {
 
   it("pairs the ledger search with a live count in a transparent row", () => {
     render(<SystemHealthView data={health()} onRefresh={() => {}} />);
+    openLedger();
     const row = document.querySelector(".system-health-searchrow")!;
     expect(row.textContent).toMatch(/2 of 2 shown/);
     expect(screen.getByLabelText("Search migrations").closest(".system-health-searchrow")).toBe(row);
@@ -309,6 +335,7 @@ describe("SystemHealthView", () => {
 
   it("keeps pagination on the shared TablePagination primitive", () => {
     render(<SystemHealthView data={health()} onRefresh={() => {}} />);
+    openLedger();
     expect(document.querySelector(".table-pagination")).toBeTruthy();
     expect(document.querySelector(".sys-pagination-btn")).toBeNull();
   });
@@ -328,14 +355,15 @@ describe("SystemHealthView", () => {
     expect(searchRule).not.toMatch(/background|border|box-shadow|padding/);
   });
 
-  it("keeps ledger tabs detached from the content card", () => {
+  it("opens ledger evidence on demand and keeps both tab panels mounted", () => {
     render(<SystemHealthView data={health()} onRefresh={() => {}} />);
-    const ledger = document.querySelector(".system-health-ledger")!;
-    const tabs = ledger.querySelector(".system-health-ledger-tabs")!;
+    expect(screen.queryByRole("dialog")).toBeNull();
+    openLedger();
+    const ledger = screen.getByRole("region", { name: "System health ledger" });
     const content = ledger.querySelector(".system-health-ledger-content")!;
-    expect(tabs.querySelector('[role="tablist"]')).toBeTruthy();
+    expect(within(ledger).getByRole("tablist", { name: "System health ledgers" })).toBeTruthy();
     expect(content.querySelector("#sys-panel-migrations")).toBeTruthy();
-    expect(content.querySelector("#sys-panel-payment")).toBeTruthy();
+    expect(content.querySelector("#sys-panel-payment")).toBeNull();
     expect(content.querySelector("#sys-panel-audit")).toBeTruthy();
     // Tables use fixed layout to fit the grid column, so they must not sit in
     // .table-scroll — its global `table{min-width:560px}` floor (responsive.css)
@@ -366,16 +394,19 @@ describe("SystemHealthView", () => {
       .toContain(".sec-panel .panel-heading h3");
   });
 
-  it("reserves paid for genuine payment states", () => {
+  it("shows checkout readiness separately from changes to the selected preview", () => {
     render(<SystemHealthView data={health({
       payments: {
         status: "Active", configuredBy: "Owner", lastUpdated: "2026-09-24T08:30:00.000Z", depositMethod: "xendit", version: 2,
       },
     })} onRefresh={() => {}} />);
-    fireEvent.click(screen.getByRole("tab", { name: /Payment Configuration/ }));
-    const paidBadges = Array.from(document.querySelectorAll("#sys-panel-payment .panel-heading .haven-status"));
-    expect(paidBadges).toHaveLength(1);
-    expect(paidBadges[0].textContent).toBe("Active");
+    click(/^Payment configuration$/);
+    expect(screen.getByText("Guests can pay online now")).toBeTruthy();
+    click(/^When off$/);
+    expect(screen.getByText("Online checkout unavailable")).toBeTruthy();
+    expect(screen.getByText("Guests can pay online now")).toBeTruthy();
+    click(/^Back to services$/);
+    expect(screen.getByRole("group", { name: "System health tools" })).toBeTruthy();
   });
 
   it("lets an Admin switch the exclusive deposit method from Payment Configuration", async () => {
@@ -383,7 +414,7 @@ describe("SystemHealthView", () => {
     const notify = vi.fn();
     vi.stubGlobal("fetch", vi.fn(async (url: unknown) => {
       requests.push(String(url));
-      return { ok: true, json: async () => ({ data: { version: 3 } }) };
+      return Response.json({ data: { version: 3 } });
     }));
     try {
       render(<SystemHealthView data={health({
@@ -391,12 +422,13 @@ describe("SystemHealthView", () => {
           status: "Active", configuredBy: "Owner", lastUpdated: "2026-09-24T08:30:00.000Z", depositMethod: "xendit", version: 2,
         },
       })} onRefresh={() => {}} notify={notify} />);
-      fireEvent.click(screen.getByRole("tab", { name: /Payment Configuration/ }));
-      fireEvent.click(screen.getByRole("radio", { name: /Off/ }));
+      click(/^Payment configuration$/);
+      click(/^Turn off$/);
       fireEvent.change(screen.getByLabelText(/Reason for change/), { target: { value: "Guest demand for instant GCash." } });
-      fireEvent.click(screen.getByRole("button", { name: /Switch deposit method/ }));
-      await vi.waitFor(() => expect(notify).toHaveBeenCalledWith(expect.stringMatching(/Deposit method switched/)));
-      expect(requests).toContain("/api/admin/deposit-method");
+      expect(requests).toEqual([]);
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Turn off" }));
+      await waitFor(() => expect(notify).toHaveBeenCalledWith(expect.stringMatching(/Online payment is off/)));
+      expect(requests).toEqual(["/api/admin/deposit-method"]);
     } finally {
       vi.unstubAllGlobals();
     }
@@ -405,16 +437,69 @@ describe("SystemHealthView", () => {
   it("wraps pending filenames instead of truncating them", () => {
     const css = readFileSync(resolve(process.cwd(), "components/admin/system-health.css"), "utf8");
     const rule = css.match(/\.sys-pending-file\{[^}]*\}/)![0];
-    expect(rule).toMatch(/line-clamp/);
-    expect(rule).not.toMatch(/text-overflow/);
+    expect(rule).toMatch(/overflow-wrap:anywhere/);
+    expect(rule).not.toMatch(/text-overflow|line-clamp/);
   });
 
 
   it("distinguishes an empty audit trail from an unavailable payment configuration", () => {
     render(<SystemHealthView data={health({recentProbes:[]})} onRefresh={vi.fn()}/>);
-    fireEvent.click(screen.getByRole("tab",{name:/Audit Trail/}));
+    click(/^Audit trail$/);
     expect(screen.getByText("No audit events yet")).toBeTruthy();
-    fireEvent.click(screen.getByRole("tab",{name:/Payment Configuration/}));
+    closeDialog();
+    click(/^Payment configuration$/);
     expect(screen.getByText(/Refresh checks to verify payment/)).toBeTruthy();
+  });
+
+  it("opens the payment destination requested from policies once the first snapshot arrives", () => {
+    const onPaymentsOpened = vi.fn();
+    const props = { openPayments:true, onPaymentsOpened, onRefresh:vi.fn() };
+    const { rerender } = render(<SystemHealthView {...props} />);
+    expect(onPaymentsOpened).not.toHaveBeenCalled();
+    const data = health({ payments: {
+      status:"Inactive", configuredBy:"Admin", lastUpdated:null, depositMethod:"off", version:4,
+    } });
+    rerender(<SystemHealthView {...props} data={data} />);
+    expect(onPaymentsOpened).toHaveBeenCalledOnce();
+    rerender(<SystemHealthView {...props} data={data} openPayments={false} />);
+    expect(screen.getByRole("button", { name:"Turn on" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name:"Change history" })).toBeNull();
+    rerender(<SystemHealthView {...props} data={data} openPayments={false} stale />);
+    expect(screen.queryByRole("button", { name:"Turn on" })).toBeNull();
+    expect(screen.getByRole("alert").textContent).toContain("Refresh checks");
+  });
+
+  it("keeps the open service in view when a new check changes its severity", () => {
+    const previous = health();
+    const { rerender } = render(<SystemHealthView data={previous} onRefresh={vi.fn()} />);
+    click(/^Unknown/);
+    click(/^Email delivery/);
+    expect(screen.getByRole("dialog").textContent).toContain("Unverified");
+    const next = health({ email:{ status:"configured", connection:{
+      kind:"connection", result:"passed", at:previous.db.checkedAt,
+    } } });
+    rerender(<SystemHealthView data={next} onRefresh={vi.fn()} />);
+    expect(screen.getByRole("dialog").textContent).toContain("Test passed");
+    closeDialog();
+    expect(screen.queryByRole("button", { name:/^Email delivery/ })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Show all" }));
+    click(/^Show all$/);
+    expect(screen.getByRole("button", { name:/^Email delivery.*Test passed/ })).toBeTruthy();
+  });
+
+  it("blocks confirmation if a reminder cooldown starts while the prompt is open", () => {
+    const { rerender } = render(<SystemHealthView data={health()} onRefresh={vi.fn()} />);
+    click(/^Run Guest reminders/);
+    const data = health({ automations:[{...health().automations![0], cooldownUntil:"2026-09-24T09:00:00Z"}] });
+    rerender(<SystemHealthView data={data} onRefresh={vi.fn()} />);
+    expect(screen.getByRole("button", { name:"Confirm run" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("alert").textContent).toContain("Conditions changed");
+  });
+
+  it("opens the permitted integration destination from Services", () => {
+    const goSection = vi.fn();
+    render(<SystemHealthView data={health()} goSection={goSection} onRefresh={vi.fn()} />);
+    click(/^Integration status$/);
+    expect(goSection).toHaveBeenCalledWith("integration_status");
   });
 });

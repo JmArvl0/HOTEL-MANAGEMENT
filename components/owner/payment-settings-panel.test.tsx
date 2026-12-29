@@ -57,3 +57,41 @@ it("explains a refused switch and stays open", async () => {
   expect((await dialog.findByRole("alert")).textContent).toContain("Someone else changed this setting");
   expect(notify).not.toHaveBeenCalled();
 });
+
+it("keeps guest previews separate from the live switch and opens the Owner history", async () => {
+  state = { ...current, trail: [{ id: 1, action: "admin_update_deposit_method", created_at: "2026-12-22T03:40:00Z", actorName: "Owner", reason: "Checkout verified" }] };
+  render(<PaymentSettingsPanel notify={notify} />);
+  const preview = await screen.findByRole("region", { name: "Guest preview" });
+  expect(within(preview).getByText("Online checkout unavailable")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "When on" }));
+  expect(within(preview).getByText("Pay your deposit")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Room" }));
+  expect(within(preview).getByText("Book Room 304")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Change history" }));
+  expect(within(screen.getByRole("dialog")).getByText("Checkout verified")).toBeTruthy();
+  expect(patches()).toHaveLength(0);
+});
+
+const snapshot = { status: "Active", configuredBy: "Admin", lastUpdated: null, depositMethod: "xendit", version: 6 } as const;
+it("uses the Admin snapshot, keeps Owner history private and blocks an outdated confirmation", async () => {
+  const view = (version: number) => <PaymentSettingsPanel role="admin" payments={{ ...snapshot, version }} gateway={{ xenditConfigured: true }} />;
+  const { rerender } = render(view(6));
+  expect(screen.queryByRole("button", { name: "Change history" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Setup details" }));
+  expect(screen.getByText("/api/webhooks/xendit")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Done" }));
+  fireEvent.click(screen.getByRole("button", { name: "Turn off" }));
+  const dialog = within(screen.getByRole("dialog"));
+  fireEvent.change(dialog.getByRole("textbox"), { target: { value: "Prepare for maintenance" } });
+  rerender(view(7));
+  expect(dialog.getByRole("alert").textContent).toContain("Someone else changed this setting");
+  expect(dialog.getByRole<HTMLButtonElement>("button", { name: "Turn off" }).disabled).toBe(true);
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it("keeps enabling disabled when an Admin has no gateway result", () => {
+  render(<PaymentSettingsPanel role="admin" payments={{ ...snapshot, depositMethod: "off" }} gateway={undefined} />);
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Turn on" }).disabled).toBe(true);
+  expect(screen.getByText(/Xendit status is unavailable/)).toBeTruthy();
+  expect(fetch).not.toHaveBeenCalled();
+});
