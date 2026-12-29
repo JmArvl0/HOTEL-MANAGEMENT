@@ -2971,7 +2971,9 @@ deliberately removed; `docs/TRANSPORTATION_FUTURE_ENHANCEMENTS.md` records what 
   `transport_lines` remain readable. For hotel-operated rides, Front Desk confirms the available
   vehicle and its flat fare `(base_fare + booking_fee) × legs` at assignment. Fleet ride
   billing uses the latest applied PHP fare revision for each required leg.
-  Front Desk reviews the values in Pickup & Fleet and confirms the agreed fare. Migration
+  Since 2026-12-29 Fleet fares are information only: `FLEET_FARE_BILLING` (`lib/transportation-display.ts`)
+  is off, so Pickup & Fleet shows the fare without a folio button and the route refuses `confirmFare`,
+  until both accounting teams agree who collects. When on, Front Desk confirms the agreed fare there. Migration
   `20261120030000_confirmed_transportation_folio_fares.sql` posts positive confirmed fares once
   to the existing folio and recomputes its balance and available credit. Guests can see the item
   in their reservation's Folio tab. Accounting handles adjustments, later fare revisions, and

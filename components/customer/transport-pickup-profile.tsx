@@ -8,7 +8,7 @@ import { Camera, UserRound } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { RIDE_PREFERENCES } from "@/lib/fleet-safety";
 import { formatPeso } from "@/lib/format";
-import { FLEET_RIDE_STATUS_LABELS } from "@/lib/transportation-display";
+import { FLEET_FARE_BILLING, FLEET_RIDE_STATUS_LABELS } from "@/lib/transportation-display";
 import { ModalRows, SideTicket } from "@/components/ui/modal-parts";
 import "./transport-pickup-profile.css";
 
@@ -142,8 +142,8 @@ export function TransportPickupProfile({ requestId, requestVersion, staff = fals
                   <p>Fleet now reports {formatPeso(fleet.fare.quote.amountMinor / 100)}. Ask the Manager to review the difference.</p>}
               </> : fleet.fare.quote ? <>
                 <p>Fleet fare · {formatPeso(fleet.fare.quote.amountMinor / 100)}</p>
-                {fleet.fare.canPost ? <p>Confirm after agreeing the final fare with the guest.</p> : <p>Contact the Manager to review this fare.</p>}
-                {canPrepare && fleet.fare.canPost && <button type="button" className="btn btn-soft" disabled={busy}
+                {!FLEET_FARE_BILLING ? <p>For information only. Don’t charge the guest for this ride.</p> : fleet.fare.canPost ? <p>Confirm after agreeing the final fare with the guest.</p> : <p>Contact the Manager to review this fare.</p>}
+                {FLEET_FARE_BILLING && canPrepare && fleet.fare.canPost && <button type="button" className="btn btn-soft" disabled={busy}
                   onClick={() => act({ action: "confirmFare", revision: fleet.fare?.quote?.revision })}>
                   {fleet.fare.quote.amountMinor === 0 ? "Confirm no charge" : `Confirm ${formatPeso(fleet.fare.quote.amountMinor / 100)} on folio`}
                 </button>}

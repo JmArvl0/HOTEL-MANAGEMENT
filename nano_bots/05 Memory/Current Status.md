@@ -1,5 +1,11 @@
 # Current Status
 
+## Fleet fares are information only (2026-12-29)
+
+Branch `hide-fleet-fare-billing`, not merged or deployed, no migration. Fleet asked hotels not to charge from its
+fare until both accounting teams agree who collects. Front Desk still sees the fare; the folio button is hidden and
+the server refuses it. `FLEET_FARE_BILLING` in `lib/transportation-display.ts` turns it back on.
+
 ## Fleet joint test preparation (2026-12-29)
 
 [[2026-12-29 - Fleet Joint Test Preparation]] is on branch `fleet-joint-test`, not merged or deployed.

@@ -112,3 +112,9 @@ export type CustomerTransportationRequest = {
   version: number; created_at: string;
   reservation?: { confirmation_number: string | null; room_type: string; check_in: string; check_out: string } | null;
 };
+
+/**
+ * Fleet's fare is information only until both accounting teams agree who collects it
+ * (Fleet's reply, 2026-12-29). Turn on to let Front Desk post a Fleet fare to the folio again.
+ */
+export const FLEET_FARE_BILLING: boolean = false;

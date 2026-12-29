@@ -3,6 +3,7 @@ import { z } from "zod";
 import { fleetConfiguration, limitedJson } from "@/lib/fleet-contract";
 import { deliverFleetRequest } from "@/lib/fleet-delivery";
 import { guardPickupRequest, pickupJson } from "@/lib/transport-pickup-route";
+import { FLEET_FARE_BILLING } from "@/lib/transportation-display";
 import { fleetTrackingConfigured, renewFleetTracking } from "@/lib/fleet-tracking-renewal";
 import { revokeFleetTracking } from "@/lib/fleet-tracking-revocation";
 
@@ -54,6 +55,8 @@ export async function POST(request: Request, context: Context) {
   if (!parsed.success) return pickupJson({ error: "Invalid Fleet action." }, 400);
   const action = parsed.data;
   if (action.action === "confirmFare") {
+    // Also stops a page that was open before the button was hidden.
+    if (!FLEET_FARE_BILLING) return pickupJson({ error: "Fleet fares are for information only. Nothing was added to the folio." }, 409);
     const result = await guard.client.rpc("post_confirmed_fleet_fare", {
       p_request: id, p_actor: guard.actor, p_revision: action.revision,
     });
