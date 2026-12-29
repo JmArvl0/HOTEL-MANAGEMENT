@@ -1,3 +1,4 @@
+import { SlidingRail } from "@/components/ui/sliding-rail";
 import { useState } from "react";
 import { ActivityTimeline } from "@/components/activity/activity-timeline";
 import { useRecords } from "@/components/ui/use-records";
@@ -17,10 +18,10 @@ export function CommandActivity({ overview, openLog }: { overview: AdminOverview
   return <div className="ha-workspace">
     <div className="si-heading">
       <h2>Administrative activity</h2>
-      <div className="hc-tabs" role="group" aria-label="Activity period">
+      <SlidingRail active={period} role="group" aria-label="Activity period">
         {["24h", "7"].map(key => <button key={key} aria-pressed={period === key}
           onClick={() => setQuery({ ...activityDefaults, asOf, period: key })}>{key === "7" ? "7 days" : "24 hours"}</button>)}
-      </div>
+      </SlidingRail>
     </div>
     <div className="hc-split hc-history">
       {data ? <ActivityTimeline data={data} query={query} update={patch => setQuery(prev => ({ ...prev, ...patch }))} /> :

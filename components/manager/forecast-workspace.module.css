@@ -357,13 +357,7 @@
   display: block; font-size: 13px; line-height: 1.45; color: var(--forecast-secondary);
 }
 :global(.app-shell) .workspace .mast .freshness:global(.page-header-actions), .mast .freshness { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; width: auto; min-width: 0; max-width: 100%; }
-.tabs { display: flex; gap: 0 clamp(10px, 1.7cqi, 20px); flex-wrap: wrap; border-bottom: 1px solid var(--forecast-border); }
-.tabs button {
-  display: inline-flex; gap: 7px; align-items: center; background: none; margin-bottom: -1px;
-  min-height: 40px; border: 0; border-bottom: 2px solid transparent; padding: 0 2px;
-  color: var(--forecast-secondary); font: 550 14px var(--font-sans,system-ui); cursor: pointer;
-}
-.tabs button[aria-selected=true] { color: var(--st-text-primary); border-color: currentColor; }
+.workspace .tabs { max-width:100%; }
 .utilityBar { display: none; }
 .workspace :is(button,select,summary):focus-visible, .nights label:has(input:focus-visible) {
   outline: 2px solid var(--info-fg); outline-offset: 3px;
@@ -529,7 +523,6 @@
 .rail:empty { display: none; }
 @media (hover:hover) {
   .workspace .textButton:enabled:hover, .queue button:hover, .nights label:hover { border-color: var(--st-text-secondary); }
-  .tabs button:hover { color: var(--st-text-primary); }
 }
 @media (prefers-reduced-motion:no-preference) {
   .nights label,.queue button,.tabs button,.workspace .textButton { transition: background-color .14s, color .14s, border-color .14s; }
@@ -548,7 +541,7 @@
   .workspace .utilityBar { display: block; }
   .workspace .viewSwitcher { display: flex; align-items: center; gap: 10px; }
   .viewSwitcher select { flex: 1; min-width: 0; }
-  .tabs { display: none; }
+  .workspace .tabs { display: none; }
   .header { position: relative; }
   .header .period, .mast .freshness small { flex: 1 1 0; min-width: 0; }
   :global(.app-shell) .workspace .mast .freshness:global(.page-header-actions) { flex-wrap: nowrap; }

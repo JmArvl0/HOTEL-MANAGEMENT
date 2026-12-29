@@ -102,33 +102,6 @@
 }
 .manage-stay .crd-refund-status :is(p, dt, dd) { font-size: 14px; }
 .manage-stay .crd-refund-status h2 { margin: 0; font: 600 18px/1.35 var(--font-sans); }
-.manage-stay .crd-tabs {
-  display: flex;
-  gap: 8px 24px;
-  margin: 8px 0 18px;
-  border-bottom: 1px solid var(--cp-line-soft);
-}
-.manage-stay .crd-tabs button {
-  flex: none;
-  display: flex;
-  justify-content: center;
-  gap: 7px;
-  align-items: center;
-  min-height: 48px;
-  margin: 0 0 -1px;
-  padding: 10px 2px;
-  font: 550 14px/1.4 var(--font-sans);
-  text-transform: none;
-  letter-spacing: 0;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  color: var(--cp-muted);
-  background: transparent;
-  scroll-margin-top: 100px;
-}
-.manage-stay .crd-tabs button:hover { color: var(--cp-text); border-color: var(--cp-line); }
-.manage-stay .crd-tabs button.active { color: var(--cp-text); border-color: var(--cp-green); background: transparent; }
 .manage-stay .crd-panel[hidden] { display: none; }
 .customer-shell .manage-stay .crd-panel {
   background: var(--cp-panel);
@@ -210,8 +183,6 @@
 @container result (max-width: 620px) {
   .manage-stay .manage-nav a { font-size: 13px; gap: 4px; }
   .manage-stay .manage-nav { margin-bottom: 10px; }
-  .manage-stay .crd-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; }
-  .manage-stay .crd-tabs button { font-size: 13px; gap: 5px; }
   .manage-stay .manage-payment { width: 100%; }
   .manage-stay .result-room { gap: 10px 14px; }
   .manage-stay .result-room .stay-room-name { flex-basis: 105px; }
@@ -238,8 +209,8 @@
 @media (prefers-reduced-motion: no-preference) {
   .customer-shell .manage-stay .crd-panel:not([hidden]), .manage-stay details[open] .crd-policy-body { animation: stay-reveal 170ms ease-out; }
   .manage-stay .crd-folio-fill { animation: stay-paid 420ms cubic-bezier(.2,.7,.3,1); transition: transform 240ms ease-out; }
-  .manage-stay :is(.btn, .booking-reference button, .crd-tabs button) { transition: transform 140ms ease-out; }
-  .manage-stay :is(.btn, .booking-reference button, .crd-tabs button):active:not(:disabled) { transform: scale(.98); }
+  .manage-stay :is(.btn, .booking-reference button) { transition: transform 140ms ease-out; }
+  .manage-stay :is(.btn, .booking-reference button):active:not(:disabled) { transform: scale(.98); }
   @media (hover: hover) {
     .manage-stay .stay-thumbnail img { transition: transform 350ms ease-out; }
     .manage-stay .stay-thumbnail:hover img { transform: scale(1.04); }
@@ -250,8 +221,8 @@
 }
 @container result (max-width: 335px) {
   .manage-stay .manage-nav a { font-size: 12px; }
-  .manage-stay .crd-tabs button svg, .manage-stay .manage-nav a:last-child svg { display: none; }
+  .manage-stay .manage-nav a:last-child svg { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .customer-shell .manage-stay :is(.crd-panel, .customer-checkin-qr, .btn, .crd-tabs button, .crd-policy-card svg) { animation: none; transition: none; }
+  .customer-shell .manage-stay :is(.crd-panel, .customer-checkin-qr, .btn, .crd-policy-card svg) { animation: none; transition: none; }
 }

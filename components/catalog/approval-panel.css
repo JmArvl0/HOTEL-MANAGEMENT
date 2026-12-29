@@ -20,9 +20,4 @@
   .approval-row-actions:empty { display: none; }
   .approval-row-actions .table-action { flex: 1; justify-content: center; min-height: 44px; }
 }
-.approval-tabs { display: flex; gap: 6px; margin-bottom: 14px; border-bottom: 1px solid var(--st-border-color, var(--line)); }
-.approval-tabs button { min-height: 44px; padding: 0 14px; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; background: transparent; color: inherit; font: inherit; font-size: 17px; font-weight: 600; opacity: .8; cursor: pointer; }
-.approval-tabs button:hover { opacity: 1; }
-.approval-tabs button[aria-pressed="true"] { border-bottom-color: currentColor; opacity: 1; }
-.approval-tabs button:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
 .app-shell .approval-workspace .approval-row-actions .table-action { min-height: 44px; }

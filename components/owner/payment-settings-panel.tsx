@@ -1,5 +1,6 @@
 "use client";
 
+import { SlidingRail } from "@/components/ui/sliding-rail";
 import { useCallback, useState, type ReactNode } from "react";
 import { Ban, Check, CreditCard, FlaskConical, Power, TriangleAlert } from "lucide-react";
 import { XenditCheckout, XenditPaymentChoice } from "@/components/booking/xendit-checkout";
@@ -78,8 +79,8 @@ function OnlinePayment({ data, notice, reload, notify }: { data: Settings; notic
 
     <section className="si-box payment-view" aria-labelledby="payment-see">
       <header><h2 id="payment-see">What guests see</h2>
-        <div className="gv-pills" role="group" aria-label="Guest page">{["Choosing a room", "Paying"].map((name, index) => <button key={name} type="button" aria-pressed={step === index} onClick={() => setStep(index)}>{name}</button>)}</div>
-        <div className="hs-tabs payment-side" role="group" aria-label="Compare">{[true, false].map(value => <button key={String(value)} type="button" aria-pressed={shown === value} onClick={() => setSide(value)}>When {value ? "on" : "off"}</button>)}</div></header>
+        <SlidingRail active={String(step)} role="group" aria-label="Guest page">{["Choosing a room", "Paying"].map((name, index) => <button key={name} type="button" aria-pressed={step === index} onClick={() => setStep(index)}>{name}</button>)}</SlidingRail>
+        <SlidingRail active={String(shown)} className="payment-side" role="group" aria-label="Compare">{[true, false].map(value => <button key={String(value)} type="button" aria-pressed={shown === value} onClick={() => setSide(value)}>When {value ? "on" : "off"}</button>)}</SlidingRail></header>
       <div className="payment-pair" data-show={shown ? "on" : "off"}>{[true, false].map(value => <Phone key={String(value)} on={value} live={live === value}>{step ? <PayPage on={value} /> : <RoomPage on={value} />}</Phone>)}</div>
       <p className="payment-foot">Sample room and amounts. Buttons in the preview do nothing.</p>
     </section>

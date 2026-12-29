@@ -21,10 +21,6 @@
 .status dl div { display:flex;gap:5px;color:var(--owner-muted);font-size:11px;white-space:nowrap; }
 .status dd { margin:0;font-weight:550; }
 .period { display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:1px solid var(--owner-line);border-radius:8px;color:var(--owner-ink);font-size:12px;font-weight:650;white-space:nowrap; }
-.ownerWorkspace .tabs { display:flex;flex-wrap:nowrap;gap:4px;overflow-x:auto;padding:5px;border:1px solid var(--owner-line);border-radius:12px;background:var(--owner-surface);scrollbar-color:var(--owner-line) transparent; }
-.ownerWorkspace .tabs .tabButton { display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 14px;border:0;border-radius:8px;background:transparent;color:var(--owner-muted);font-size:12px;font-weight:650;white-space:nowrap; }
-.ownerWorkspace .tabs .tabButton:hover { background:var(--owner-soft);color:var(--owner-ink); }
-.ownerWorkspace .tabs .tabButton[aria-selected="true"] { background:var(--owner-green-soft);color:var(--owner-green);box-shadow:inset 0 -2px var(--owner-green); }
 .sectionHeader { display:flex;align-items:center;gap:13px;min-width:0;padding:7px 2px 0; }
 .sectionIcon { display:grid;flex:none;place-items:center;width:46px;height:46px;border:1px solid var(--owner-line);border-radius:11px;color:var(--owner-green);background:var(--owner-green-soft); }
 .sectionTitle { min-width:0; }
@@ -72,7 +68,6 @@
 .nightDetail dl div { display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--owner-line);font-size:12px; }
 .nightDetail dt { color:var(--owner-muted); }
 .nightDetail dd { margin:0;text-align:right;font-weight:700; }
-@media (min-width:1001px) { :global(.app-shell:not(.sidebar-collapsed)) .ownerWorkspace .tabs { display:flex; } }
 @container forecast (max-width: 1050px) { .hero { flex-wrap:wrap; }.heroRight { justify-content:space-between;width:100%; }.grid { grid-template-columns:minmax(0,1fr); } }
 @container forecast (max-width: 650px) { .hero { padding:17px 18px; }.heroRight { gap:12px;padding-top:12px;border-top:1px solid var(--owner-line); }.sectionHeader { flex-wrap:wrap; }.sectionActions { justify-content:space-between;width:100%;margin-left:59px; }.metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }.metrics > div { padding:13px 15px; }.metrics > div:nth-child(3) { grid-column:1/-1;border-left:0;border-top:1px solid var(--owner-line); }.outlook { padding:17px 12px 19px; }.scale { grid-template-columns:58px minmax(0,1fr) 35px;gap:8px; }.nights button { grid-template-columns:58px minmax(0,1fr) 35px;gap:8px; } }
 @container forecast (max-width: 420px) { .heroRight { display:grid;justify-content:start; }.nightDate { display:grid;gap:0; } }

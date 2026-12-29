@@ -1,5 +1,6 @@
 "use client";
 
+import { SlidingRail } from "@/components/ui/sliding-rail";
 import { useRef, useState } from "react";
 import { Activity, DoorOpen, LockKeyhole, RefreshCw, Server, ShieldCheck, Users } from "lucide-react";
 import { ModuleSummaryCards } from "@/components/manager/module-summary-cards";
@@ -69,9 +70,9 @@ export default function AdminOverview({ data, system, systemState, onNavigate, o
     <div className="si-box hc-split">
       <section className="hc-pad" aria-labelledby="hc-queue">
         <div className="si-heading"><h2 id="hc-queue">Review queue · {visible.length}</h2>
-          <div className="hc-tabs" role="group" aria-label="Review category">
+          <SlidingRail active={filter} role="group" aria-label="Review category">
             {Object.entries(filters).map(([key, label]) => <button key={key} aria-pressed={filter === key} onClick={() => choose(key)}>{label}</button>)}
-          </div>
+          </SlidingRail>
         </div>
         {visible.map(item => {
           const Icon = categoryIcon[item.category];

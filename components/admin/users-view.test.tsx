@@ -21,6 +21,7 @@ if (!window.matchMedia) {
 }
 
 const account = (overrides: Partial<RecordItem>) => ({
+  email: String(overrides.id) + "@sample.test",
   active: overrides.account_status !== "suspended",
   account_status: "active",
   recovery_required: false,
@@ -39,8 +40,10 @@ const rows = [
 function directory(records: RecordItem[]) {
   return { from(table: string) {
     let matches = table === "user_accounts" ? [...records] : [];
+    const sorts: { key: string; ascending: boolean }[] = [];
     const query = {
-      select: () => query, order: () => query,
+      select: () => query,
+      order(key: string, opts?: { ascending?: boolean }) { sorts.push({ key, ascending: opts?.ascending ?? true }); return query; },
       eq(key: string, value: unknown) { matches = matches.filter(r => r[key] === value); return query; },
       neq(key: string, value: unknown) { matches = matches.filter(r => r[key] !== value); return query; },
       not(key: string) { matches = matches.filter(r => r[key] != null); return query; },
@@ -51,21 +54,26 @@ function directory(records: RecordItem[]) {
           String(row[field] ?? "").toLowerCase().includes(term.slice(0,-2).toLowerCase())));
         return query;
       },
-      range(start: number, end: number) { return { data: matches.slice(start, end + 1), count: matches.length }; },
+      range(start: number, end: number) {
+        for (const { key, ascending } of sorts.reverse()) {
+          matches.sort((left, right) => (ascending ? 1 : -1) * String(left[key]).localeCompare(String(right[key])));
+        }
+        return { data: matches.slice(start, end + 1), count: matches.length };
+      },
       then(done: (value: unknown) => void) { done({ count: matches.length }); },
     };
     return query;
   } } as unknown as Parameters<typeof accessResponse>[1];
 }
-const tableRows = () => Array.from(document.querySelectorAll<HTMLButtonElement>(".si-entry"));
-const renderView = async (records = rows, scope: "admin" | "owner" = "admin") => {
+const tableRows = () => Array.from(document.querySelectorAll<HTMLButtonElement>(".ax-person"));
+const renderView = async (records = rows, scope: "admin" | "owner" = "admin", overrides: Partial<React.ComponentProps<typeof HavenAccess>> = {}) => {
   vi.stubGlobal("fetch", async (url: string) => {
     const request = new Request("http://localhost" + url);
     if (url.includes("&account=")) return Response.json({ data: [] });
     return accessResponse(request, directory(records), scope);
   });
-  render(<HavenAccess scope={scope} actorId="self" creating={false} setCreating={() => {}} />);
-  await screen.findByText("Accounts on record");
+  render(<HavenAccess scope={scope} actorId="self" creating={false} setCreating={() => {}} {...overrides} />);
+  await screen.findByRole("group", { name: "Accounts summary" });
 };
 // HavenSelect is a button + listbox (not a native select): open the trigger,
 // then click the option by its visible label.
@@ -85,6 +93,12 @@ const havenOptions = async (name: string) => {
   return labels;
 };
 
+const applyFilter = (label: string, value: string) => {
+  fireEvent.click(triggerFor("Filters"));
+  fireEvent.change(within(screen.getByRole("dialog")).getByLabelText("Filter by " + label), { target: { value } });
+  fireEvent.click(triggerFor("Apply filters"));
+};
+
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("Haven Access", () => {
@@ -94,7 +108,8 @@ describe("Haven Access", () => {
     expect(await havenOptions("Filter by role")).toEqual(
       ["All roles", "Owner", "System Administrator", "Manager", "Front Desk", "Housekeeping", "Maintenance", "Accounting", "Guest"],
     );
-    const departmentLabels = await havenOptions("Filter by department");
+    fireEvent.click(triggerFor("Filters"));
+    const departmentLabels = Array.from((screen.getByLabelText("Filter by department") as HTMLSelectElement).options, o => o.textContent);
     expect(departmentLabels).toEqual(
       ["All departments", "front desk", "housekeeping", "operations"],
     );
@@ -112,13 +127,15 @@ describe("Haven Access", () => {
 
   it("narrows by status and by recovery requirement", async () => {
     await renderView();
-    await chooseHaven("Filter by status", "Suspended");
+    applyFilter("status", "suspended");
     await waitFor(() => expect(tableRows()).toHaveLength(1));
     expect(within(tableRows()[0]).getByText("Dino Tan")).toBeTruthy();
 
-    await chooseHaven("Filter by status", "All statuses");
+    applyFilter("status", "");
+    await waitFor(() => expect(tableRows()).toHaveLength(4));
     // Suspended is Dino's state, so a pending password does not also list the account here.
-    await chooseHaven("Filter by recovery state", "Recovery required");
+    applyFilter("recovery state", "yes");
+    await screen.findByText("No accounts match these filters");
     await waitFor(() => expect(tableRows()).toHaveLength(0));
   });
 
@@ -147,17 +164,19 @@ describe("Haven Access", () => {
     await waitFor(() => expect(tableRows()).toHaveLength(0));
   });
 
-  it("renders summary cards that match the filter counts and drive the filters", async () => {
+  it("renders status controls that match the filter counts and drive the filters", async () => {
     await renderView();
     const summary = screen.getByRole("group", { name: "Accounts summary" });
     // Counts derive from the same predicates as the selects: 3 active, 1
     // suspended, 0 recovery-required, 3 staff among the 4 accounts.
-    expect(screen.getByText("Accounts on record").nextElementSibling?.textContent).toBe("4");
+    expect(within(summary).getByRole("button", { name: /All/ }).querySelector("b")?.textContent).toBe("4");
     expect(within(summary).getByRole("button", { name: /Active/ }).querySelector("b")?.textContent).toBe("3");
     const suspendedCard = within(summary).getByRole("button", { name: /Suspended/ });
     expect(suspendedCard.querySelector("b")?.textContent).toBe("1");
     expect(within(summary).getByRole("button", { name: /Recovery required/ }).querySelector("b")?.textContent).toBe("0");
-    expect(screen.getByText("Staff accounts").nextElementSibling?.textContent).toBe("3");
+    fireEvent.click(triggerFor("Filters"));
+    expect(screen.getByText("3 staff · 1 guest")).toBeTruthy();
+    fireEvent.click(triggerFor("Cancel"));
     // Card == filter: clicking Suspended applies the status filter.
     fireEvent.click(suspendedCard);
     expect(suspendedCard.getAttribute("aria-pressed")).toBe("true");
@@ -178,7 +197,7 @@ describe("Haven Access", () => {
   it("places search first in the toolbar, ahead of the filter selects", async () => {
     await renderView();
     const search = screen.getByLabelText("Search accounts");
-    const firstSelect = document.querySelector("#ax-filters .haven-select-trigger")!;
+    const firstSelect = triggerFor("Filter by role");
     expect(search.compareDocumentPosition(firstSelect) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -189,13 +208,15 @@ describe("Haven Access", () => {
     ];
     await renderView([...privileged, ...rows], "owner");
     expect(tableRows()).toHaveLength(2);
-    expect(screen.getByRole("button", { name: /Active.*Access enabled/ }).querySelector("b")?.textContent).toBe("1");
+    expect(screen.getByRole("button", { name: /^Active/ }).querySelector("b")?.textContent).toBe("1");
+    fireEvent.click(tableRows()[0]);
     expect(screen.getByText("Issue setup link")).toBeTruthy();
     expect(screen.queryByText("Change role")).toBeNull();
-    fireEvent.click(tableRows()[1]);
+    fireEvent.click(triggerFor("Next account"));
     expect(screen.getByText(/Owner access is protected/)).toBeTruthy();
     expect(screen.queryByText("Change status")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Active.*Access enabled/ }));
+    fireEvent.click(triggerFor("Done"));
+    fireEvent.click(screen.getByRole("button", { name: /^Active/ }));
     await waitFor(() => expect(tableRows()).toHaveLength(1));
     expect(tableRows()[0].textContent).toContain("Owner Two");
   });
@@ -206,15 +227,18 @@ describe("Haven Access", () => {
     expect(tableRows()).toHaveLength(5);
     fireEvent.click(within(screen.getByRole("navigation", { name: "accounts pagination" })).getAllByRole("button").at(-1)!);
     await waitFor(() => expect(tableRows()[0]?.textContent).toContain("Sixth"));
+    fireEvent.click(tableRows()[0]);
     expect(screen.getByText(/Only an Owner/)).toBeTruthy();
     expect(screen.queryByText("Reset access")).toBeNull();
-    await chooseHaven("Filter by department", "operations");
+    fireEvent.click(triggerFor("Done"));
+    applyFilter("department", "operations");
     await waitFor(() => expect(tableRows()[0]?.textContent).toContain("Dino"));
     expect(screen.queryByText("Issue setup link")).toBeNull();
   });
 
   it("loads history on request only and resets the panel when switching people", async () => {
     await renderView();
+    fireEvent.click(tableRows()[0]);
     const request = vi.spyOn(globalThis, "fetch");
     fireEvent.click(triggerFor("Permissions"));
     expect(screen.getByText("Room assignment")).toBeTruthy();
@@ -222,7 +246,7 @@ describe("Haven Access", () => {
     fireEvent.click(triggerFor("History"));
     expect(await screen.findByText("No account changes recorded.")).toBeTruthy();
     expect(request.mock.calls[0][0]).toContain("&account=u1");
-    fireEvent.click(tableRows()[1]);
+    fireEvent.click(triggerFor("Next account"));
     expect(triggerFor("Details").getAttribute("aria-pressed")).toBe("true");
     expect(screen.queryByText("No account changes recorded.")).toBeNull();
     fireEvent.click(triggerFor("History"));
@@ -250,6 +274,7 @@ describe("Haven Access", () => {
     } }));
     const get = globalThis.fetch;
     vi.stubGlobal("fetch", (url: string, init: RequestInit) => init.method === "POST" ? post(url, init) : get(url, init));
+    fireEvent.click(tableRows()[0]);
     fireEvent.click(screen.getByText("Reset access"));
     fireEvent.change(screen.getByLabelText("Reason for this change"), { target: { value: "Requested by recipient" } });
     fireEvent.click(screen.getByRole("button", { name: "Issue one-time link" }));
@@ -269,6 +294,7 @@ describe("Haven Access", () => {
       ? Response.json({ data: { recoveryUrl: "https://example.test/recover/sample", expiresAt: "2026-12-21T09:30:00Z" } }) : get(url, init));
     let copied = "";
     document.execCommand = vi.fn(() => { copied = (document.activeElement as HTMLTextAreaElement).value; return true; });
+    fireEvent.click(tableRows()[0]);
     fireEvent.click(screen.getByText("Reset access"));
     fireEvent.change(screen.getByLabelText("Reason for this change"), { target: { value: "Requested by recipient" } });
     fireEvent.click(screen.getByRole("button", { name: "Issue one-time link" }));
@@ -290,9 +316,15 @@ describe("Haven Access", () => {
       asked.push(url);
       return Promise.resolve(answer());
     });
+    fireEvent.click(tableRows()[0]);
     fireEvent.click(screen.getByText("Change status"));
     expect(asked).toEqual([]);
-    const choose = (value: string) => fireEvent.change(screen.getByLabelText("New status"), { target: { value } });
+    const choose = (value: string) => {
+      const control = screen.getByLabelText("New status");
+      fireEvent.focus(control);
+      fireEvent.input(control, { target: { value } });
+      fireEvent.change(control, { target: { value } });
+    };
     choose("suspended");
     const note = await screen.findByText("Settle this first");
     expect(note.parentElement!.textContent).toMatch(/cash drawer is still open since .*backup Manager for closing the day/);
@@ -301,6 +333,7 @@ describe("Haven Access", () => {
     // It informs; it never blocks a removal that cannot wait.
     expect((screen.getByRole("button", { name: "Suspend account" }) as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(screen.getByText("Cancel"));
+    fireEvent.click(triggerFor("Discard"));
 
     answer = () => Response.json({ error: "x" }, { status: 503 });
     fireEvent.click(screen.getByText("Change role"));
@@ -309,5 +342,68 @@ describe("Haven Access", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText(/1 unfinished task stays assigned to them/)).toBeTruthy();
     expect(screen.queryByText(/cash drawer|closing the day/)).toBeNull();
+  });
+
+  it("sorts across pages before slicing, resets paging and keeps the restricted scope", async () => {
+    const records = [...rows, account({ id: "u6", name: "Zoe", role: "owner" }), account({ id: "u5", name: "Emil", role: "admin" })];
+    await renderView(records);
+    fireEvent.click(triggerFor("Next page of accounts"));
+    await waitFor(() => expect(tableRows()[0]?.textContent).toContain("Zoe"));
+    fireEvent.click(triggerFor("Sort by account"));
+    await waitFor(() => expect(tableRows()).toHaveLength(5));
+    expect(tableRows()[0].textContent).toContain("Zoe");
+    expect(triggerFor("Sort by account").getAttribute("aria-description")).toBe("Descending");
+    fireEvent.click(triggerFor("Sort by role"));
+    await waitFor(() => expect(tableRows()[0]?.textContent).toContain("Emil"));
+    const response = await accessResponse(new Request("http://localhost/?sort=name&dir=desc"), directory(records), "owner");
+    const { data } = await response.json();
+    expect(data.rows.map((r: RecordItem) => r.id)).toEqual(["u6", "u5"]);
+    for (const bad of ["sort=auth_version", "dir=unknown"]) {
+      expect((await accessResponse(new Request("http://localhost/?" + bad), directory(records), "admin")).status).toBe(400);
+    }
+  });
+
+  it("compares permissions from the directory and from its selected profile", async () => {
+    const onCompare = vi.fn();
+    await renderView(rows, "admin", { onCompare });
+    fireEvent.click(triggerFor("Compare Guest permissions"));
+    expect(onCompare).toHaveBeenCalledWith("guest");
+    fireEvent.click(tableRows()[1]);
+    fireEvent.click(triggerFor("Permissions"));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Compare roles" }));
+    expect(onCompare).toHaveBeenLastCalledWith("housekeeping");
+  });
+
+  it("opens only the exact report target and suppresses protected task links", async () => {
+    await renderView(rows, "admin", { actorId: "u2", openAccount: { id: "u2", action: "recovery" } });
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByText("Ben Lim")).toBeTruthy();
+    expect(dialog.getByText(/Your account/)).toBeTruthy();
+    expect(dialog.queryByText("Issue one-time link")).toBeNull();
+    fireEvent.click(triggerFor("Done"));
+    cleanup();
+    await renderView(rows, "admin", { openAccount: { id: "missing", action: "status" } });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByText(/no longer in the results/)).toBeTruthy();
+  });
+
+  it("resolves report actions using fresh account information and returns to that profile", async () => {
+    await renderView(rows, "admin", { startWith: { q: rows[0].email as string }, openAccount: { id: "u1", action: "status" } });
+    expect(screen.getByLabelText("New status")).toBeTruthy();
+    fireEvent.click(triggerFor("Cancel"));
+    expect(within(screen.getByRole("dialog")).getByText("Ana Reyes")).toBeTruthy();
+    fireEvent.click(triggerFor("Done"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("exposes only assignable staff roles and keeps protected roles out of conversion", async () => {
+    await renderView();
+    fireEvent.click(tableRows()[2]);
+    fireEvent.click(triggerFor("Convert to staff"));
+    const role = screen.getByLabelText("New role") as HTMLSelectElement;
+    const values = Array.from(role.options, o => o.value).filter(Boolean);
+    expect(values.sort()).toEqual(["front_desk", "housekeeping", "maintenance", "manager"]);
+    fireEvent.change(role, { target: { value: "front_desk" } });
+    expect(within(screen.getByRole("dialog")).getByText("Room assignment")).toBeTruthy();
   });
 });

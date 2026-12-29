@@ -1,111 +1,225 @@
-import { useState, type ReactNode } from "react";
-import { CheckCircle2, CircleAlert, Monitor, Pencil, Smartphone, SquareSplitHorizontal } from "lucide-react";
-import { publicationChecks, websiteArea, websiteAreas } from "@/lib/website-publication";
-import { websiteContentChanges, type WebsiteContent, type WebsiteImage } from "@/lib/website-content";
+import { useState } from "react";
+import { ArrowUpRight, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Expand,
+  EyeOff, Globe, List, Monitor, Pencil, Send, Smartphone, SquareSplitHorizontal } from "lucide-react";
+import { ConfirmDialog, Modal, ModalCloseButton } from "@/components/ui/Modal";
+import { SlidingRail } from "@/components/ui/sliding-rail";
+import { HavenSelect } from "@/components/ui/haven-select";
+import { websiteArea, websiteAreas, type publicationChecks } from "@/lib/website-publication";
+import { websiteText, type websiteContentChanges, type WebsiteContent, type WebsiteImage } from "@/lib/website-content";
 import type { LocationHotel } from "@/lib/location-content";
 import type { PublicBookingInformation } from "@/lib/public-booking-information";
 import { HotelHero, HotelAmenities, HotelContact, HotelFaq } from "@/components/landing/hotel-information";
 import { hotelGalleryPhotos } from "@/lib/website-gallery";
-import { StudioPhoto } from "./studio-media";
+import { websitePhoto } from "@/lib/website-media";
 import { WebsiteFooter } from "@/components/landing/website-footer";
+import { StudioPhoto } from "./studio-media";
+import { Field, sectionLabels } from "./studio-controls";
+import "./studio-publication.css";
 
 type ContentProps = {
   draft: WebsiteContent; published: WebsiteContent; images: WebsiteImage[];
-  hotel: LocationHotel | null; edit: (area: number) => void;
+  hotel: LocationHotel | null; information: PublicBookingInformation | null; edit: (area: number) => void;
 };
 
-function GalleryPreview({content,images}: {content:WebsiteContent; images:WebsiteImage[]}) {
-  const photos = hotelGalleryPhotos(content,images,true);
-  return <div className="studio-gallery">
-    {photos.length === 0 && <p>No photos to display.</p>}
-    {photos.slice(0,3).map(item => <figure key={item.id}>
-      <StudioPhoto src={item.photo.src} alt={item.alt} width={420} height={220}/>
-      <figcaption>{item.label}</figcaption>
-    </figure>)}
-    {photos.length > 3 && <small>+ {photos.length - 3} more {photos.length === 4 ? "photo" : "photos"}</small>}
-    {photos[0]?.id === "pool" && <small>Editing the gallery replaces the demo collection with your selected photos.</small>}
+function PreviewWidth({ phone, resize }: {phone: boolean; resize: (mobile: boolean) => void}) {
+  return <SlidingRail className="haven-glide" active={String(phone)} role="group" aria-label="Preview width">
+    <button type="button" aria-pressed={!phone} aria-label="Desktop preview" title="Desktop" onClick={() => resize(false)}><Monitor size={16}/>Desktop</button>
+    <button type="button" aria-pressed={phone} aria-label="Mobile preview" title="Mobile" onClick={() => resize(true)}><Smartphone size={16}/>Mobile</button>
+  </SlidingRail>;
+}
+
+const nav = ["Welcome","Contact","Gallery","Dining","Explore","Guest guide","Policies","Social","Pages"];
+
+function GuestPage({ content, images, hotel, area, information, go, phone, editor, compare, dining }: {
+  content: WebsiteContent; images: WebsiteImage[]; hotel: LocationHotel | null; information: PublicBookingInformation | null;
+  area: number; go: (index:number) => void; phone?: boolean; editor?: boolean; compare?: boolean; dining?:boolean;
+}) {
+  const [zoom, setZoom] = useState<number | null>(null);
+  const { pageVisibility:visible, identity } = content;
+  const photos = hotelGalleryPhotos(content, images, true);
+  const hidden = [false, false, !visible.gallery, !visible.amenities, !visible.nearby, !visible.faq];
+  const props = {content, images, preview:true};
+  const hero = websitePhoto(content.media.heroImageKey, images, true);
+  const enlarged = zoom === -1 ? hero : photos[zoom ?? 0]?.photo;
+  const intro = area === 0 || area === 8;
+  const invalidHours = !content.dining.breakfastStart || !content.dining.breakfastEnd;
+  const deck = [
+    {index:2, label:"Stay", photo:photos[0]?.photo},
+    {index:3, label:"Dine", photo:photos.find(p => p.categories.includes("Dining"))?.photo},
+    {index:4, label:"Explore", photo:content.isDemo ? websitePhoto("rizal") : undefined},
+  ].filter(card => card.photo && !hidden[card.index]);
+  const link = (index:number) => <button type="button" key={index} aria-current={area === index ? "page" : undefined}
+    onClick={() => go(index)}>{nav[index]}</button>;
+  return <div className="hst-window" data-phone={!!phone}>
+    <div className="hst-page hotel-public">
+      <div className="hst-mast">
+        {compare ? <strong>{identity.name}</strong> : <>
+          <button className="hst-brand" type="button" onClick={() => go(0)}>{identity.name || "Welcome"}</button>
+          <nav aria-label="Preview navigation">{[2,3,4].filter(i => !hidden[i]).map(link)}</nav>
+          <button className="hst-contact" type="button" onClick={() => go(1)}>Contact<ArrowUpRight size={14}/></button>
+        </>}
+      </div>
+      {hidden[area] && <div className="hst-hidden"><EyeOff size={15}/>Hidden on the homepage
+        {editor && <button type="button" onClick={() => go(8)}>Review visibility</button>}</div>}
+      {intro && <>
+        <div className="hst-hero">
+          <HotelHero {...props}/>
+          {!compare && (editor || hero) && <button type="button" className="hst-hotspot" aria-label={editor ? "Edit Identity & hero" : "Enlarge main image"}
+            onClick={() => editor ? go(0) : setZoom(-1)}><span>{editor ? <Pencil size={16}/> : <Expand size={16}/>}</span></button>}
+        </div>
+        {visible.introduction && !editor && <p className="hst-intro">{websiteText(identity.introduction, content)}</p>}
+        {area === 0 && !compare && !!deck.length && <div className="hst-deck">
+          {deck.map(({index, label, photo}) => <button key={index} type="button" onClick={() => go(index)}>
+            <StudioPhoto width={300} height={180} src={photo!.src} alt=""/>
+            <span>{label}<ArrowUpRight size={15}/></span>
+          </button>)}
+        </div>}
+      </>}
+      {area === 1 && <div className="hst-contact-area" inert><HotelContact {...props} hotel={hotel}/></div>}
+      {area === 2 && <div className="hst-article">
+        <h2>Inside {identity.shortName}</h2>
+        {!photos.length && <p>No photos to display.</p>}
+        <div className="hst-photos">
+          {(editor ? photos.slice(0, 3) : photos).map((p, i) =>
+            <button type="button" key={p.id} onClick={() => setZoom(i)}>
+              <StudioPhoto src={p.photo.src} alt={p.alt} width={420} height={220}/><span>{p.label}</span>
+            </button>)}
+        </div>
+        {editor && photos.length > 3 && <button type="button" className="hst-more" onClick={() => setZoom(3)}>
+          View {photos.length - 3} more {photos.length === 4 ? "photo" : "photos"}<ChevronRight size={16}/></button>}
+        {editor && photos[0]?.id === "pool" && <small>Gallery edits replace the demo collection with your chosen photos.</small>}
+      </div>}
+      {(area === 3 || area === 5) && invalidHours && <p className="hst-hidden">Enter both breakfast times to preview this section.</p>}
+      {area === 3 && !invalidHours && <div className="hst-article" data-dining={dining} inert><HotelAmenities {...props}/></div>}
+      {area === 4 && <div className="hst-article">
+        <h2>{hotel?.status === "published" && hotel.nearby_title || "Nearby places"}</h2>
+        <p>{content.location.localGuide}</p>
+        {hotel?.status === "published" && (content.isDemo || !hotel.is_demo && hotel.verified_at) ?
+          <><p>{hotel.address}</p><h3>{hotel.directions_title}</h3><p>{hotel.directions_description}</p></> :
+          <p>Contact Front Desk for directions.</p>}
+      </div>}
+      {area === 5 && !invalidHours && <div className="hst-article">
+        {information ? <HotelFaq content={content} information={information}/> : <p>Booking information unavailable.</p>}
+      </div>}
+      {area === 6 && <div className="hst-article">
+        <h2>Privacy policy</h2><p>{content.legal.privacyDraft}</p>
+        <h2>Booking terms</h2><p>{content.legal.termsDraft}</p>
+      </div>}
+      {area === 7 && <div inert><WebsiteFooter content={content} hotel={hotel}/></div>}
+      {area === 8 && <div className="hst-article">
+        {(Object.keys(sectionLabels) as (keyof typeof sectionLabels)[]).map(key =>
+          <div key={key} className="hst-line">{sectionLabels[key]}<span>{visible[key] ? <Globe size={15}/> : <EyeOff size={15}/>}
+            {visible[key] ? " Visible" : " Hidden"}</span></div>)}
+      </div>}
+      {!compare && (!editor || area !== 0) && <div className="hst-links">
+        {editor && <button type="button" className="hst-jump" onClick={() => go(area)}><Pencil size={13}/>Edit {websiteAreas[area]}</button>}
+        {nav.map((_, i) => i !== area && i !== 8 && !hidden[i] && link(i))}
+      </div>}
+    </div>
+    {zoom !== null && enlarged && <Modal isOpen className="hst-modal" size="lg" title={zoom === -1 ? identity.name : photos[zoom].label}
+      onClose={() => setZoom(null)} footer={zoom >= 0 && photos.length > 1 && <>
+        <button className="btn btn-soft" aria-label="Previous image" onClick={() => setZoom((zoom + photos.length - 1) % photos.length)}><ChevronLeft size={17}/></button>
+        <span>{zoom + 1} / {photos.length}</span>
+        <button className="btn btn-soft" aria-label="Next image" onClick={() => setZoom((zoom + 1) % photos.length)}><ChevronRight size={17}/></button>
+      </>}>
+      <div className="hst-full"><StudioPhoto src={enlarged.src} alt={zoom === -1 ? enlarged.alt : photos[zoom].alt} width={960} height={680}/>
+        {zoom >= 0 && <p>{photos[zoom].caption}</p>}</div>
+    </Modal>}
   </div>;
 }
 
-export function StudioPreview({ draft, published, images, hotel, edit, area, information }: ContentProps & {
-  area: number; information: PublicBookingInformation | null;
+function Viewer({ draft, published, images, hotel, information, area, close, mobile }: ContentProps & {
+  area:number; close: () => void; mobile:boolean;
 }) {
-  const [phone,setPhone] = useState(false);
-  const [live,setLive] = useState(false);
-  const content = live ? published : draft;
-  const props = { content, images, preview:true };
-  function block(index: number, children: ReactNode) {
-    return <div className="studio-block" key={index}>
-      <div className="studio-screen" inert>{children}</div>
-      <button className="studio-hotspot" onClick={() => edit(index)} aria-label={"Edit " + websiteAreas[index]}>
-        <span><Pencil size={14}/>Edit {websiteAreas[index]}</span>
-      </button>
-    </div>;
-  }
-  const hidden = (area === 2 && !content.pageVisibility.gallery) || (area === 3 && !content.pageVisibility.amenities) ||
-    (area === 5 && !content.pageVisibility.faq);
-  return <aside className="si-box website-preview" aria-label="Guest preview">
-    <div className="studio-row">
-      <strong>Guest preview</strong>
-      <div className="studio-toggle" role="group" aria-label="Preview width">
-        <button aria-pressed={!phone} aria-label="Desktop preview" title="Desktop" onClick={() => setPhone(false)}><Monitor size={17}/></button>
-        <button aria-pressed={phone} aria-label="Mobile preview" title="Mobile" onClick={() => setPhone(true)}><Smartphone size={17}/></button>
+  const [live, toggle] = useState(false);
+  const [phone, resize] = useState(mobile);
+  const [section, choose] = useState(area);
+  return <Modal isOpen title="Website preview" className="hst-modal" size="xl" onClose={close}>
+    <div className="hst-stack">
+      <div className="hst-line">
+        <SlidingRail className="haven-glide" active={String(live)} role="group" aria-label="Preview version">
+          <button aria-pressed={!live} onClick={() => toggle(false)}>Draft</button>
+          <button aria-pressed={live} onClick={() => toggle(true)}>Published</button>
+        </SlidingRail>
+        <PreviewWidth {...{phone, resize}}/>
       </div>
+      <GuestPage content={live ? published : draft} area={section} go={choose} {...{images, hotel, information, phone}}/>
     </div>
-    <div className="studio-row studio-caption">
-      <small>{live ? "Published copy" : "Current edits"} · Section preview</small>
-      <button className="si-button" aria-pressed={live} onClick={() => setLive(!live)}><SquareSplitHorizontal size={15}/>{live ? "Show edits" : "Show published"}</button>
+  </Modal>;
+}
+
+export function StudioPreview(props: ContentProps & {area: number; dining:boolean; expanded:boolean; setExpanded:(open:boolean) => void}) {
+  const [phone, resize] = useState(false);
+  return <aside className="hst-card hst-preview" aria-label="Guest preview">
+    <div className="hst-line hst-device">
+      <PreviewWidth {...{phone, resize}}/>
+      <button type="button" className="hst-btn" title="Expand preview" aria-label="Expand preview" onClick={() => props.setExpanded(true)}><Expand size={16}/></button>
     </div>
-    {hidden && <p>Hidden on the homepage. <button className="si-button" onClick={() => edit(8)}>Review visibility</button></p>}
-    <div className="studio-device" data-phone={phone}>
-      <div className="studio-mast"><b>{content.identity.shortName}</b><span>Book your stay</span></div>
-      {area === 7 ? block(7, <div className="website-footer-preview"><WebsiteFooter content={content} hotel={hotel}/></div>) :
-        <div className="hotel-public">
-          {(area === 0 || area === 8) && block(0,<HotelHero {...props}/>)}
-          {area === 1 && block(1,<HotelContact {...props} hotel={hotel}/>)}
-          {area === 2 && block(2,<GalleryPreview content={content} images={images}/>)}
-          {area === 3 && block(3,<HotelAmenities {...props}/>)}
-          {area === 5 && (information ? block(5,<HotelFaq content={content} information={information}/>) : <p>Booking information unavailable.</p>)}
-          {area === 6 && block(6,<div className="studio-legal"><h3>Privacy policy</h3>{content.legal.privacyDraft}<h3>Booking terms</h3>{content.legal.termsDraft}</div>)}
-          {area === 8 && <div className="studio-sections">{Object.entries(content.pageVisibility).map(([key,value]) =>
-            <div key={key}>{key}<span>{value ? "Visible" : "Hidden"}</span></div>)}</div>}
-        </div>}
-    </div>
+    <GuestPage {...props} editor content={props.draft} go={props.edit} phone={phone}/>
+    {props.expanded && <Viewer {...props} mobile={phone} close={() => props.setExpanded(false)}/>}
   </aside>;
 }
 
-export function PublicationReview({ draft, published, images, hotel, unavailable, busy, edit, close, submit, discard }: ContentProps & {
-  unavailable: boolean; busy: boolean; close: () => void; submit: (reason:string) => void; discard: () => void;
+export function PublicationReview({ draft, published, images, hotel, information, edit, busy, checks, changes, error,
+  version, liveVersion, close, submit, discard }: ContentProps & {
+  checks:ReturnType<typeof publicationChecks>; changes:ReturnType<typeof websiteContentChanges>; error:string;
+  busy:boolean; version:number; liveVersion:number; close: () => void; submit: (reason:string) => void; discard: () => void;
 }) {
-  const [reason,setReason] = useState("");
-  const changes = websiteContentChanges(published,draft);
-  const checks = publicationChecks(draft, images, hotel, unavailable);
-  const blocked = checks.some(item => !item.ready);
-  return <section className="si-box studio-review" aria-label="Review publication">
-    <div className="studio-row">
-      <div><small>Saved draft · {draft.isDemo ? "Demo property" : "Client property"}</small><h2>Review publication</h2></div>
-      <button className="si-button" onClick={close} disabled={busy}>Close review</button>
-    </div>
-    {checks.map(check => <div className="studio-check" key={check.area}>
-      {check.ready ? <CheckCircle2 size={17}/> : <CircleAlert size={17}/>}
-      <span>{check.ready ? "Ready" : "Required"} · {check.label}</span>
-      {!check.ready && <button className="si-button" disabled={busy} onClick={() => edit(check.area)}>Fix issue</button>}
-    </div>)}
-    {changes.length ? <>
-      <p>{changes.length} changed {changes.length === 1 ? "field" : "fields"}. Guests will see the saved draft after publication.</p>
-      <table className="studio-diff"><thead><tr><th>Field</th><th>Published</th><th>Saved draft</th></tr></thead>
-        <tbody>{changes.map(item => <tr key={item.field}>
-          <th scope="row"><button className="si-button" disabled={busy} onClick={() => edit(websiteArea(item.field))}>{item.field}</button></th>
-          <td data-label="Published">{item.before}</td><td data-label="Saved draft">{item.after}</td>
-        </tr>)}</tbody>
-      </table>
-    </> : <p>No content differences.</p>}
-    <label className="website-field"><span>Publication reason</span>
-      <input value={reason} disabled={busy} maxLength={500} onChange={event => setReason(event.target.value)} placeholder="Describe the change for the audit log"/>
-    </label>
-    <div className="studio-row">
-      <button className="si-button danger" disabled={busy} onClick={discard}>Discard draft</button>
-      <button className="si-button primary" disabled={busy || blocked || reason.trim().length < 3 || !changes.length} onClick={() => submit(reason.trim())}>Publish saved draft</button>
-    </div>
-  </section>;
+  const [reason, setReason] = useState("");
+  const [compare, toggle] = useState(false);
+  const [confirm, ask] = useState(false);
+  const [side, swap] = useState(0);
+  const changed = Array.from(new Set(changes.map(change => websiteArea(change.field))));
+  const [section, choose] = useState(changed[0] ?? 0);
+  const required = checks.filter(c => !c.ready);
+  const valid = !!changes.length && !required.length && reason.trim().length >= 3;
+  const value = (s: string) => images.find(p => p.id === s)?.alt || s;
+  return <Modal isOpen className="hst-modal" title="Review & publish" size={compare ? "xl" : "lg"}
+    description={"Published v" + liveVersion + " → Saved draft v" + version + (draft.isDemo ? " · Demo" : "")}
+    onClose={close} showCloseButton={!busy} closeOnOverlayClick={!busy} closeOnEscape={!busy}
+    footer={<>
+      <button className="btn btn-soft hst-remove" disabled={busy || !changes.length} onClick={discard}>Discard draft</button>
+      <ModalCloseButton disabled={busy}>Keep editing</ModalCloseButton>
+      <button className="btn btn-accent" disabled={busy || !valid} onClick={() => ask(true)}><Send size={15}/>Publish saved draft</button>
+    </>}>
+    <fieldset className="hst-stack hst-review" disabled={busy}>
+      {error && <div className="hst-error" role="alert">{error}</div>}
+      {required.length ? required.map(c => <button key={c.area} className="hst-block" onClick={() => edit(c.area)}>
+        <CircleAlert size={16}/>{c.label}<ChevronRight size={16}/></button>) :
+        !!checks.length && <details className="hst-fold hst-pass"><summary><CheckCircle2 size={16}/>Publication checks passed<ChevronDown size={16}/></summary>
+          {checks.map(c => <button key={c.area} className="hst-link" onClick={() => edit(c.area)}>{websiteAreas[c.area]}</button>)}
+        </details>}
+      {changes.length ? <>
+        <div className="hst-line">
+          <SlidingRail className="haven-glide" active={String(compare)} role="group" aria-label="Review display">
+            <button aria-pressed={!compare} onClick={() => toggle(false)}><List size={15}/>Changes</button>
+            <button aria-pressed={compare} onClick={() => toggle(true)}><SquareSplitHorizontal size={15}/>Compare pages</button>
+          </SlidingRail>
+          {compare && <HavenSelect ariaLabel="Changed section" value={String(section)}
+            options={changed.map(i => ({value:String(i), label:websiteAreas[i]}))} onChange={v => choose(Number(v))}/>}
+        </div>
+        {compare ? <>
+          <SlidingRail className="haven-glide hst-mobile-side" active={String(side)} role="group" aria-label="Compare version">
+            <button aria-pressed={side === 0} onClick={() => swap(0)}>Published</button>
+            <button aria-pressed={side === 1} onClick={() => swap(1)}>Saved draft</button>
+          </SlidingRail>
+          <div className="hst-compare" data-side={side}>{[published, draft].map((content, i) => <div key={i}>
+            <strong>{i === 0 ? "Published" : "Saved draft"}</strong>
+            <GuestPage compare content={content} {...{images, hotel, information}} area={section} go={choose}/>
+          </div>)}</div>
+          <button className="hst-link" onClick={() => edit(section)}>Edit {websiteAreas[section].toLowerCase()}<ArrowUpRight size={15}/></button>
+        </> : <table className="hst-diff"><thead><tr><th>Field</th><th>Published</th><th>Saved draft</th></tr></thead>
+          <tbody>{changes.map(item => <tr key={item.field}>
+            <th scope="row"><button className="hst-link" onClick={() => edit(websiteArea(item.field))}>{item.field}</button></th>
+            <td data-label="Published">{value(item.before)}</td><td data-label="Saved draft">{value(item.after)}</td>
+          </tr>)}</tbody>
+        </table>}
+        <Field label="Publication reason" placeholder="What changed for guests?" maxLength={500} value={reason}
+          error={reason && reason.trim().length < 3 ? "Enter at least three characters." : ""} change={setReason}/>
+      </> : <p>No content differences.</p>}
+    </fieldset>
+    {confirm && <ConfirmDialog isOpen title="Publish to the live website?" confirmText="Confirm publish"
+      message={"Guests will see all saved changes in " + changed.map(i => websiteAreas[i]).join(", ") + "."}
+      disabled={busy || !valid} onClose={() => ask(false)} onConfirm={() => {ask(false); submit(reason.trim());}}/>}
+  </Modal>;
 }

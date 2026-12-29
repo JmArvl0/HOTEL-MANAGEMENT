@@ -1,3 +1,4 @@
+import { SlidingRail } from "@/components/ui/sliding-rail";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BookingHoldsSection } from "@/components/customer/booking-holds-section";
@@ -69,7 +70,7 @@ export default async function RequestsPage({ searchParams }: {
       {!!history.length && <section className="gr-history gr-panel">
         <div className="gr-between">
           <h2>{featured ? "Other requests" : "Request history"}</h2>
-          <nav className="gr-tabs" aria-label="Filter request history">
+          <nav className="gr-tabs" aria-label="Filter request history"><SlidingRail active={filter}>
             {(["all", "active", "past"] as const).map(name => {
               const params = new URLSearchParams();
               if (reservation) params.set("reservation", reservation);
@@ -79,7 +80,7 @@ export default async function RequestsPage({ searchParams }: {
                 {{ all: "All", active: "Active", past: "Past" }[name]}
               </Link>;
             })}
-          </nav>
+          </SlidingRail></nav>
         </div>
         {rows.map(batch => <GuestRequestCard key={batch.key} batch={batch} scoped={!!requestedStay} />)}
         {!rows.length && <p role="status">No {filter} requests in this list.</p>}

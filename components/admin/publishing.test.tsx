@@ -45,12 +45,14 @@ it("supports draft preview, keyboard-friendly gallery ordering and hero selectio
   fireEvent.click(await screen.findByRole("button",{name:"Mobile preview"}));
   expect(button("Mobile preview").getAttribute("aria-pressed")).toBe("true");
   fireEvent.click(button("Photos & gallery"));
-  fireEvent.click(button("Later"));
-  expect(screen.getByRole("button",{name:/Select photo 2/}).getAttribute("aria-pressed")).toBe("true");
-  fireEvent.click(screen.getByRole("button",{name:/Select photo 1 ·/}));
-  const hero=screen.queryByRole("button",{name:"Use as hero"});
+  const [first,second] = draft.media.gallery;
+  fireEvent.click(button("Move " + first.label + " down"));
+  expect(button("Edit photo 2 · " + first.label)).toBeTruthy();
+  expect(button("Edit photo 1 · " + second.label)).toBeTruthy();
+  const row=button("Edit photo 1 · " + second.label).parentElement!;
+  const hero=within(row).queryByRole("button",{name:"Use as hero"});
   if (hero) fireEvent.click(hero);
-  expect(button("Hero photo")).toBeTruthy();
+  expect(within(row).getByRole("button",{name:"Current hero"})).toBeTruthy();
   expect(fetch).toHaveBeenCalledTimes(1);
 });
 

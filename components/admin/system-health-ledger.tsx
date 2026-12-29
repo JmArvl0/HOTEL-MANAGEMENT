@@ -1,5 +1,6 @@
 "use client";
 
+import { SlidingRail } from "@/components/ui/sliding-rail";
 import { useRef, useState } from "react";
 import { CreditCard, FileText, Layers, ShieldAlert } from "lucide-react";
 import { HavenSearchInput, HavenSkeletonCard } from "@/components/ui/haven-data-controls";
@@ -108,8 +109,7 @@ export function SystemHealthLedger({
   return (
     <section className="system-health-ledger" aria-label="System health ledger">
       <div className="data-panel system-health-ledger-tabs">
-        <div
-          className="system-health-tablist"
+        <SlidingRail active={tab} className="system-health-tablist"
           role="tablist"
           aria-label="System health ledgers"
           onKeyDown={onTabKeys}
@@ -135,7 +135,7 @@ export function SystemHealthLedger({
               {tabLabel}
             </button>
           ))}
-        </div>
+        </SlidingRail>
       </div>
       <div className="data-panel system-health-ledger-content">
         <div

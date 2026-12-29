@@ -1,3 +1,4 @@
+import { SlidingRail } from "@/components/ui/sliding-rail";
 import type { KeyboardEvent } from "react";
 import { Layers, PanelLeft, Route } from "lucide-react";
 
@@ -12,7 +13,7 @@ export function RepairLayouts({ uid, view, onChange }: { uid: string; view: numb
     onChange(next);
     document.getElementById(`${uid}-tab-${next}`)?.focus();
   }
-  return <div className="rd-layouts" role="tablist" aria-label="View">{layouts.map(([name, Icon], index) =>
+  return <SlidingRail active={String(view)} className="rd-layouts" role="tablist" aria-label="View">{layouts.map(([name, Icon], index) =>
     <button key={name} type="button" role="tab" id={`${uid}-tab-${index}`} aria-controls={uid} aria-selected={view === index}
-      tabIndex={view === index ? 0 : -1} onClick={() => onChange(index)} onKeyDown={tabKey}><Icon size={17} aria-hidden />{name}</button>)}</div>;
+      tabIndex={view === index ? 0 : -1} onClick={() => onChange(index)} onKeyDown={tabKey}><Icon size={17} aria-hidden />{name}</button>)}</SlidingRail>;
 }

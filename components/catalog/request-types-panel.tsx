@@ -1,5 +1,6 @@
 "use client";
 
+import { SlidingRail } from "@/components/ui/sliding-rail";
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
 import { ArrowDown, ArrowDownWideNarrow, ArrowRight, ArrowUp, Check, ChevronRight, ConciergeBell,
   GripVertical, Package, Plus, RefreshCw, Brush, Trash2, Wrench, type LucideIcon } from "lucide-react";
@@ -235,8 +236,8 @@ export default function RequestTypesPanel() {
   const lastOne = !!service?.active && live.length === 1;
   const linked = service && stockItem(service.inventory_item_id);
   return <section className="si-workspace gv hs" aria-label="Haven Services">
-    <header className="si-title">{title}<div className="si-options"><div className="hs-tabs" role="tablist" aria-label="View">{views.map((name, index) =>
-      <button key={name} role="tab" id={`hs-tab-${index}`} aria-controls="hs-panel" aria-selected={view === index} tabIndex={view === index ? 0 : -1} onClick={() => setView(index)} onKeyDown={tabKey}>{name}</button>)}</div>
+    <header className="si-title">{title}<div className="si-options"><SlidingRail active={String(view)} role="tablist" aria-label="View">{views.map((name, index) =>
+      <button key={name} role="tab" id={`hs-tab-${index}`} aria-controls="hs-panel" aria-selected={view === index} tabIndex={view === index ? 0 : -1} onClick={() => setView(index)} onKeyDown={tabKey}>{name}</button>)}</SlidingRail>
       <button className="si-button primary" onClick={add}><Plus size={16} aria-hidden />Add service</button></div></header>
     <div className="hs-panel" id="hs-panel" role="tabpanel" aria-labelledby={`hs-tab-${view}`}>{view ? guest : services}</div>
     {dirty && <div className="hs-bar" role="region" aria-label="Unpublished changes"><p><strong>{plural(changes.length, "change")} not published</strong>

@@ -2746,10 +2746,11 @@ Remember stops persisting the layout. Mobile keeps labelled navigation.
    Audit Logs entry. Both open in Desk and support Timeline. Reset details
    identify the request, recorded code verification and outcome separately.
    Legacy selfies use the existing guarded viewer on explicit request.
-  **Haven Access (2X)** shares the Admin Users & Staff directory and the Owner's
+  **Haven Access (2X)** shares the Accounts Roster for Admin Users & Staff and the Owner's
   privileged-account directory. The existing guarded data sections return five accounts
-  per page, ordered by name then ID, with server-side search (name, email, employee
-  reference), role, status, department and recovery filters. Owner results, counts,
+  per page, ordered by name then ID by default. The roster can also sort by role,
+  department, account status or last update before pagination. Server-side search (name, email, employee
+  reference), role, status, department and recovery filters apply before sorting. Owner results, counts,
   department choices and history targets are scoped to Owner and Admin accounts.
   Summary counts describe the full directory. Active requires the active flag and no
   recovery requirement. Setup pending is the inactive subset of recovery-required
@@ -2785,7 +2786,9 @@ Remember stops persisting the layout. Mobile keeps labelled navigation.
   before saving. The room-type gallery filters publication, pending rates and
   archive state independently of physical room availability.
   **Roles & Permissions** renders the fixed `ROLE_CAPABILITIES` catalogue in a read-only
-  two-role comparison. Matching capability labels appear once in the shared list.
+  Desk comparison of two roles. Matching capability labels appear once in the shared list.
+  Role links open a scoped account list. Admin report links open the selected
+  profile only after the roster matches the account ID in a fresh result.
   Other listings describe catalogue differences, not explicit permission denials. **Hotel Policies**
   (2026-12-24, `components/policies/hotel-policies.tsx`, shared by Admin and Owner) shows every rule on one
   sample stay: times and refund days are dragged or typed. Rules and values that this page does not

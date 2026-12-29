@@ -4,21 +4,15 @@
 .hsup .si-button.primary { background: #2855bc; border-color: #2855bc; color: white; }
 .hsup .si-button.primary:hover { background: #1e469d; }
 .hsup .hp-refresh { width: 44px; padding: 0; }
-.hsup .hp-tabs { display: flex; gap: clamp(10px,2vw,24px); border-bottom: 1px solid var(--si-line); }
-.hp-tabs button, .hp-levels button {
+.hp-levels button {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   position: relative; min-height: 44px; background: none; color: var(--si-muted);
   border: 0; padding: 0 3px; border-radius: 9px; font: inherit; font-weight: 590;
 }
-.hp-tabs b, .hp-levels b {
+.hp-levels b {
   min-width: 20px; padding: 2px 5px; border-radius: 6px;
   background: color-mix(in srgb, currentColor 9%, transparent);
   font-size: 12px; font-weight: 620;
-}
-.hp-tabs button[aria-selected=true] { color: var(--si-blue); }
-.hp-tabs button[aria-selected=true]::after {
-  content: ""; position: absolute; inset: auto 0 -1px; height: 3px;
-  background: currentColor; border-radius: 3px 3px 0 0;
 }
 .hsup .hp-tools { display: grid; grid-template-columns: 1fr minmax(150px,260px) minmax(115px,164px) auto; align-items: center; gap: 10px; }
 .hsup .hp-tools .haven-search-input { margin: 0; width: 100%; min-width: 0; }
@@ -183,7 +177,6 @@
 @media (hover: hover) {
   .hsup :is(.hp-entry button,.hp-activity button:enabled):hover { border-color: var(--si-blue); background: var(--si-tint); }
   .hsup :is(.hp-tally li button:not([aria-current]),.hp-levels button[aria-pressed=false]):hover { background: var(--si-soft); }
-  .hp-tabs button:hover { color: var(--si-blue); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .hp-bar i, .hp-progress i { transition: width .22s cubic-bezier(.23,1,.32,1); }
@@ -265,8 +258,6 @@
   .hsup .hp-tools .supply-view-switch { grid-area: 1 / 3; }
   .hsup .hp-tools .haven-search-input { grid-column: 1 / 3; }
   .hsup .hp-tools select { grid-column: 3; padding: 0 3px; font-size: 13px; }
-  .hsup .hp-tabs { gap: 12px; }
-  .hp-tabs button { font-size: 13px; }
 }
 @container staff-inbox (max-width: 355px) {
   .hsup .hp-tools { grid-template-columns: minmax(0,1fr) 98px; }
@@ -279,7 +270,6 @@
 }
 @container staff-inbox (max-width: 275px) {
   .hp-shelves { --columns: 1; }
-  .hsup .hp-tabs { flex-wrap: wrap; }
 }
 @media (max-width: 700px) {
   .staff-task-dialog .hp-foot { flex-wrap: wrap; }

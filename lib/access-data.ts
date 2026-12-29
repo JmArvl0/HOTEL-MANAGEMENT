@@ -14,6 +14,8 @@ const query = z.object({
   status: z.enum(["", "active", "inactive", "suspended", "pending"]).default(""),
   recovery: z.enum(["", "yes", "no"]).default(""),
   account: z.string().uuid().optional(),
+  sort: z.enum(["name", "role", "department", "account_status", "updated_at"]).default("name"),
+  dir: z.enum(["asc", "desc"]).default("asc"),
   summary: z.enum(["0", "1"]).default("1"),
 });
 const respond = (data: unknown) => publicJson({ data }, { headers: { "Cache-Control": "private, no-store" } });
@@ -21,7 +23,7 @@ const respond = (data: unknown) => publicJson({ data }, { headers: { "Cache-Cont
 export async function accessResponse(request: Request, db: DB, scope: AccessScope) {
   const params = query.safeParse(Object.fromEntries(new URL(request.url).searchParams));
   if (!params.success) return publicJson({ error: "Check the directory filters." }, { status: 400 });
-  const { page, role, department, q, status, recovery, account, summary } = params.data;
+  const { page, role, department, q, status, recovery, account, summary, sort, dir } = params.data;
   const select = (fields: string, head = false) => {
     const rows = db.from("user_accounts").select(fields, { count: "exact", head });
     return scope === "owner" ? rows.in("role", ["owner", "admin"]) : rows;
@@ -74,8 +76,13 @@ export async function accessResponse(request: Request, db: DB, scope: AccessScop
       rows = rows.or(["name", "email", "employee_reference"].map(field => field + '.ilike."%' + literal + '%"').join(","));
     }
     const offset = (page - 1) * accessPageSize;
+    // Order before pagination. Separate setup and recovery from their underlying account statuses.
+    const ascending = dir === "asc";
+    rows = rows.order(sort, { ascending, nullsFirst: false });
+    if (sort === "account_status") rows = rows.order("recovery_required", { ascending });
+    if (sort !== "name") rows = rows.order("name");
     const [result, counts] = await Promise.all([
-      rows.order("name").order("id").range(offset, offset + accessPageSize - 1),
+      rows.order("id").range(offset, offset + accessPageSize - 1),
       summary === "1" ? totals() : undefined,
     ]);
     if (result.error || result.count === null) throw new Error("Directory unavailable");

@@ -1,4 +1,5 @@
 "use client";
+import { SlidingRail } from "@/components/ui/sliding-rail";
 import { ArrowRight, ChevronRight, RefreshCw } from "lucide-react";
 import { Modal, ModalCloseButton } from "@/components/ui/Modal";
 import { ModalRows } from "@/components/ui/modal-parts";
@@ -111,10 +112,10 @@ export function HotelFeeCatalog({ onEdit }: { onEdit?: () => void }) {
     </header>
     <div className="oc-card">
       <div className="oc-row oc-tools">
-        <div className="oc-tabs" role="group" aria-label="Fee status">
+        <SlidingRail active={status} role="group" aria-label="Fee status">
           {["All", "Active", "Inactive"].map(label => <button key={label} type="button" aria-pressed={status === label.toLowerCase()}
             onClick={() => setStatus(label.toLowerCase())}>{label}</button>)}
-        </div>
+        </SlidingRail>
         <HavenSearchInput label="Search fees" placeholder="Fee name or code" value={search} onValueChange={setSearch}/>
       </div>
       {error && <p role="alert">{error}</p>}

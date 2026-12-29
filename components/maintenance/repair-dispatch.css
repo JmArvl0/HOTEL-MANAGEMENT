@@ -11,13 +11,11 @@
 .repair-desk .si-link { min-height:44px; }
 .repair-desk .si-button.primary { background:#2159c7; color:white; border-color:#2159c7; }
 .repair-desk svg { flex:none; }
-.repair-desk :is(.rd-header,.rd-layouts,.rd-actions,.rd-tools,.rd-lookup,.rd-filters,.rd-between,.rd-tags,.rd-refine,:where(.rd-refine label),.rd-failure,.rd-pager,.rd-hot,.rd-decision,.rd-arrows,.rd-related,:where(.si-box>header)) { display:flex; align-items:center; gap:9px; }
+.repair-desk :is(.rd-header,.rd-actions,.rd-tools,.rd-lookup,.rd-filters,.rd-between,.rd-tags,.rd-refine,:where(.rd-refine label),.rd-failure,.rd-pager,.rd-hot,.rd-decision,.rd-arrows,.rd-related,:where(.si-box>header)) { display:flex; align-items:center; gap:9px; }
 .repair-desk :is(.rd-header,.rd-tools,.rd-between,.rd-tags,.rd-refine,.rd-failure,.rd-hot,.rd-decision,.rd-related,:where(.si-box>header)) { flex-wrap:wrap; }
 .repair-desk :is(.rd-header,.rd-tools,.rd-between,.rd-failure,.rd-pager,.rd-decision,:where(.si-box>header)) { justify-content:space-between; }
-.repair-desk :where(.rd-row,.rd-tile,.rd-stop,.rd-hot,.rd-filters button,.rd-layouts button) { font-size:inherit; color:inherit; background:none; padding:0; border:0; }
-.repair-desk .rd-layouts { border:1px solid var(--si-line); padding:4px; border-radius:13px; background:var(--si-soft); gap:4px; }
-.repair-desk :is(.rd-layouts,.rd-filters) button { display:flex; justify-content:center; align-items:center; gap:7px; font-size:14px; font-weight:580; border-radius:9px; color:var(--si-muted); min-height:42px; padding:6px 12px; }
-.repair-desk .rd-layouts button[aria-selected=true] { background:var(--si-paper); color:var(--si-blue); box-shadow:0 1px 5px #19356021; }
+.repair-desk :where(.rd-row,.rd-tile,.rd-stop,.rd-hot,.rd-filters button) { font-size:inherit; color:inherit; background:none; padding:0; border:0; }
+.repair-desk .rd-filters button { display:flex; justify-content:center; align-items:center; gap:7px; font-size:14px; font-weight:580; border-radius:9px; color:var(--si-muted); min-height:42px; padding:6px 12px; }
 .rd-tools .rd-filters { gap:1px; flex-wrap:wrap; }
 .rd-filters button span { background:color-mix(in srgb,currentColor 9%,transparent); padding:2px 6px; border-radius:6px; font-size:12px; font-variant-numeric:tabular-nums; }
 .repair-desk .rd-filters button[aria-pressed=true] { background:var(--si-fg); color:var(--si-paper); }
@@ -109,12 +107,12 @@
 .rd-related details b { margin-right:13px; }
 
 @media (hover:hover) {
-  .repair-desk :is(.rd-stop,.rd-row:not([aria-current]),button.rd-tile,.rd-hot,.rd-filters button[aria-pressed=false],.rd-layouts button[aria-selected=false]):hover { background:var(--si-tint); border-color:var(--si-blue); }
+  .repair-desk :is(.rd-stop,.rd-row:not([aria-current]),button.rd-tile,.rd-hot,.rd-filters button[aria-pressed=false]):hover { background:var(--si-tint); border-color:var(--si-blue); }
   .repair-desk .si-button.primary:enabled:hover { color:white; background:#164aaa; }
 }
 @media (prefers-reduced-motion:no-preference) {
   .rd-inner,.rd-stage { animation:rd-enter .19s cubic-bezier(.23,1,.32,1); }
-  .repair-desk :is(.rd-row,.rd-stop,.rd-tile,.rd-layouts button,.rd-filters button) { transition:background-color .15s,border-color .15s; }
+  .repair-desk :is(.rd-row,.rd-stop,.rd-tile,.rd-filters button) { transition:background-color .15s,border-color .15s; }
   @keyframes rd-enter { from { opacity:.5; transform:translateY(3px); } }
 }
 @container staff-inbox (max-width:980px) {
@@ -123,7 +121,6 @@
   .rd-filters button { flex:auto; }
   .rd-facts dt svg { display:none; }
   .rd-deck { grid-template-columns:minmax(0,1fr); }
-  .repair-desk .rd-layouts button { padding-inline:9px; }
 }
 @container staff-inbox (max-width:759px) {
   .rd-split,.rd-route { grid-template-columns:minmax(0,1fr); }

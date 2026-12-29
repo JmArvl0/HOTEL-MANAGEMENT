@@ -1,5 +1,6 @@
 "use client";
 
+import { SlidingRail } from "@/components/ui/sliding-rail";
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent } from "react";
 import { Check, CircleAlert, ChevronRight, ClipboardPen, Hammer, ListChecks, PackageMinus, PenLine, RefreshCw, ScanSearch, Truck, UserRound, type LucideIcon } from "lucide-react";
 import { HavenSearchInput, HavenSkeletonCard } from "@/components/ui/haven-data-controls";
@@ -224,11 +225,11 @@ export default function SuppliesPanel({ role, actorId = "", initialItemId = "", 
     {records.failed && <div className="si-box hs-cleared" role="alert"><p><strong>Showing the last saved balances.</strong> Refresh failed.</p><button className="si-button" onClick={records.retry}><RefreshCw size={15} aria-hidden />Try again</button></div>}
     {counting && draft ? <div className="hs-panel"><SupplyCount items={items} draft={draft} onChange={next => setDraft(value => value && next(value))} onLeave={() => setCounting(false)} onDone={finishCount} save={save} reload={reload} /></div>
       : <>
-        <div className="hp-tabs" role="tablist" aria-label="Supply views">{views.map(name =>
+        <SlidingRail active={view} role="tablist" aria-label="Supply views">{views.map(name =>
           <button key={name} role="tab" id={`hp-tab-${name}`} aria-controls="hp-panel" aria-selected={view === name} tabIndex={view === name ? 0 : -1} onClick={() => setView(name)} onKeyDown={tabKey}>
             {name}{name === "Deliveries" && open.length > 0 && <b>{open.length}<span className="sr-only"> to receive</span></b>}
           </button>)}
-        </div>
+        </SlidingRail>
         <div className="hs-panel" id="hp-panel" role="tabpanel" aria-labelledby={`hp-tab-${view}`}>
           {view === "Stock" ? supplies
             : view === "Activity" ? <Activity items={items} movements={movements} onSelect={selectItem} />

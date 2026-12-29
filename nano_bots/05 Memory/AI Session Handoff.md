@@ -1,5 +1,13 @@
 # AI Session Handoff
 
+## Accounts, governance, Website Content and tabs (2026-12-29)
+
+[[2026-12-29 - Accounts Roster Governance Desk and Website Studio]] is implemented
+locally on `codex/roster-desk-studio-glide` from `cf0db259`. Glide covers all
+11 menu groups. Typecheck, touched-file lint, 5,090 tests, build and offline
+Edge checks passed. Removed the prototypes and review files and reran 84 tests.
+Authenticated verification remains. No deployment.
+
 ## Reports Trends and Audit Desk (2026-12-29)
 
 [[2026-12-29 - Reports Trends and Audit Desk]] is implemented locally on

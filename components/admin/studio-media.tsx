@@ -1,14 +1,25 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { ChevronLeft, ChevronRight, ImagePlus, Plus, Star } from "lucide-react";
-import { websitePhotoKeys, type WebsiteContent, type WebsiteImage } from "@/lib/website-content";
-import { websitePhoto } from "@/lib/website-media";
+import { Check, ImagePlus, Images, Plus, Replace, Trash2, Upload } from "lucide-react";
+import { Modal, ModalCloseButton, ConfirmDialog } from "@/components/ui/Modal";
+import { SlidingRail } from "@/components/ui/sliding-rail";
+import { fetchPublic, readResponse } from "@/lib/client-errors";
+import { userMessage } from "@/lib/errors";
+import { WEBSITE_GALLERY_CATEGORIES, websitePhotoKeys, type WebsiteContent, type WebsiteImage } from "@/lib/website-content";
+import { galleryCategory } from "@/lib/website-gallery";
+import { WEBSITE_SAMPLE_PHOTOS, websitePhoto } from "@/lib/website-media";
+import { EditDialog, Field, Reorder, type ChangeDraft } from "./studio-controls";
+
+export type MediaProps = {
+  draft: WebsiteContent; saved: WebsiteContent; published: WebsiteContent; images: WebsiteImage[];
+  change: ChangeDraft; updateImages: (next: WebsiteImage[]) => void;
+};
 
 type Gallery = WebsiteContent["media"]["gallery"];
 
 export function StudioPhoto({ src, alt, width, height }: {src:string; alt:string; width:number; height:number}) {
   const [failed,setFailed] = useState("");
-  if (!src || failed === src) return <span className="studio-missing">Photo unavailable</span>;
+  if (!src || failed === src) return <span className="hst-missing">Photo unavailable</span>;
   return <Image src={src} alt={alt} width={width} height={height} unoptimized onError={() => setFailed(src)}/>;
 }
 
@@ -20,7 +31,7 @@ export function UploadTarget({ file, choose }: { file: File | null; choose: (fil
     preview.current.src = src;
     return () => URL.revokeObjectURL(src);
   },[file]);
-  return <label className="studio-drop" onDragOver={event => event.preventDefault()} onDrop={event => {
+  return <label className="hst-drop" onDragOver={event => event.preventDefault()} onDrop={event => {
     event.preventDefault(); choose(event.dataTransfer.files[0] ?? null);
   }}>
     {file ? <Image ref={preview} src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" width={108} height={72} alt="Selected upload" unoptimized/> : <ImagePlus size={25}/>}
@@ -32,68 +43,183 @@ export function UploadTarget({ file, choose }: { file: File | null; choose: (fil
   </label>;
 }
 
-export function StudioMedia({ draft, saved, published, images, change, remove, fields }: {
-  draft: WebsiteContent; saved: WebsiteContent; published: WebsiteContent; images: WebsiteImage[];
-  change: (edit:(next:WebsiteContent) => void) => void; remove:(id:string) => void;
-  fields:(photo:Gallery[number],index:number) => ReactNode;
+
+function PhotoLibrary({ source, initial, close, action, choose, protect }: {
+  source: MediaProps; initial?: string; close: () => void; action: string;
+  choose: (key: string) => void; protect?: string;
 }) {
-  const gallery = draft.media.gallery;
-  const [selection,setSelection] = useState(0);
-  const [message,announce] = useState("");
-  const index = Math.min(selection, gallery.length-1);
-  const used = new Set(websitePhotoKeys(draft));
-  const inDraft = new Set(websitePhotoKeys(saved));
-  const live = new Set(websitePhotoKeys(published));
-  const current = gallery[index];
-  function move(to:number) {
-    if (!current || to < 0 || to >= gallery.length) return;
-    change(next => {
-      const [photo] = next.media.gallery.splice(index,1);
-      next.media.gallery.splice(to,0,photo);
-    });
-    setSelection(to);
-    announce(current.label + " moved to position " + (to + 1));
+  const { draft, saved, published, images, updateImages } = source;
+  const [id, select] = useState(initial || images[0]?.id || "room");
+  const [file, setFile] = useState<File | null>(null);
+  const [alt, setAlt] = useState("");
+  const [kind, setKind] = useState("property");
+  const [upload, setUpload] = useState(false);
+  const [confirm, ask] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, warn] = useState("");
+  const [notice, announce] = useState("");
+  const photo = websitePhoto(id, images, true);
+  const image = images.find(p => p.id === id);
+  const usage = websitePhotoKeys(published).includes(id) ? "On website" : websitePhotoKeys(saved).includes(id)
+    ? "Saved draft" : websitePhotoKeys(draft).includes(id) || id === protect ? "In edits" : "";
+  const keys = [...images.map(p => p.id), ...Object.keys(WEBSITE_SAMPLE_PHOTOS)];
+  const duplicate = action === "Add to gallery" && draft.media.gallery.some(p => p.key === id);
+  function pick(key: string) { select(key); warn(""); announce(""); }
+  async function write(remove: boolean) {
+    if (busy || (remove ? !image || usage : !file)) return;
+    setBusy(true); warn(""); announce("");
+    try {
+      const form = new FormData();
+      if (file) { form.set("file", file); form.set("alt", alt); form.set("imageKind", kind); }
+      const r = await fetchPublic("/api/admin/website/images", remove
+        ? {method:"DELETE", headers:{"Content-Type":"application/json"}, body:JSON.stringify({id})}
+        : {method:"POST", body:form});
+      const body = await readResponse(r);
+      if (!r.ok) throw Error(body.error);
+      if (remove) {
+        const remaining = images.filter(p => p.id !== id);
+        updateImages(remaining); select(remaining[0]?.id || "room");
+        announce("Unused photo deleted.");
+      } else {
+        updateImages([body.data, ...images]); select(body.data.id);
+        setUpload(false); setFile(null); setAlt("");
+        announce("Photo uploaded privately. Choose it to use it in your draft.");
+      }
+    } catch (e) {
+      warn(userMessage(e, remove ? "Photo deletion failed." : "Photo upload failed."));
+    } finally { setBusy(false); }
   }
-  function add(key = "room", alt = "Illustrative hotel room") {
-    change(next => next.media.gallery.push({ key, label:alt.slice(0,150), alt:alt.slice(0,150) }));
-    setSelection(gallery.length);
+  return <Modal isOpen className="hst-modal" size="lg" title="Photo library" onClose={close}
+    unsaved={!!file} confirmDiscard={!!file} showCloseButton={!busy} closeOnEscape={!busy} closeOnOverlayClick={!busy}
+    footer={<>
+      {!upload && image && !usage && <button type="button" className="btn btn-soft hst-remove" disabled={busy}
+        onClick={() => ask(true)}><Trash2 size={16}/>{image.deleting ? "Retry file cleanup" : "Delete unused photo"}</button>}
+      <ModalCloseButton disabled={busy}>Cancel</ModalCloseButton>
+      {upload ? <button type="button" className="btn btn-accent" disabled={busy || !file || alt.trim().length < 3}
+        onClick={() => void write(false)}>{busy ? "Uploading…" : "Upload private photo"}</button>
+        : <button type="button" className="btn btn-accent" disabled={busy || !photo || duplicate}
+          onClick={() => { choose(id); close(); }}>{duplicate ? "Already in gallery" : action}</button>}
+    </>}>
+    <fieldset disabled={busy} className="hst-stack">
+      <SlidingRail active={String(upload)} className="haven-glide" role="group" aria-label="Photo source">
+        <button type="button" aria-pressed={!upload} onClick={() => {setUpload(false); warn("");}}><Images size={16}/>Library</button>
+        <button type="button" aria-pressed={upload} onClick={() => {setUpload(true); warn(""); announce("");}}><Upload size={16}/>Upload</button>
+      </SlidingRail>
+      {upload ? <>
+        <UploadTarget file={file} choose={value => {
+          const invalid = value && (!["image/png","image/jpeg","image/webp"].includes(value.type) || value.size > 5*1024*1024);
+          warn(invalid ? "Choose a JPEG, PNG or WebP photo up to 5 MB." : "");
+          setFile(invalid ? null : value); setAlt("");
+        }}/>
+        {file && <>
+          <Field label="Photo description (alt text)" value={alt} change={setAlt} hint="Use at least three characters."/>
+          <label className="hst-field"><span>Photo category</span><select value={kind} onChange={e => setKind(e.target.value)}>
+            <option value="property">Actual property</option><option value="area">Nearby area</option>
+          </select></label>
+        </>}
+      </> : <>
+        <div className="hst-library">{keys.map(key => {
+          const item = websitePhoto(key, images, true);
+          const linked = images.find(p => p.id === key);
+          return <button type="button" key={key} aria-pressed={id === key} onClick={() => pick(key)}>
+            {item ? <StudioPhoto src={item.src} width={240} height={160} alt=""/> : <span className="hst-missing">Cleanup pending</span>}
+            <span>{item?.label || linked?.alt}</span>{id === key && <i><Check size={15}/></i>}
+          </button>;
+        })}</div>
+        <div role="status">
+          <strong>{image ? image.image_kind === "property" ? "Property" : "Nearby area" : photo?.isIllustrative ? "Illustrative sample" : "Area sample"}</strong>
+          {" · "}{usage || "Unused"}
+          <small>{photo?.alt}</small>
+        </div>
+      </>}
+      {notice && <p role="status">{notice}</p>}
+      {error && <p className="hst-error" role="alert">{error}</p>}
+    </fieldset>
+    {confirm && <ConfirmDialog isOpen title="Delete this photo?" message="It isn't used on any page. You can't undo this."
+      variant="danger" confirmText="Delete photo" onConfirm={() => {ask(false); void write(true);}} onClose={() => ask(false)}/>}
+  </Modal>;
+}
+
+export function StudioCover(source: MediaProps & {contact?: boolean}) {
+  const [open, show] = useState(false);
+  const key = source.contact ? "contactBackgroundImageKey" : "heroImageKey";
+  const title = source.contact ? "Contact background" : "Hero photo";
+  const selected = source.draft.media[key];
+  const photo = websitePhoto(selected, source.images, true);
+  return <div className="hst-cover">
+    <div className="hst-line"><strong>{title}</strong>
+      <button type="button" className="hst-link" onClick={() => show(true)}><Replace size={15}/>Change</button>
+    </div>
+    <button type="button" className="hst-image" aria-label={"Choose " + title.toLowerCase()} onClick={() => show(true)}>
+      {photo && <StudioPhoto src={photo.src} alt={photo.alt} width={460} height={180}/>}
+      <span><Images size={14}/>{photo?.label || "Choose photo"}</span>
+    </button>
+    {open && <PhotoLibrary source={source} initial={selected} action="Use photo"
+      choose={value => source.change(next => { next.media[key] = value; })} close={() => show(false)}/>}
+  </div>;
+}
+
+export function StudioMedia(source: MediaProps) {
+  const { draft, images, change } = source;
+  const gallery = draft.media.gallery;
+  const [picker, show] = useState(false);
+  const [entry, edit] = useState<{index: number; item: Gallery[number]} | null>(null);
+  const [notice, announce] = useState("");
+  const item = entry?.item, index = entry?.index ?? -1;
+  const preview = item && websitePhoto(item.key, images, true);
+  function update(patch: Partial<Gallery[number]>) {
+    if (item) edit({index, item:{...item, ...patch}});
+  }
+  function choose(key: string) {
+    if (item) {update({key}); return;}
+    const photo = websitePhoto(key, images, true);
+    if (!photo || gallery.length >= 24) return;
+    change(next => next.media.gallery.push({key, label:photo.label.slice(0, 150), alt:photo.alt.slice(0, 150)}));
     announce("Added to gallery. Review the caption and alt text.");
   }
   return <>
-    <div className="studio-row"><h3>Gallery · {gallery.length}/24</h3>
-      <button className="si-button" disabled={gallery.length >= 24} onClick={() => add()}><Plus size={15}/>Add gallery photo</button>
+    <div className="hst-line"><strong>Gallery order</strong>
+      <button type="button" className="hst-link" onClick={() => show(true)}><Images size={15}/>Library</button>
     </div>
-    <p>Choose a thumbnail to edit it. The first exterior image should show the façade.</p>
-    <div className="studio-film">{gallery.map((photo,i) => {
-      const image = websitePhoto(photo.key,images,true);
-      return <button key={i} aria-label={"Select photo " + (i+1) + " · " + photo.label} aria-pressed={i === index} onClick={() => setSelection(i)}>
-        {image ? <StudioPhoto src={image.src} width={112} height={80} alt=""/> : "Missing"}
-        <span>{i+1}</span>
-      </button>;
+    <div className="hst-list">{gallery.map((row, i) => {
+      const photo = websitePhoto(row.key, images, true);
+      const hero = row.key === draft.media.heroImageKey;
+      return <div className="hst-item hst-gallery" key={row.key + i}>
+        <button className="hst-summary" type="button" aria-label={"Edit photo " + (i + 1) + " · " + row.label} onClick={() => edit({index:i, item:row})}>
+          {photo && <StudioPhoto src={photo.src} alt="" width={140} height={110}/>}
+          <span>{row.label}<small>{galleryCategory(row)}</small></span>
+        </button>
+        <Reorder name={row.label} index={i} count={gallery.length} move={to => {
+          change(next => next.media.gallery.splice(to, 0, ...next.media.gallery.splice(i, 1)));
+          announce(row.label + " moved to position " + (to + 1));
+        }}/>
+        <button type="button" className="hst-link" disabled={hero} onClick={() => {
+          change(next => { next.media.heroImageKey = row.key; }); announce("Hero photo changed in this draft.");
+        }}>{hero ? <><Check size={14}/>Current hero</> : "Use as hero"}</button>
+      </div>;
     })}</div>
-    {current && <>
-      <div className="website-inline">
-        <button className="si-button" disabled={!index} onClick={() => move(index-1)}><ChevronLeft size={16}/>Earlier</button>
-        <button className="si-button" disabled={index === gallery.length-1} onClick={() => move(index+1)}>Later<ChevronRight size={16}/></button>
-        <button className="si-button" disabled={draft.media.heroImageKey === current.key}
-          onClick={() => { change(next => { next.media.heroImageKey = current.key; }); announce("Hero photo changed in this draft."); }}>
-          <Star size={15}/>{draft.media.heroImageKey === current.key ? "Hero photo" : "Use as hero"}</button>
-      </div>
-      {fields(current,index)}
-    </>}
-    <small role="status">{message}</small>
-    <h3>Private library</h3>
-    {!images.length && <p>Uploaded photos will appear here. They stay private until you publish the website.</p>}
-    <div className="website-library">{images.map(image => {
-      const photo = websitePhoto(image.id,images,true);
-      const linked = live.has(image.id) || inDraft.has(image.id) || used.has(image.id);
-      return <figure key={image.id}>
-        {photo && !image.deleting && <StudioPhoto src={photo.src} alt={image.alt} width={240} height={150}/>}
-        <figcaption>{image.alt}</figcaption><small>{image.image_kind === "property" ? "Property" : "Area"} · {live.has(image.id) ? "On website" : inDraft.has(image.id) ? "Saved draft" : used.has(image.id) ? "In edits" : "Unused"}</small>
-        {!image.deleting && <button className="si-button" disabled={gallery.length >= 24 || gallery.some(p => p.key === image.id)}
-          onClick={() => add(image.id,image.alt)}>Add to gallery</button>}
-        {!linked && <button className="si-button danger" onClick={() => remove(image.id)}>{image.deleting ? "Retry file cleanup" : "Delete unused photo"}</button>}
-      </figure>;
-    })}</div>
+    <span className="hst-sr" role="status">{notice}</span>
+    <button className="hst-btn" type="button" disabled={gallery.length >= 24} onClick={() => show(true)}>
+      <Plus size={16}/>Add gallery photo
+    </button>
+    <small>Use a façade photo first in Exterior. The gallery holds up to 24 photos.</small>
+    {item && <EditDialog title="Edit gallery photo" changed={JSON.stringify(item) !== JSON.stringify(gallery[index])}
+      apply={save => {if (save) change(next => {next.media.gallery[index] = item;}); edit(null);}}
+      removeText="Remove from gallery" remove={() => {change(next => next.media.gallery.splice(index, 1)); edit(null);}}>
+      <button type="button" className="hst-image" onClick={() => show(true)}>
+        {preview && <StudioPhoto src={preview.src} alt={item.alt} width={480} height={210}/>}
+        <span><Replace size={15}/>Replace photo</span>
+      </button>
+      <Field label="Caption" value={item.label} change={label => update({label})}/>
+      <Field label="Alt text" value={item.alt} change={alt => update({alt})}/>
+      <label className="hst-field"><span>Gallery category</span>
+        <select value={galleryCategory(item)} onChange={e => update({category:e.target.value as typeof item.category})}>
+          {WEBSITE_GALLERY_CATEGORIES.map(category => <option key={category}>{category}</option>)}
+        </select>
+      </label>
+      <Field label="Supporting caption" value={item.caption ?? ""} rows={2} maxLength={250} required={false} change={caption => update({caption})}/>
+    </EditDialog>}
+    {picker && <PhotoLibrary source={source} initial={item?.key} protect={item?.key} choose={choose}
+      action={item ? "Use photo" : "Add to gallery"} close={() => show(false)}/>}
   </>;
 }

@@ -22,11 +22,11 @@ describe("fused room rack style contract", () => {
     for (const cls of used) expect(css).toContain(`.${cls}`);
   });
 
-  it("keeps the board + rail layout, underline view tabs, and sticky rail", () => {
+  it("keeps the board layout, shared Glide view switch and sticky rail", () => {
     expect(css).toMatch(/\.board-layout\{[^}]*grid-template-columns/);
-    expect(css).toMatch(/\.board-viewtabs/);
-    expect(css).toMatch(/\.board-viewtabs button\.active\{[^}]*border-bottom-color/);
-    expect(css).not.toMatch(/\.board-viewtabs button\.active\{[^}]*border-radius:999px/);
+    expect(tsx).toContain('<SlidingRail active={view} role="group" aria-label="Room bookings views">');
+    expect(tsx).toContain('aria-pressed={view === "board"}');
+    expect(css).not.toContain(".board-viewtabs");
     expect(css).not.toMatch(/\.board-tablist/);
     expect(css).toMatch(/\.board-ops\{[^}]*position:\s*sticky/);
   });

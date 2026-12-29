@@ -247,12 +247,6 @@
 .crd-folio-fill.clear{background:var(--cp-green)}
 
 /* Tabs */
-.crd-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
-.crd-tabs button{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:8px 14px;border:1px solid var(--cp-line);border-radius:99px;background:var(--cp-panel);color:var(--cp-muted);font-size:10px;font-weight:700;cursor:pointer}
-.crd-tabs button svg{flex-shrink:0}
-.crd-tabs button:hover{color:var(--cp-text);border-color:var(--cp-accent)}
-.crd-tabs button:focus-visible{outline:2px solid var(--cp-green);outline-offset:2px}
-.crd-tabs button.active{color:var(--cp-text);border-color:var(--cp-green);background:var(--cp-panel-2)}
 .crd-panel{animation:crdPanelIn .18s ease-out}
 
 /* Detail cards / dl (kept from the prior detail layout) */
@@ -790,8 +784,6 @@
   .customer-reservation-actions,.customer-reservation-action-buttons{width:100%}
   .customer-reservation-action-buttons{display:grid;grid-template-columns:1fr}
   .customer-reservation-action-buttons .btn{width:100%}
-  .crd-tabs{gap:6px}
-  .crd-tabs button{flex:1 1 auto;justify-content:center}
   .customer-reservation-detail .customer-detail-card{padding:22px 18px}
   .customer-reservation-detail .customer-detail-card dl>div{align-items:flex-start;flex-direction:column;gap:4px}
   .customer-reservation-detail .customer-detail-card dd{max-width:100%;text-align:left}

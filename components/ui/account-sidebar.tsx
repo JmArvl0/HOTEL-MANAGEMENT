@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { SlidingRail } from "./sliding-rail";
 import {
   ArrowLeft, BookOpen, BriefcaseBusiness, Building2, ChevronDown, ChevronRight,
   ClipboardList, ConciergeBell, Crown, History, LayoutGrid, PanelLeft, Pin, Search,
@@ -264,8 +265,10 @@ function SidebarBody<K extends string>({
   }
   function tabs() {
     return <div className="sn-tabs">
+      <SlidingRail active={snapshot ? "recent" : "pinned"} role="group" aria-label="Shortcuts">
       <button type="button" aria-pressed={!snapshot} onClick={() => setSnapshot(null)}><Pin size={13} />Pinned</button>
       <button type="button" aria-pressed={!!snapshot} onClick={() => setSnapshot(prefs.recent)}><History size={14} />Recent</button>
+      </SlidingRail>
       <button type="button" className="sn-icon" onClick={() => show("directory")} aria-label="Manage shortcuts" title="Manage shortcuts"><SlidersHorizontal size={15} /></button>
     </div>;
   }

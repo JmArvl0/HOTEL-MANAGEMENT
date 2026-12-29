@@ -1489,12 +1489,7 @@ html:not(.theme-light) .tt-rays{opacity:1;transform:none}
 .app-shell.owner-workspace .owner-section-head h2{margin:0;font-size: 18px;font-weight:750;letter-spacing:-.2px}
 .app-shell.owner-workspace .owner-section-head p{margin:4px 0 0;font-size: 12px;color:#93a0b4}
 .app-shell.owner-workspace .owner-empty{padding:44px 24px;border:1px dashed var(--dl);border-radius:12px}
-.app-shell.owner-workspace .owner-tabs{display:flex;flex-wrap:wrap;gap:8px}
-.app-shell.owner-workspace .owner-tabs button{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:8px 14px;border:1px solid var(--dl);border-radius:999px;background:var(--ds);color:#93a0b4;font-size: 12px;font-weight:750;cursor:pointer}
-.app-shell.owner-workspace .owner-tabs button:hover{border-color:#3b82f640;color:#e8edf4}
-.app-shell.owner-workspace .owner-tabs button.active{background: #f3f4f6;border-color: #f3f4f6;color: var(--ops-ink)}
 .app-shell.owner-workspace .owner-count{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:#0f141b;color:#fcd34d;font-size:12px;font-weight:800}
-.app-shell.owner-workspace .owner-tabs button.active .owner-count{background:#111827;color:#f59e0b}
 .app-shell.owner-workspace .owner-collapse{border:1px solid var(--dl);border-radius:12px;background:var(--ds);overflow:hidden}
 .app-shell.owner-workspace .owner-collapse summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;cursor:pointer;list-style:none}
 .app-shell.owner-workspace .owner-collapse summary::-webkit-details-marker{display:none}
@@ -1536,10 +1531,7 @@ html:not(.theme-light) .tt-rays{opacity:1;transform:none}
 .theme-light .app-shell.owner-workspace .owner-metric-grid .metric-card.tone-good small{color: var(--ops-success-ink)}
 .theme-light .app-shell.owner-workspace .owner-metric-grid .metric-card.tone-warn small{color: var(--ops-warning-ink)}
 .theme-light .app-shell.owner-workspace .owner-metric-grid .metric-card.tone-bad small{color: var(--ops-danger-ink)}
-.theme-light .app-shell.owner-workspace .owner-tabs button{background: var(--ops-surface);border-color: var(--ops-border);color: var(--ops-text-2);font-size: 12px}
-.theme-light .app-shell.owner-workspace .owner-tabs button.active{background: var(--ops-ink);border-color: var(--ops-ink);color: #fff}
 .theme-light .app-shell.owner-workspace .owner-count{background: var(--ops-paper);color: var(--ops-text-2);font-size: 12px}
-.theme-light .app-shell.owner-workspace .owner-tabs button.active .owner-count{background: rgb(255 255 255 / 0.2);color: #fff}
 .theme-light .app-shell.owner-workspace .owner-collapse{background: var(--ops-surface);border-color: var(--ops-border);border-radius: var(--ops-r-card)}
 .theme-light .app-shell.owner-workspace .owner-role-icon{background: var(--ops-paper);color: var(--ops-ink)}
 .theme-light .app-shell.owner-workspace .owner-role-count{background: var(--ops-paper);color: var(--ops-text-2)}
@@ -1651,7 +1643,6 @@ html:not(.theme-light) .tt-rays{opacity:1;transform:none}
 .theme-light .app-shell .admin-health-section{font-size: 13px}
 .theme-light .app-shell .admin-quick-section{font-size: 13px}
 .theme-light .app-shell .owner-section-head{font-size: 13px}
-.theme-light .app-shell .owner-tabs button.active{background: var(--ops-ink);color: #fff;border-color: var(--ops-ink)}
 .app-shell .property-pill > span{background: var(--haven-brand-600);color: #ffffff;display: inline-flex;align-items: center;justify-content: center;width: 24px;height: 24px;border-radius: var(--st-radius-md);font-size: 12px;font-weight: 800;letter-spacing: 0.05em}
 .app-shell .sidebar nav button.active i{background: rgb(17 24 39 / 0.1);color: var(--ops-ink)}
 .app-shell .profile > span{background: #f3f4f6;color: var(--ops-ink)}
@@ -1751,7 +1742,6 @@ html:not(.theme-light) .tt-rays{opacity:1;transform:none}
 .theme-light .app-shell.owner-workspace .owner-result-count{font-size: 12px;color: var(--ops-text-3)}
 .theme-light .app-shell.owner-workspace .owner-section-head h2{font-size: 18px;font-weight: 600;color: var(--ops-ink)}
 .theme-light .app-shell.owner-workspace .owner-section-head p{font-size: 12px;color: var(--ops-text-2)}
-.theme-light .app-shell.owner-workspace .owner-tabs button:hover{border-color: var(--ops-ink);color: var(--ops-ink)}
 .theme-light .app-shell.owner-workspace .owner-collapse summary strong{font-size: 13px}
 .theme-light .app-shell.owner-workspace .owner-collapse-note{font-size: 12px;color: var(--ops-text-2)}
 .theme-light .app-shell.owner-workspace .owner-role-card header small{font-size: 12px}
