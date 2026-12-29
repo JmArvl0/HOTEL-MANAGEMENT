@@ -120,16 +120,20 @@ async function checkRackBadge(page) {
   const contrast = await badge.evaluate(element => {
     const scratch = document.createElement("canvas");
     const ctx = scratch.getContext("2d");
-    const luma = color => {
+    ctx.fillStyle = "white";
+    ctx.fillRect(0, 0, 1, 1);
+    // Later fills paint over earlier ones, so a see-through color keeps what is behind it.
+    const paint = color => {
       ctx.fillStyle = color;
       ctx.fillRect(0, 0, 1, 1);
       return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3).map(value => value / 255)
         .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
         .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
     };
-    const style = getComputedStyle(element);
-    const foreground = luma(style.color);
-    const background = luma(style.backgroundColor);
+    const layers = [];
+    for (let node = element; node; node = node.parentElement) layers.unshift(getComputedStyle(node).backgroundColor);
+    const background = layers.map(paint).at(-1);
+    const foreground = paint(getComputedStyle(element).color);
     return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
   });
   assert.ok(contrast >= 4.5, `Room type badge text contrast ${contrast.toFixed(2)}:1`);
