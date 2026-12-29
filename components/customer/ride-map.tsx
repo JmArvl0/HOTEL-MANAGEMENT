@@ -19,6 +19,7 @@ export function RideMap({ ends, focus, going, labels }: { ends: RideMapEnds; foc
   const scene = size.width ? rideScene(ends, focus, phone) : null;
   const wanted = scene ? `/ride-maps/${scene.plate.id}-${light ? "light" : "dark"}.webp` : "";
   const [shown, setShown] = useState("");
+  const [failed, setFailed] = useState("");
 
   useEffect(() => {
     const node = host.current;
@@ -37,7 +38,7 @@ export function RideMap({ ends, focus, going, labels }: { ends: RideMapEnds; foc
     let live = true;
     const image = new Image();
     image.src = wanted;
-    image.decode().catch(() => {}).then(() => { if (live) setShown(wanted); });
+    image.decode().then(() => { if (live) setShown(wanted); }, () => { if (live) setFailed(wanted); });
     return () => { live = false; };
   }, [wanted]);
 
@@ -48,10 +49,17 @@ export function RideMap({ ends, focus, going, labels }: { ends: RideMapEnds; foc
   const pin = (point: { lat: number; lng: number } | null | undefined, kind: "from" | "to") => {
     if (!scene || !view || !point) return null;
     const [x, y] = project(scene.plate, point);
-    return <span className={`rt-pin ${kind}`} style={{ transform: `translate(${x * view.scale + view.x}px,${y * view.scale + view.y}px)` }}><i /><b>{labels[kind]}</b></span>;
+    const left = x * view.scale + view.x;
+    const top = y * view.scale + view.y;
+    const edge = Math.min(86, size.width / 4);
+    const offset = Math.max(edge, Math.min(size.width - edge, left)) - left;
+    return <span className={`rt-pin ${kind}`} style={{ transform: `translate(${left}px,${top}px)` }}>
+      <i /><b style={{ left: offset, ...(top < 50 ? { bottom: "auto", top: 15 } : {}) }}>{labels[kind]}</b>
+    </span>;
   };
   return <div className="rt-map" ref={host} data-ready={ready} aria-hidden="true">
-    {scene && view && <>
+    {size.width > 0 && (!scene || (failed === wanted && !ready)) && <span className="rt-map-fallback">Map unavailable. See the stops below.</span>}
+    {ready && scene && view && <>
       <div className="rt-view" key={scene.plate.id} style={{ width: scene.plate.w, height: scene.plate.h, transform: `translate(${view.x}px,${view.y}px) scale(${view.scale})` }}>
         {/* A stored picture placed by exact pixel geometry; next/image would resize it. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}

@@ -1,75 +1,192 @@
-/* Haven Rewards: what the points are worth, what the next stay earns, and where points came from. */
-.customer-shell .customer-rewards-page { display: grid; gap: 30px; color: var(--cp-text); font-size: 17px; line-height: 1.5; font-variant-numeric: tabular-nums; }
-.customer-shell .customer-rewards-page :is(h1,h2,p,dl,dd,ol) { margin: 0; }
-.customer-shell .customer-rewards-page .customer-rewards-hero { margin: 0; }
-/* The shared accent button is the same navy as this header; its rule is !important. */
-:root:root .customer-rewards-page .customer-rewards-hero .btn { border-color: #f8f6f0 !important; background: #f8f6f0 !important; color: #172639 !important; }
-:root:root .customer-rewards-page .customer-rewards-hero p { font-size: 17px; line-height: 1.5; }
-.customer-shell .customer-rewards-page .btn { min-height: 48px; border-radius: 12px; font-size: 16px; }
-.customer-shell .customer-rewards-page h2 { font: 640 22px/1.3 var(--font-sans), sans-serif; letter-spacing: -.02em; }
-
-:root:root .rw-wallet { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: hidden; border: 1px solid var(--cp-line); border-radius: 22px; background: var(--cp-panel); }
-:root:root .rw-wallet > section { display: grid; align-content: start; gap: 12px; padding: clamp(22px, 2.6vw, 34px); }
-:root:root .rw-credit { background: linear-gradient(125deg, #c9cfd6, #eef1f4 45%, #b4bcc6); color: #172639; }
-:root:root .rw-credit.tier-gold { background: linear-gradient(125deg, #dfc07e, #f7ebcd 45%, #d1aa5f); }
-:root:root .rw-credit.tier-platinum { background: linear-gradient(125deg, #a9b6c9, #e6ecf5 45%, #8f9fb8); }
-.customer-shell .customer-rewards-page .rw-credit :is(h2,p) { color: inherit; font-size: 18px; }
-:root:root .rw-credit strong { display: block; font-size: clamp(46px, 5.4vw, 68px); font-weight: 720; line-height: 1.05; letter-spacing: -.05em; overflow-wrap: anywhere; }
-:root:root .rw-credit .rw-next { margin-top: auto; padding-top: 14px; border-top: 1px solid color-mix(in srgb, #172639 28%, transparent); }
-:root:root .rw-bar { height: 10px; margin-top: 10px; overflow: hidden; border-radius: 99px; background: color-mix(in srgb, #172639 18%, transparent); }
-:root:root .rw-bar span { display: block; height: 100%; border-radius: inherit; background: #172639; transform-origin: left; }
-
-:root:root .rw-plan label { font-size: 17px; }
-:root:root .rw-plan output { display: block; }
-:root:root .rw-plan label b { display: block; font-size: 29px; letter-spacing: -.03em; line-height: 1.25; }
-:root:root .rw-plan input { width: 100%; height: 44px; margin: 0; accent-color: var(--cp-text); cursor: pointer; }
-:root:root .rw-plan input:focus-visible { outline: 3px solid var(--cp-gold); outline-offset: 2px; border-radius: 8px; }
-.customer-shell .customer-rewards-page .rw-earn { font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
-:root:root .rw-muted { color: var(--cp-muted); }
-
-:root:root .rw-history { display: grid; gap: 14px; }
-:root:root .rw-ledger { width: 100%; border: 1px solid var(--cp-line); border-radius: 18px; border-spacing: 0; border-collapse: separate; overflow: hidden; background: var(--cp-panel); font-size: 17px; }
-:root:root .rw-ledger :is(th,td) { padding: 16px 24px; border-top: 1px solid var(--cp-line); text-align: left; vertical-align: top; font-size: 17px; }
-:root:root .rw-ledger thead th { border-top: 0; color: var(--cp-muted); background: none; font-size: 15px; font-weight: 500; letter-spacing: 0; text-transform: none; }
-:root:root .rw-ledger :is(th,td):nth-child(n+3) { text-align: right; white-space: nowrap; }
-:root:root .rw-ledger td b { font-size: 17px; font-weight: 620; }
-:root:root .rw-ledger td small { display: block; color: var(--cp-muted); font-size: 15px; overflow-wrap: anywhere; }
-:root:root .rw-ledger .points-positive { color: var(--cp-green); font-weight: 680; }
-:root:root .rw-ledger .points-negative { font-weight: 680; }
-:root:root .rw-empty { display: grid; justify-items: start; gap: 10px; padding: 28px; border: 1px solid var(--cp-line); border-radius: 18px; background: var(--cp-panel); }
-
-:root:root .rw-tiers { border: 1px solid var(--cp-line); border-radius: 18px; background: var(--cp-panel); }
-:root:root .rw-tiers summary { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 64px; padding: 0 24px; font-weight: 620; cursor: pointer; list-style: none; }
-:root:root .rw-tiers summary::-webkit-details-marker { display: none; }
-:root:root .rw-tiers summary svg { flex: none; transition: transform 150ms ease-out; }
-:root:root .rw-tiers[open] summary svg { transform: rotate(180deg); }
-:root:root .rw-tiers ol { padding: 0 24px; list-style: none; }
-:root:root .rw-tiers li { display: grid; grid-template-columns: 170px minmax(0, 1fr) auto; gap: 4px 20px; padding: 16px 0; border-top: 1px solid var(--cp-line); }
-:root:root .rw-tiers li b { font-size: 18px; }
-:root:root .rw-tiers li[aria-current] { font-weight: 620; }
-:root:root .rw-tiers > p { padding: 16px 24px 22px; border-top: 1px solid var(--cp-line); color: var(--cp-muted); }
-
-.customer-rewards-page :is(.table-pagination,.table-pagination-controls) { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; color: var(--cp-muted); font-size: 16px; }
-.customer-rewards-page .table-pagination-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 48px; min-height: 48px; padding: 6px 16px; border: 1px solid var(--cp-line); border-radius: 12px; background: var(--cp-panel); color: var(--cp-text); font-size: 16px; cursor: pointer; }
-.customer-rewards-page .table-pagination-button:disabled { color: var(--cp-muted); cursor: default; }
-.customer-rewards-page :is(.table-pagination-button,summary):focus-visible { outline: 3px solid var(--cp-gold); outline-offset: 2px; }
-.loyalty-summary-loading .haven-skeleton { width: 100%; height: 300px; }
-
-@media (max-width: 760px), (min-width: 901px) and (max-width: 1050px) {
-  :root:root .rw-wallet { grid-template-columns: minmax(0, 1fr); }
-  .loyalty-summary-loading .haven-skeleton { height: 520px; }
+/* The portal and dialogs have different theme roots. Carry only the rewards colors across them. */
+.customer-rewards-page, .rw-dialog {
+  --rw-ink:#e8edf4; --rw-muted:#b1c0d3; --rw-line:#36455a; --rw-soft:#243248; --rw-panel:#161d27;
+  --rw-blue:#a7c8ff; --rw-plot-fill:#233e63; --rw-green:#6ee7b7; --rw-earn:#13352c;
+  --rw-progress:#e1b672; --rw-track:#413a31;
 }
-@media (max-width: 600px) {
-  .customer-shell .customer-rewards-page { gap: 24px; }
-  :root:root .rw-ledger, :root:root .rw-ledger tbody { display: block; }
-  :root:root .rw-ledger thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  :root:root .rw-ledger tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; padding: 14px 18px; border-top: 1px solid var(--cp-line); }
-  :root:root .rw-ledger tbody tr:first-child { border-top: 0; }
-  :root:root .rw-ledger td { padding: 0; border: 0; }
-  :root:root .rw-ledger td:nth-child(1) { grid-area: 2 / 1; color: var(--cp-muted); font-size: 15px; }
-  :root:root .rw-ledger td:nth-child(2) { grid-area: 1 / 1; }
-  :root:root .rw-ledger td:nth-child(3) { grid-area: 1 / 2; }
-  :root:root .rw-ledger td:nth-child(4) { grid-area: 2 / 2; color: var(--cp-muted); font-size: 15px; }
-  :root:root .rw-tiers li { grid-template-columns: minmax(0, 1fr) auto; }
-  :root:root .rw-tiers li > span:last-child { grid-column: 1 / -1; }
+.theme-light :is(.customer-rewards-page,.rw-dialog) {
+  --rw-ink:#132941; --rw-muted:#53657b; --rw-line:#d6deea; --rw-soft:#f2f5f9; --rw-panel:#fff;
+  --rw-blue:#2448c6; --rw-plot-fill:#e4edff; --rw-green:#08664e; --rw-earn:#e8f6ef;
+  --rw-progress:#a86e24; --rw-track:#f1ece3;
+}
+.customer-shell .customer-rewards-page,.rw-root,.loyalty-loading {
+  display:grid; gap:20px; grid-template-columns:minmax(0,1fr);
+  font:450 15px/1.5 var(--font-sans),sans-serif; color:var(--rw-ink); font-variant-numeric:tabular-nums;
+}
+.customer-rewards-page {container:rewards / inline-size}
+.customer-rewards-page :is(h1,h2,p),.rw-dialog :is(p,dl,dd) {margin:0}
+.customer-rewards-page svg,.rw-dialog svg {display:block;flex:none}
+.customer-shell .customer-rewards-page .rw-heading h1 {font:510 clamp(29px,3.1vw,42px)/1.15 var(--font-display),Georgia,serif;letter-spacing:-.045em;color:inherit}
+.customer-shell .customer-rewards-page h2 {font:630 20px/1.3 var(--font-sans),sans-serif;letter-spacing:-.025em;color:inherit}
+.customer-shell .customer-rewards-page .btn {min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:15px;border-radius:12px}
+.rw-between,.rw-heading,.rw-refine {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.rw-layout,.rw-ledger {display:grid;grid-template-columns:minmax(0,46fr) minmax(0,54fr);gap:20px}
+.rw-layout>*,.rw-ledger>* {min-width:0}
+.rw-box,.loyalty-error {padding:22px;border-radius:18px;border:1px solid var(--rw-line);background:var(--rw-panel)}
+.rw-root :where(.rw-item,.rw-month,.rw-icon,.rw-reset,.rw-presets button) {font:inherit;color:inherit;border:0;cursor:pointer;padding:0;background:none}
+.rw-root :is(button,input[type=range]):focus-visible {outline:3px solid var(--rw-blue);outline-offset:3px}
+.rw-root .rw-icon {display:grid;place-items:center;min-width:42px;min-height:42px;border:1px solid var(--rw-line);border-radius:12px}
+.rw-root .rw-icon:hover {background:var(--rw-soft)}
+.loyalty-summary-loading .haven-skeleton {width:100%;height:340px}
+.loyalty-error {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:16px}
+.loyalty-error p {color:var(--rw-muted)}
+.rw-primary-card {display:grid;grid-template-rows:1fr auto;gap:14px}
+.rw-card-tools {display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rw-card-tools .btn {min-height:48px}
+.rw-metal {--metal:#ebcc94;--etch:#936424;--type:#412b0f}
+.rw-root [data-metal="silver"],.rw-sample[data-metal="silver"] {--metal:#dbe3eb;--etch:#5e788d;--type:#1e3850}
+.rw-root [data-metal="platinum"],.rw-sample[data-metal="platinum"] {--metal:#162e47;--etch:#a7bbce;--type:#f5f7fa}
+.rw-metal {
+ position:relative; isolation:isolate; overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;
+ justify-content:space-between; min-height:258px; padding:27px 30px; color:var(--type);background:var(--metal);
+ border-radius:22px; border:1px solid var(--etch);box-shadow:inset 0 1px 0 #ffffff99, inset 0 -2px 0 #49371b1f,0 5px 9px -6px #2d1d0666;
+ text-align:left; gap:16px
+}
+button.rw-metal {font:inherit;cursor:pointer;width:100%;min-width:0}
+.rw-metal:before {content:"";position:absolute;inset:8px;border:1px solid var(--etch);border-radius:15px;opacity:.58;pointer-events:none}
+.rw-metal:after {content:"";position:absolute;inset:11px;border:1px solid var(--etch);border-radius:12px;opacity:.26;pointer-events:none}
+button.rw-metal:hover {box-shadow:inset 0 1px 0 #ffffff99,inset 0 -2px 0 #49371b1f,0 11px 18px -11px #2d1d0655}
+.rw-engraving {position:absolute;width:62%;height:auto;bottom:0;right:-5%;color:var(--etch);z-index:-1;pointer-events:none}
+.rw-lockup,.rw-badge,.rw-open {display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.rw-lockup {font:600 18px/1.25 var(--font-display),Georgia,serif;letter-spacing:.15em}
+.rw-badge,.rw-open {position:absolute;right:24px;border:1px solid var(--etch);background:var(--metal);border-radius:20px}
+.rw-badge {font-size:14px;font-weight:620;padding:5px 12px;top:23px;gap:5px}
+.rw-open {width:35px;height:35px;bottom:23px}
+.rw-metal:hover .rw-open {background:var(--type);color:var(--metal)}
+.rw-value {display:grid;gap:3px;font-size:14px;font-weight:510}
+.rw-value strong,.rw-sample strong {font-size:clamp(44px,4.6vw,62px);letter-spacing:-.064em;font-weight:540;line-height:1.12}
+.rw-holder {max-width:48%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:580;letter-spacing:.02em}
+.rw-sample {min-height:174px;justify-content:center;gap:3px}
+.rw-sample .rw-engraving {width:48%}
+.rw-sample strong {font-size:42px}
+
+.rw-value {max-width:51%}
+.rw-value strong {font-size:clamp(40px,5cqi,62px);overflow-wrap:anywhere}
+.rw-value:has(strong[data-long=true]) strong {font-size:clamp(24px,3cqi,36px)}
+.rw-calculator,.rw-benefits {display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.rw-calculator {padding-top:16px;align-content:space-between}
+.rw-level {font-size:14px;display:grid;gap:8px}
+.rw-level [role=progressbar] {height:7px;background:var(--rw-track);border-radius:8px;overflow:hidden}
+.rw-level i {display:block;height:100%;background:var(--rw-progress);border-radius:inherit}
+.rw-estimate {display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.rw-estimate .rw-between strong {font-size:21px;font-weight:620;letter-spacing:-.035em}
+.rw-estimate label,.rw-level span,.rw-output span,.rw-year {color:var(--rw-muted);font-size:14px}
+.customer-shell .rw-estimate input[type=range] {accent-color:var(--rw-blue);width:100%;height:28px;margin:0;cursor:pointer;padding:0;appearance:auto;box-shadow:none;background:transparent;border:0}
+.rw-presets {display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.rw-root .rw-presets button,.rw-root .rw-reset {padding:7px;min-height:40px;border-radius:10px;background:var(--rw-soft);font-weight:580;font-size:14px;border:1px solid transparent}
+.rw-root .rw-presets button:hover,.rw-root .rw-reset:hover {border-color:var(--rw-blue)}
+.rw-root .rw-presets button[aria-pressed=true],.rw-root .rw-reset {color:var(--rw-blue);background:var(--rw-plot-fill);border-color:var(--rw-blue)}
+.rw-estimate output {display:grid;gap:4px;background:var(--rw-earn);color:var(--rw-green);font-size:14px;border-radius:13px;padding:14px 16px;margin-top:4px}
+.rw-estimate output>span:first-child,.rw-strip,.rw-reset {display:flex;align-items:center;gap:7px}
+.rw-estimate output>span:first-child {font-size:15px}
+.rw-estimate output strong {font-weight:680}
+.rw-chart {display:grid;gap:14px;grid-template-rows:auto auto 1fr;min-height:305px;max-height:395px;align-self:start}
+.rw-output {display:flex;gap:5px 14px;align-items:baseline;flex-wrap:wrap}
+.rw-output strong {font-size:28px;letter-spacing:-.05em;font-weight:600}
+.rw-plot {min-height:145px;position:relative;margin:0 9px 31px}
+.rw-plot svg {position:absolute;width:100%;height:100%;inset:0}
+.rw-root .rw-month {position:absolute;top:0;height:100%;width:min(16%,58px);transform:translateX(-50%);border-radius:9px}
+.rw-root .rw-month:disabled {opacity:.72;cursor:default}
+.rw-root .rw-month:enabled:hover,.rw-root .rw-month[aria-pressed=true] {background:color-mix(in srgb,var(--rw-blue) 7%,transparent)}
+.rw-month i {position:absolute;left:50%;transform:translate(-50%,-50%);border-radius:50%;width:12px;height:12px;background:var(--rw-panel);border:3px solid var(--rw-blue)}
+.rw-month:hover i,.rw-month[data-focus=true] i {box-shadow:0 0 0 6px color-mix(in srgb,var(--rw-blue) 14%,transparent);background:var(--rw-blue);border-color:var(--rw-panel);width:17px;height:17px}
+.rw-month span {position:absolute;left:50%;transform:translateX(-50%);top:100%;font-size:14px;text-align:center;color:var(--rw-muted);padding:6px;white-space:nowrap;min-width:max-content}
+.rw-month[data-focus=true] span {font-weight:650;color:var(--rw-blue)}
+.rw-refine {margin-top:14px}
+.rw-search {display:flex;align-items:center;gap:8px;flex:1 1 172px;min-width:0;color:var(--rw-muted);padding-inline:11px;border:1px solid var(--rw-line);border-radius:12px}
+.customer-shell .rw-search input[type=search] {width:100%;min-width:0;background:none;color:var(--rw-ink);border:0;min-height:42px;padding:0;box-shadow:none;outline:none;font-size:15px}
+.customer-shell .rw-search input::placeholder {color:var(--rw-muted)}
+.rw-search:focus-within {outline:2px solid var(--rw-blue)}
+.rw-rows {margin-top:8px}
+.rw-activity .table-pagination {
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  padding:14px 0 0;border-top:1px solid var(--rw-line);color:var(--rw-muted);font-size:14px;
+}
+.rw-activity .table-pagination-controls {display:flex;align-items:center;gap:8px}
+.rw-activity .table-pagination-button {
+  display:grid;place-items:center;min-width:44px;min-height:44px;padding:0;cursor:pointer;
+  border:1px solid var(--rw-line);border-radius:11px;background:var(--rw-panel);color:var(--rw-ink);
+}
+.rw-activity .table-pagination-button:enabled:hover {background:var(--rw-soft)}
+.rw-activity .table-pagination-button:disabled {opacity:.5;cursor:default}
+.rw-activity .table-pagination-button span,.rw-activity .table-pagination-page {display:none}
+@container rewards (min-width:761px) {
+  .rw-ledger:has(.table-pagination) .rw-chart {min-height:380px}
+}
+@container rewards (max-width:384px) {
+  .rw-activity .table-pagination-controls {width:100%;justify-content:space-between}
+  .rw-activity .table-pagination-page {display:inline}
+}
+.rw-root .rw-item {display:grid;grid-template-columns:40px minmax(0,1fr) auto 18px;text-align:left;align-items:center;gap:12px;width:100%;padding:14px 5px;border-radius:10px;position:relative}
+.rw-item+.rw-item:before {position:absolute;content:"";height:1px;inset:-1px 5px auto;background:var(--rw-line)}
+.rw-root .rw-item:hover {background:var(--rw-soft)}
+.rw-item>span:not(.rw-symbol) {display:grid;gap:2px}
+.rw-item>span:nth-child(3) {text-align:right}
+.rw-item small,.rw-rules p,.rw-note {font-size:14px;color:var(--rw-muted)}
+.rw-item>svg {color:var(--rw-muted)}
+.rw-plus {color:var(--rw-green)}
+.rw-symbol {display:grid;place-items:center;width:40px;height:40px;background:var(--rw-plot-fill);color:var(--rw-blue);border-radius:50%}
+.rw-symbol[data-sign=true] {background:var(--rw-earn);color:var(--rw-green)}
+.rw-blank {display:grid;justify-items:center;gap:12px;text-align:center;padding:34px 12px}
+.rw-dialog :is(.rw-benefits,.rw-lines) {color:var(--rw-ink);font:450 15px/1.5 var(--font-sans),sans-serif}
+.rw-dialog .rw-sample .rw-badge svg,.customer-shell .rw-metal .rw-badge svg {color:var(--type)}
+.rw-dialog .rw-sample .rw-engraving,.customer-shell .rw-metal .rw-engraving {color:var(--etch)}
+.rw-lines>div {display:flex;justify-content:space-between;align-items:center;gap:16px;padding-block:13px}
+.rw-lines>div+div {border-top:1px solid var(--rw-line)}
+.rw-lines dt {color:var(--rw-muted)}
+.rw-lines dd {font-weight:600;text-align:right;overflow-wrap:anywhere}
+.rw-rules,.rw-strip,.rw-dialog .rw-note {padding:13px 16px;background:var(--rw-soft);border-radius:12px;overflow-wrap:anywhere}
+.rw-rules summary {display:flex;align-items:center;justify-content:space-between;list-style:none;font-weight:600;cursor:pointer}
+.rw-rules summary::-webkit-details-marker {display:none}
+.rw-rules[open] svg {transform:rotate(180deg)}
+.rw-dialog .rw-rules p {margin-top:10px}
+.rw-strip {font-size:19px;gap:12px;margin-bottom:6px;color:var(--rw-ink)}
+@media (prefers-reduced-motion:no-preference) {
+  .rw-month i,.rw-metal,.rw-open,.rw-item,.rw-presets button {transition:background-color .15s ease,color .15s ease,box-shadow .15s ease}
+}
+@container rewards (max-width:980px) {
+  .rw-root,.rw-layout,.rw-ledger {gap:15px}
+  .rw-box {padding:18px}
+  .customer-shell .rw-card-tools .btn {padding-inline:7px;font-size:14px;gap:6px}
+  .rw-metal {padding-inline:23px}
+  .rw-card-tools {gap:7px}
+}
+@container rewards (max-width:760px) {
+  .rw-layout,.rw-ledger {grid-template-columns:minmax(0,1fr)}
+  button.rw-metal {min-height:235px}
+  .rw-primary-card {gap:10px}
+  .loyalty-summary-loading .haven-skeleton {height:580px}
+  .rw-engraving {max-width:315px}
+}
+@container rewards (max-width:530px) {
+  .rw-box {padding:16px}
+  .customer-shell .customer-rewards-page h2 {font-size:18px}
+  .customer-shell .customer-rewards-page .rw-heading>.btn {padding:8px 10px;font-size:14px}
+  .rw-root .rw-item {gap:8px;grid-template-columns:34px minmax(0,1fr) auto 15px;padding:13px 0;font-size:14px}
+  .rw-item small {font-size:13px}
+  .rw-symbol {height:34px;width:34px}
+  .rw-engraving {width:58%}
+  .rw-estimate output {padding:12px}
+  .rw-root .rw-presets button {padding:6px 3px}
+  .loyalty-error {grid-template-columns:auto 1fr}
+  .loyalty-error .btn {grid-column:1/-1}
+}
+@container rewards (max-width:340px) {
+  .customer-shell .rw-card-tools .btn {font-size:13px;padding-inline:4px}
+  .rw-root .rw-item {grid-template-columns:minmax(0,1fr) auto 15px}
+  .rw-item .rw-symbol {display:none}
+  .rw-metal {padding-inline:18px}
+  .rw-badge {right:18px;padding-inline:8px}
+  .rw-lockup {font-size:15px;letter-spacing:.1em;gap:4px}
+  .rw-metal .rw-badge {font-size:13px}
+  .rw-between {gap:8px}
+  .rw-estimate output>span:first-child {font-size:14px;flex-wrap:wrap}
+  .rw-root .rw-presets button {font-size:13px}
+}
+@media (max-width:540px) {
+  .rw-sample {padding:18px 22px;min-height:158px}
+  .rw-sample .rw-engraving {width:51%}
+  .rw-sample>span:last-child {max-width:115px}
+  .rw-lines>div {font-size:14px}
+  .rw-benefits .rw-sample .rw-badge {top:18px;right:18px}
 }

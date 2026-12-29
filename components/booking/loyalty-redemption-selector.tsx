@@ -1,96 +1,186 @@
 "use client";
+
+import Link from "next/link";
+import { useEffect, useId, useState } from "react";
+import { ArrowRight, ChevronRight, CircleCheck, Coins } from "lucide-react";
+import { Modal } from "@/components/ui/Modal";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
-
-import { Coins } from "lucide-react";
-import { useEffect, useState } from "react";
-import { formatPeso } from "@/lib/format";
+import { formatPeso, formatStayDate, fromCentavos, toCentavos } from "@/lib/format";
 import { POINTS_TO_PESO } from "@/lib/loyalty";
+import "./loyalty-redemption.css";
 
-// Points-for-folio redemption inside the reservation folio panel. The rate is
-// POINTS_TO_PESO (PHP 1 per point). Server RPC owns balance checks and
-// idempotency; this only collects the amount and confirms.
-export default function LoyaltyRedemptionSelector({ reservationId, folioBalance }: { reservationId: string; folioBalance: number }) {
-  const [points, setPoints] = useState<number | null>(null);
-  const [amount, setAmount] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+type Bill = { id: string; reference: string; balance: number };
+type Stay = Bill & { room: string; checkIn: string; checkOut: string; current: boolean };
+type Offer = { points: number; stays: Stay[] };
+type Result = { creditAmount: number; remainingPoints: number; folioBalance: number };
+
+const count = (value: number) => value.toLocaleString("en-PH");
+const cap = (points: number, balance: number) => Math.min(Math.floor(points), Math.floor(balance / POINTS_TO_PESO), 1000000);
+
+// The card requests eligible bills only when opened. In the reservation view the
+// server has already chosen an invoice, so both paths can share one confirmation.
+export function RewardsRedemptionDialog({ onClose }: { onClose: () => void }) {
+  const [offer, setOffer] = useState<Offer | null>(null);
+  const [stay, choose] = useState<Stay | null>(null);
+  const [error, fail] = useState("");
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
-    let live = true;
-    fetchPublic("/api/account/loyalty", { cache: "no-store" })
-      .then(async (res) => ({ ok: res.ok, body: await readResponse(res) }))
-      .then(({ ok, body }) => { if (live && ok) setPoints(Number(body.data?.points ?? 0)); })
-      .catch(() => {});
-    return () => { live = false; };
-  }, []);
-  if (points === null || points <= 0 || folioBalance <= 0) return null;
-  // The RPC credits least(points, invoice total) but debits every point sent,
-  // so the cap must never exceed the folio balance — otherwise points burn for
-  // credit the guest never receives.
-  const max = Math.min(points, Math.floor(folioBalance));
-  const applied = Math.min(Math.max(0, amount), max);
-  const count = (value: number) => value.toLocaleString("en-PH");
-  async function redeem() {
-    if (applied <= 0) return;
-    setBusy(true);
-    setMessage("");
-    const res = await fetchPublic("/api/account/loyalty/redeem", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ reservationId, points: applied, idempotencyKey: crypto.randomUUID() })
-    });
-    const body = await readResponse(res);
-    setBusy(false);
-    if (!res.ok) { setMessage(body.error ?? "Unable to redeem points."); return; }
-    window.location.reload();
-  }
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const res = await fetchPublic("/api/account/loyalty?view=redemption", { cache: "no-store", signal: controller.signal });
+        const { data } = await readResponse(res);
+        if (!res.ok || !Array.isArray(data?.stays)) throw new Error();
+        if (!controller.signal.aborted) setOffer(data);
+      } catch {
+        if (!controller.signal.aborted) fail("Unable to load your bills. Try again.");
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, [retry]);
+
+  const selected = stay ?? (offer?.stays.length === 1 ? offer.stays[0] : null);
+  if (selected && offer) return (
+    <CreditDialog points={offer.points} bill={selected} onClose={onClose}
+      changeStay={offer.stays.length > 1 ? () => choose(null) : undefined} />
+  );
   return (
-    <section className="loyalty-redeem" aria-labelledby="loyalty-redeem-heading">
-      <header className="loyalty-redeem-head">
-        <span className="loyalty-redeem-icon" aria-hidden="true"><Coins size={18} /></span>
-        <div>
-          <h3 id="loyalty-redeem-heading">Redeem rewards points</h3>
-          <p>1 point = {formatPeso(POINTS_TO_PESO)} off this folio.</p>
-        </div>
-      </header>
+    <Modal isOpen title={offer?.stays.length ? "Choose a stay" : "Use points"} onClose={onClose} className="rw-credit-dialog"
+      footer={<>
+        <button type="button" className="btn btn-soft" onClick={onClose}>Close</button>
+        {error && <button type="button" className="btn btn-accent" onClick={() => { fail(""); setRetry(retry + 1); }}>Try again</button>}
+        {offer && !offer.stays.length && <Link className="btn btn-accent" href="/account/payments">View bills</Link>}
+      </>}>
+      {error ? <p role="alert">{error}</p> : !offer ? <p role="status">Checking open bills…</p>
+        : !offer.stays.length ? <p role="status">{offer.points < 1 ? "There are no points available." :
+          "No eligible bill yet. Use points on a confirmed or checked-in stay with at least " + formatPeso(POINTS_TO_PESO) + " left to pay."}</p>
+          : offer.stays.map(row => (
+            <button type="button" className="rw-stay" key={row.id} onClick={() => choose(row)}>
+              <span><strong>{row.room || "Stay"} · {row.reference}</strong>
+                <small>{formatStayDate(row.checkIn)} – {formatStayDate(row.checkOut)}</small>
+                <small>{row.current ? "Checked in" : "Confirmed"}</small>
+              </span>
+              <b>{formatPeso(row.balance)}</b><ChevronRight size={16} />
+            </button>
+          ))}
+    </Modal>
+  );
+}
 
-      <div className="loyalty-redeem-figures">
-        <span className="loyalty-redeem-figure">
-          <small>Available</small>
-          <strong>{count(points)} pts</strong>
-        </span>
-        <span className="loyalty-redeem-figure">
-          <small>Max for this folio</small>
-          <strong>{count(max)} pts</strong>
-        </span>
+function CreditDialog({ points, bill, onClose, changeStay }: {
+  points: number; bill: Bill; onClose: () => void; changeStay?: () => void;
+}) {
+  const [amount, change] = useState("");
+  const [key, confirm] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [unconfirmed, flag] = useState(false);
+  const [result, finish] = useState<Result | null>(null);
+  const input = useId();
+  const max = cap(points, bill.balance);
+  const value = Number(amount);
+  const valid = Number.isInteger(value) && value > 0 && value <= max;
+  const credit = result?.creditAmount ?? (valid ? value * POINTS_TO_PESO : 0);
+  const balance = result?.folioBalance ?? fromCentavos(toCentavos(bill.balance) - toCentavos(credit));
+  const refresh = () => window.location.reload();
+  const close = result || unconfirmed ? refresh : onClose;
+
+  async function redeem() {
+    if (!valid || !key || busy || result || unconfirmed) return;
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetchPublic("/api/account/loyalty/redeem", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reservationId: bill.id, points: value, idempotencyKey: key }),
+      });
+      const body = await readResponse(res);
+      if (body.outcome === "unknown" || (res.ok && !body.data)) {
+        flag(true);
+        return;
+      }
+      if (!res.ok) {
+        setError(body.message || body.error || "Unable to redeem points.");
+        return;
+      }
+      finish(body.data);
+    } catch {
+      flag(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal isOpen className="rw-credit-dialog" onClose={close} confirmDiscard={false}
+      closeOnEscape={!busy} showCloseButton={!busy} closeOnOverlayClick={!busy}
+      title={result ? "Points applied" : unconfirmed ? "Check your bill" : key ? "Apply " + count(value) + " pts?" : "Use points"}
+      description={"Reservation " + bill.reference}
+      footer={result || unconfirmed ? <>
+        <button className="btn btn-soft" type="button" onClick={refresh}>{result ? "Done" : "Refresh"}</button>
+        <Link className="btn btn-accent" href={"/account/payments?q=" + encodeURIComponent(bill.reference)}>View bill <ArrowRight size={16} /></Link>
+      </> : <>
+        <button type="button" className="btn btn-soft" disabled={busy}
+          onClick={key ? () => { confirm(""); setError(""); } : changeStay || onClose}>
+          {key ? "Edit" : changeStay ? "Change stay" : "Cancel"}
+        </button>
+        <button type="button" className="btn btn-accent" disabled={!valid || busy}
+          onClick={key ? redeem : () => confirm(crypto.randomUUID())}>
+          {busy ? "Applying…" : key ? "Apply " + count(value) + " pts" : "Review credit"}
+        </button>
+      </>}>
+      <div className="rw-use">
+        {result ? <div className="rw-credit-done" role="status"><CircleCheck size={24} />
+          {formatPeso(credit)} credited to this bill</div>
+          : unconfirmed ? <p role="alert">We couldn’t confirm this credit. Check your bill and points before trying again.</p>
+          : !key ? <>
+            <div className="rw-available"><strong>{count(points)} pts available</strong><span>1 point = {formatPeso(POINTS_TO_PESO)}</span></div>
+            <div className="rw-amount">
+              <label htmlFor={input}>Points to use</label>
+              <input type="number" id={input} min={1} max={max} step={1} value={amount} placeholder="0" inputMode="numeric"
+                aria-invalid={amount !== "" && !valid} aria-describedby={input + "-hint"} onChange={event => change(event.target.value)} />
+              <button type="button" disabled={value === max} onClick={() => change(String(max))}>Use max</button>
+            </div>
+            <small id={input + "-hint"} role={amount !== "" && !valid ? "alert" : undefined}>Use 1 to {count(max)} whole points.</small>
+            <input aria-label="Choose points" aria-valuetext={(valid ? count(value) : 0) + " points"} type="range" min={0} max={max} step={1}
+              value={valid ? value : 0} onChange={event => change(event.target.value === "0" ? "" : event.target.value)} />
+          </> : <p>Use {count(value)} points on this stay?</p>}
+        {!unconfirmed && <dl className="rw-credit-lines" aria-live="polite">
+          <div><dt>Balance before credit</dt><dd>{formatPeso(bill.balance)}</dd></div>
+          <div><dt>Rewards credit</dt><dd>{credit > 0 ? "−" : ""}{formatPeso(credit)}</dd></div>
+          <div><dt>Points left</dt><dd>{count(result?.remainingPoints ?? (points - (valid ? value : 0)))}</dd></div>
+          <div><dt>Remaining bill</dt><dd>{formatPeso(balance)}</dd></div>
+        </dl>}
+        {error && <p role="alert">{error}</p>}
       </div>
+    </Modal>
+  );
+}
 
-      <div className="loyalty-redeem-control">
-        <div className="loyalty-redeem-control-head">
-          <label htmlFor="loyalty-redeem-amount">Points to apply</label>
-          <button type="button" className="loyalty-redeem-max" disabled={applied >= max} onClick={() => setAmount(max)}>
-            Use max
-          </button>
-        </div>
-        <input id="loyalty-redeem-amount" className="loyalty-redeem-range" type="range" min={0} max={max} step={1}
-          value={applied} onChange={(e) => setAmount(Number(e.target.value))} aria-valuetext={`${applied} points`} />
-        <div className="loyalty-redeem-row">
-          <div className="loyalty-redeem-amount-field">
-            <label className="sr-only" htmlFor="loyalty-redeem-points">Points to apply — exact amount</label>
-            <input id="loyalty-redeem-points" type="number" min={0} max={max} value={amount}
-              onChange={(e) => setAmount(Math.max(0, Math.min(max, Number(e.target.value))))} />
-            <span aria-hidden="true">pts</span>
-          </div>
-          <button type="button" className="btn btn-accent" disabled={busy || applied <= 0} onClick={redeem}>
-            {busy ? "Applying…" : `Apply ${count(applied)} pts`}
-          </button>
-        </div>
-        <p className="loyalty-redeem-credit" aria-live="polite">
-          {applied > 0
-            ? <>Removes <strong>{formatPeso(applied * POINTS_TO_PESO)}</strong> from your balance.</>
-            : "Move the slider or type an amount to see the credit."}
-        </p>
-      </div>
-
-      {message && <p className="loyalty-redeem-error" role="alert">{message}</p>}
+export default function LoyaltyRedemptionSelector({ reservationId, reference, folioBalance }: {
+  reservationId: string; reference?: string; folioBalance: number;
+}) {
+  const [points, setPoints] = useState(0);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!(folioBalance >= POINTS_TO_PESO)) return;
+    const controller = new AbortController();
+    fetchPublic("/api/account/loyalty", { cache: "no-store", signal: controller.signal })
+      .then(async res => ({ ok: res.ok, body: await readResponse(res) }))
+      .then(({ ok, body }) => { if (!controller.signal.aborted && ok) setPoints(Number(body.data?.points ?? 0)); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [folioBalance]);
+  const max = cap(points, folioBalance);
+  if (!(max > 0)) return null;
+  return (
+    <section className="rw-redemption" aria-label="Redeem rewards points">
+      <Coins size={23} />
+      <div><h3>Haven Rewards</h3><p>{count(points)} pts · Up to {formatPeso(max * POINTS_TO_PESO)} off this bill</p></div>
+      <button type="button" className="btn btn-accent" aria-haspopup="dialog" onClick={() => setOpen(true)}>Use points <ArrowRight size={16} /></button>
+      {open && <CreditDialog points={points} bill={{ id: reservationId, reference: reference || reservationId, balance: folioBalance }}
+        onClose={() => setOpen(false)} />}
     </section>
   );
 }

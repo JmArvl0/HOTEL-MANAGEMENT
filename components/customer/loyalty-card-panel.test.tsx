@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, within, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import LoyaltyCardPanel from "./loyalty-card-panel";
 
@@ -37,18 +37,22 @@ describe("LoyaltyCardPanel", () => {
     render(<LoyaltyCardPanel />);
 
     const summary = await screen.findByLabelText("Rewards summary");
-    expect(summary.textContent).toContain("Off your next checkout₱150150 points. Each point is worth ₱1.");
-    expect(summary.textContent).toContain("Silver member. Spend ₱10,000 more to reach Gold.");
+    expect(summary.textContent).toContain("Toward your bill₱150150 points");
+    expect(summary.textContent).toContain("Silver member₱10,000 to Gold");
     expect(screen.getByRole("progressbar", { name: "Progress to Gold" }).getAttribute("aria-valuenow")).toBe("50");
+    expect(screen.getByText("+150 pts").classList.contains("rw-plus")).toBe(true);
+    expect(screen.queryByText("HVN-260921")).toBeNull();
+    fireEvent.click(screen.getByText("Completed stay"));
     expect(screen.getByText("HVN-260921")).toBeTruthy();
-    expect(screen.getByText("+150").classList.contains("points-positive")).toBe(true);
+    expect(screen.getByRole("link", { name: "Stay details" }).getAttribute("href")).toBe("/my-reservations/HVN-260921");
     expect(screen.queryByRole("navigation", { name: "transactions pagination" })).toBeNull();
   });
 
   it("pages through points history with named controls and announces the visible range", async () => {
-    const ledger = Array.from({ length: 9 }, (_, index) => ({
+    const ledger = Array.from({ length: 5 }, (_, index) => ({
       ...response.data.ledger[0],
       id: `txn-${index + 1}`,
+      points: index + 1,
       reservation_id: `HVN-${index + 1}`,
     }));
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data: { ...response.data, ledger } })));
@@ -58,30 +62,30 @@ describe("LoyaltyCardPanel", () => {
     const range = pagination.querySelector('[aria-live="polite"]');
     const previous = screen.getByRole("button", { name: "Previous page of transactions" });
     const next = screen.getByRole("button", { name: "Next page of transactions" });
-    expect(range?.textContent).toBe("Showing 1–8 of 9 transactions");
+    expect(range?.textContent).toBe("Showing 1–4 of 5 transactions");
     expect(previous.hasAttribute("disabled")).toBe(true);
-    expect(screen.queryByText("HVN-9")).toBeNull();
+    expect(screen.queryByText("+5 pts")).toBeNull();
 
     fireEvent.click(next);
-    expect(range?.textContent).toBe("Showing 9–9 of 9 transactions");
+    expect(range?.textContent).toBe("Showing 5–5 of 5 transactions");
     expect(next.hasAttribute("disabled")).toBe(true);
-    expect(screen.getByText("HVN-9")).toBeTruthy();
-    expect(screen.queryByText("HVN-8")).toBeNull();
+    expect(screen.getByText("+5 pts")).toBeTruthy();
+    expect(screen.queryByText("+4 pts")).toBeNull();
 
     fireEvent.click(previous);
-    expect(screen.getByText("HVN-8")).toBeTruthy();
-    expect(screen.queryByText("HVN-9")).toBeNull();
+    expect(screen.getByText("+4 pts")).toBeTruthy();
+    expect(screen.queryByText("+5 pts")).toBeNull();
   });
 
   it("shows what a stay would earn, and when it moves the guest up", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json(response)));
     render(<LoyaltyCardPanel />);
-    const spend = await screen.findByLabelText(/If I spend/);
+    const spend = await screen.findByLabelText(/Stay amount/);
     fireEvent.change(spend, { target: { value: "5000" } });
     expect(screen.getByText("+50 points")).toBeTruthy();
-    expect(screen.getByText("₱5,000 more after that and you reach Gold.")).toBeTruthy();
+    expect(screen.getByText("₱5,000 more to reach Gold after this stay.")).toBeTruthy();
     fireEvent.change(spend, { target: { value: "10000" } });
-    expect(screen.getByText(/moves you to Gold\. Every stay after it earns 1\.25 times/)).toBeTruthy();
+    expect(screen.getByText(/reach Gold\. Future stays earn 1\.25×/)).toBeTruthy();
   });
 
   it("explains each change in plain words with the points left after it", async () => {
@@ -92,9 +96,58 @@ describe("LoyaltyCardPanel", () => {
     ];
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data: { ...response.data, ledger } })));
     render(<LoyaltyCardPanel />);
-    await screen.findByRole("table");
-    expect(screen.getAllByRole("row").slice(1).map(row => row.textContent)).toEqual([
-      "Oct 22, 2026Used on your billBooking HVN-2−50150 left", "Oct 1, 2026Sorry about the noise+25200 left", "Sep 22, 2026Completed stayBooking HVN-260921+175175 left"]);
+    await screen.findByText("Used on your bill");
+    const rows = within(screen.getByRole("region", { name: "Points history" }));
+    expect(rows.getByRole("button", { name: /Used on your bill.*−50 pts.*150 left/ })).toBeTruthy();
+    expect(rows.getByRole("button", { name: /Hotel adjustment.*25 pts.*200 left/ })).toBeTruthy();
+    expect(rows.getByRole("button", { name: /Completed stay.*175 pts.*175 left/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Other" }));
+    expect(rows.queryByText("Completed stay")).toBeNull();
+    fireEvent.click(rows.getByText("Hotel adjustment"));
+    expect(screen.getByText("Sorry about the noise")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    fireEvent.change(screen.getByLabelText("Search activity"), { target: { value: "unknown" } });
+    fireEvent.click(screen.getByText("Show all activity"));
+    fireEvent.change(screen.getByLabelText("Search activity"), { target: { value: "HVN-260921" } });
+    expect(rows.getByText("Completed stay")).toBeTruthy();
+    expect(rows.queryByText("Hotel adjustment")).toBeNull();
+  });
+
+  it("compares the actual tier thresholds without changing membership", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json(response)));
+    render(<LoyaltyCardPanel guestName="Guest Name" />);
+    fireEvent.click(await screen.findByText("Guest Name"));
+    fireEvent.click(screen.getByRole("button", { name: "Platinum" }));
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByText("₱50,000 in stays")).toBeTruthy();
+    expect(dialog.getByText("150 points")).toBeTruthy();
+    expect(dialog.getByText("₱40,000 to go")).toBeTruthy();
+    fireEvent.click(dialog.getByRole("button", { name: "Done" }));
+    expect(screen.getByText("Silver member")).toBeTruthy();
+  });
+
+  it("uses Manila month boundaries and restores history when a month is cleared", async () => {
+    const ledger = [
+      { ...response.data.ledger[0], points: 50, created_at: "2090-01-31T16:00:00.000Z" },
+      { ...response.data.ledger[0], id: "old", points: 100, created_at: "2090-01-31T15:59:00.000Z" },
+    ];
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data: { ...response.data, ledger } })));
+    render(<LoyaltyCardPanel />);
+    fireEvent.click(await screen.findByRole("button", { name: "Jan 2090 · 100 points" }));
+    expect(screen.getByText("+100 pts")).toBeTruthy();
+    expect(screen.queryByText("+50 pts")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Clear month" }));
+    expect(screen.getByText("+50 pts")).toBeTruthy();
+  });
+
+  it("leaves unverifiable months blank when the ledger is truncated", async () => {
+    const ledger = Array.from({ length: 100 }, (_, i) => ({
+      ...response.data.ledger[0], id: String(i), points: 1, created_at: "2090-02-02T00:00:00Z",
+    }));
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data: { ...response.data, ledger } })));
+    render(<LoyaltyCardPanel />);
+    expect((await screen.findByRole("button", { name: "Jan 2090 · Balance unavailable" })).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByText(/Partial history/)).toBeTruthy();
   });
 
   it("names no benefit the hotel has not confirmed", async () => {
@@ -124,7 +177,7 @@ describe("LoyaltyCardPanel", () => {
     }));
     render(<LoyaltyCardPanel />);
 
-    expect(await screen.findByText("Your points story starts after checkout")).toBeTruthy();
+    expect(await screen.findByText("Your first completed stay will appear here.")).toBeTruthy();
     expect(screen.queryByRole("table")).toBeNull();
   });
 

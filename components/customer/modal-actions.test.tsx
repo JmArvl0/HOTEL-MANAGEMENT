@@ -24,8 +24,8 @@ describe("guest modal actions", () => {
 
   it("keeps transportation submission in the modal footer", () => {
     render(<TransportationRequestForm reservations={[reservation]} hotelLabel="HAVEN Hotel" today="2026-11-29" reservationSelected={false} openInitially={false} />);
-    fireEvent.click(screen.getByRole("button", { name: "Request transportation" }));
-    const dialog = screen.getByRole("dialog", { name: "Request transportation" });
+    fireEvent.click(screen.getByRole("button", { name: "Plan a ride" }));
+    const dialog = screen.getByRole("dialog", { name: "Plan a ride" });
     expect(dialog.querySelector(".modal-footer button[type=submit]")).toBeTruthy();
     expect(dialog.querySelector(".modal-body button[type=submit]")).toBeNull();
   });
@@ -71,7 +71,7 @@ describe("stay-specific guest services", () => {
   it("waits for a stay before showing the ride schedule when two future bookings qualify", () => {
     render(<TransportationRequestForm reservations={[upcoming, reservation]} hotelLabel="HAVEN"
       today="2026-11-29" reservationSelected={false} openInitially={false} />);
-    fireEvent.click(screen.getByRole("button", { name: "Request transportation" }));
+    fireEvent.click(screen.getByRole("button", { name: "Plan a ride" }));
     const select = screen.getByRole("combobox", { name: /Reservation/ }) as HTMLSelectElement;
     expect(select.value).toBe("");
     expect(document.querySelector('[name="pickupDate"]')).toBeNull();
@@ -83,13 +83,20 @@ describe("stay-specific guest services", () => {
   it("clears trip details and Fleet consent when switching to another stay", () => {
     render(<TransportationRequestForm reservations={[current, upcoming]} hotelLabel="HAVEN"
       today="2026-11-29" reservationSelected={false} openInitially={false} />);
-    fireEvent.click(screen.getByRole("button", { name: "Request transportation" }));
+    fireEvent.click(screen.getByRole("button", { name: "Plan a ride" }));
     const form = screen.getByRole("dialog").querySelector("form")!;
     fireEvent.change(screen.getByLabelText("Pickup location"), { target: { value: "Terminal 3" } });
     fireEvent.change(screen.getByLabelText("Pickup time"), { target: { value: "14:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.change(screen.getByLabelText(/Special instructions/), { target: { value: "Meet at gate 5" } });
     fireEvent.click(screen.getByLabelText("Help with luggage"));
+    fireEvent.change(screen.getByLabelText("Passenger name"), { target: { value: "Demo rider" } });
+    fireEvent.change(screen.getByLabelText("Contact number"), { target: { value: "+12025550101" } });
+    fireEvent.change(screen.getByLabelText("Number of bags"), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Review" }));
     fireEvent.click(screen.getByLabelText(/I agree to share/));
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
     fireEvent.change(screen.getByRole("combobox", { name: /Reservation/ }), { target: { value: upcoming.id } });
     const draft = new FormData(form);
     expect(draft.get("reservationId")).toBe(upcoming.id);
@@ -100,6 +107,52 @@ describe("stay-specific guest services", () => {
     expect(draft.has("ridePreference")).toBe(false);
     expect(draft.has("sharingEnabled")).toBe(false);
     expect(screen.queryByLabelText("Number of bags")).toBeNull();
+  });
+
+  it("checks both legs, reviews the ride and returns to server-rejected fields without losing input", async () => {
+    const post = vi.fn().mockResolvedValueOnce(Response.json({
+      fields: { pickupTime: "Please choose a later pickup." },
+    }, { status: 400 }));
+    vi.stubGlobal("fetch", post);
+    render(<TransportationRequestForm reservations={[{ ...current, passenger: { name: "Demo passenger", phone: "+12025550101" } }]}
+      hotelLabel="HAVEN" today={current.check_in} reservationSelected openInitially />);
+    const form = (await screen.findByRole("dialog")).querySelector("form")!;
+    const input = (name: string) => form.querySelector<HTMLInputElement>(`[name="${name}"]`)!;
+    const enter = (name: string, value: string) => fireEvent.change(input(name), { target: { value } });
+    const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+    fireEvent.click(screen.getByLabelText("Round trip"));
+    click("Arrival pickup location NAIA Terminal 3");
+    click("Departure destination NAIA Terminal 1");
+    enter("pickupTime", "15:30");
+    enter("returnDate", current.check_in);
+    enter("returnTime", "15:00");
+    click("Continue");
+    expect(screen.getByText("Choose a time after pickup.")).toBeTruthy();
+    enter("returnTime", "16:30");
+    click("Continue");
+    enter("passengerCount", "6");
+    expect(screen.queryByRole("option", { name: "4-seater" })).toBeNull();
+    enter("vehicleSeats", "6");
+    click("Review");
+    expect(screen.getByText("NAIA Terminal 3")).toBeTruthy();
+    expect(screen.getByText("NAIA Terminal 1")).toBeTruthy();
+    click("Send ride request");
+    expect(post).not.toHaveBeenCalled();
+    fireEvent.click(input("sharingEnabled"));
+    click("Send ride request");
+    await screen.findByRole("dialog", { name: "Plan a ride" });
+    expect(input("pickupTime").getAttribute("aria-invalid")).toBe("true");
+    expect(document.getElementById("request-pickupTime-error")?.textContent).toBeTruthy();
+    expect(input("pickupTime").value).toBe("15:30");
+    expect(input("returnTime").value).toBe("16:30");
+    expect(JSON.parse(post.mock.calls[0][1].body)).toMatchObject({
+      reservationId: current.id, serviceType: "ROUND_TRIP", pickupLocation: "NAIA Terminal 3",
+      returnLocation: "NAIA Terminal 1", fleetPickup: { sharingEnabled: true, vehicleSeats: "6" },
+    });
+    enter("pickupTime", "15:45");
+    click("Continue");
+    click("Review");
+    expect(input("sharingEnabled").checked).toBe(false);
   });
 
   it("retains the selected stay when paging request history", () => {

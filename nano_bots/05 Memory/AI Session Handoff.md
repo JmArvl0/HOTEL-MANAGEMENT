@@ -1,5 +1,15 @@
 # AI Session Handoff
 
+## Guest Pass, Rewards Card and Notifications Brief (2026-12-30)
+
+[[2026-12-30 - Guest Pass Rewards Card and Notifications Brief]] on
+`codex/guest-pass-rewards-brief` from `6723f360`. Ride Pass with optional
+Map, Rewards Card with interactive Ledger and Notifications Brief with
+Inbox details. Includes stay links, redemption and staff bell surfaces.
+Typecheck, ESLint, full suite, build and offline Edge checks passed.
+Removed temporary prototypes and review files, then 193 focused tests
+passed. Verification was local. No live authentication or deployment.
+
 ## Guest Pocket, Gallery with Tray and Wallet (2026-12-30)
 
 [[2026-12-30 - Guest Pocket Gallery Tray and Wallet]] on

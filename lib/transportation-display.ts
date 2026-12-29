@@ -105,6 +105,7 @@ export type CustomerTransportationRequest = {
   return_location: string | null; return_date: string | null; return_time: string | null;
   passenger_count: number; special_instructions: string | null; status: TransportationStatus;
   driver_name: string | null; vehicle_type: string | null; fare_amount: number | null;
+  fare_posted_at?: string | null;
   fleetDispatched: boolean;
   fleetDelivery?: "pending" | "accepted" | "attention";
   rideUpdates: { leg: "OUTBOUND" | "RETURN"; status: keyof typeof FLEET_RIDE_STATUS_LABELS }[];

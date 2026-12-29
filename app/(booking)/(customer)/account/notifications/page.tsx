@@ -1,2 +1,9 @@
-import{Bell}from"lucide-react";import{requireCustomerSession}from"@/lib/customer-auth";import{getCustomerNotifications}from"@/lib/notifications";import Link from"next/link";import{formatHotelDateTime}from"@/lib/format";
-export default async function NotificationsPage(){const session=await requireCustomerSession();const notifications=await getCustomerNotifications(session.user.id);return <><section className="customer-page-title"><p className="eyebrow">Notifications</p><h1>Your Haven updates.</h1><p>Reservation, payment, and service updates, recorded as they happen.</p></section>{!notifications.length?<div className="customer-empty"><Bell/><h2>You&apos;re all caught up</h2><p>No notifications have been recorded for your account yet.</p></div>:<div className="customer-timeline">{notifications.map((item)=><Link href={item.href} key={item.id}><i/><div><h2>{item.title}</h2><p>{item.detail}</p><time>{formatHotelDateTime(item.createdAt)}</time></div></Link>)}</div>}</>}
+import { GuestNotificationCenter } from "@/components/ui/haven-notifications";
+import { requireCustomerSession } from "@/lib/customer-auth";
+import { getCustomerNotifications } from "@/lib/notifications";
+
+export default async function NotificationsPage() {
+  const session = await requireCustomerSession();
+  const initial = await getCustomerNotifications(session.user.id, 100);
+  return <GuestNotificationCenter initial={initial} />;
+}

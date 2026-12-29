@@ -89,7 +89,7 @@ export function rideCopy({ stage, timing, minutes, driver, toHotel, delivery, re
     case "accepted": if (waiting) return { title: "We’re finding you a new driver", text: "Your ride is still booked. We’ll tell you who will drive." };
       return { title: "Your ride is booked", text: "Your driver’s name and car come next." };
     case "assigned": return { title: first ? `${first} will pick you up` : "Your driver is assigned", text: "Match the plate number before you get in." };
-    case "started": return { title: "Your ride has started", text: "Match the plate number before you get in." };
+    case "started": return { title: "Driver on the way", text: "Match the plate number before you get in." };
     case "pickedUp": return { title: "You’re on your way", text: toHotel ? "We’ll see you at Haven soon." : "Have a safe trip." };
     case "completed": return toHotel ? { title: "Welcome to Haven", text: "Your ride is complete. Front Desk is ready for you." } : { title: "You’ve arrived", text: "Your ride is complete. Thank you for staying with us." };
     case "declined": return { title: "This ride can’t be arranged", text: reason || "Ask Front Desk for another time or car.", attention: true };

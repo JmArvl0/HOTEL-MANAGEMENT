@@ -412,9 +412,25 @@ const required = (message = "This field is required.") => (v: string | number | 
     const initial = loadsDashboard ? undefined : window.setTimeout(refreshAlerts, 0);
     const timer = window.setInterval(() => { if (!loadsDashboard || document.hidden) void refreshAlerts(); }, 30000);
     return () => { window.clearTimeout(initial); window.clearInterval(timer); };
-  }, [section, refreshAlerts]); const notificationCenter = useRef<HTMLDivElement>(null); const profileBtn = useRef<HTMLButtonElement>(null); const notificationsVisible = notificationsHover || notificationsPinned; const unreadStaffNotifications = useMemo(() => (dashboard?.notifications ?? []).filter((notice) => !staffReadIds.has(String(notice.id))), [dashboard, staffReadIds]); const unreadBellCount = countUniqueNotifications(unreadStaffNotifications); useEffect(() => { if (!notificationsVisible) return; const outside = (event: Event) => { if (notificationCenter.current && !notificationCenter.current.contains(event.target as Node)) { setNotificationsPinned(false); setNotificationsHover(false); } }; const escape = (event: KeyboardEvent) => { if (event.key === "Escape") { setNotificationsPinned(false); setNotificationsHover(false); } }; document.addEventListener("pointerdown", outside); document.addEventListener("keydown", escape); return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); }; }, [notificationsVisible]); function toggleNotifications() { setNotificationsPinned(value => { if (value) setNotificationsHover(false); return !value; }); } function closeNotifications() { setNotificationsPinned(false); setNotificationsHover(false); } // ponytail: staff read/dismissed ids are per-device UI state in localStorage (capped at 500); the server alert list stays authoritative — upgrade to a server read store only if cross-device sync matters.
+  }, [section, refreshAlerts]); const notificationCenter = useRef<HTMLDivElement>(null); const profileBtn = useRef<HTMLButtonElement>(null); const notificationsVisible = notificationsHover || notificationsPinned; const unreadStaffNotifications = useMemo(() => (dashboard?.notifications ?? []).filter((notice) => !staffReadIds.has(String(notice.id))), [dashboard, staffReadIds]); const unreadBellCount = countUniqueNotifications(unreadStaffNotifications); useEffect(() => { if (!notificationsVisible) return; const outside = (event: Event) => { if (notificationCenter.current && !notificationCenter.current.contains(event.target as Node)) { setNotificationsPinned(false); setNotificationsHover(false); } }; const escape = (event: KeyboardEvent) => { if (event.key === "Escape") { staffBellBtn.current?.focus(); setNotificationsPinned(false); setNotificationsHover(false); } }; document.addEventListener("pointerdown", outside); document.addEventListener("keydown", escape); return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); }; }, [notificationsVisible]); function toggleNotifications() { setNotificationsPinned(value => { if (value) setNotificationsHover(false); return !value; }); } function closeNotifications() { setNotificationsPinned(false); setNotificationsHover(false); } // ponytail: staff read/dismissed ids are per-device UI state in localStorage (capped at 500); the server alert list stays authoritative — upgrade to a server read store only if cross-device sync matters.
   function persistStaffRead(next: Set<string>) { try { window.localStorage.setItem(staffReadKey, JSON.stringify([...next].slice(-500))); } catch { } }
   function markStaffRead(ids: readonly string[]) { if (!ids.length) return; setStaffReadIds((prev) => { const next = new Set(prev); for (const id of ids) next.add(String(id)); persistStaffRead(next); return next; }); }
+  const queueSection = user.role === "housekeeping" ? "housekeeping_tasks" : user.role === "maintenance" ? "maintenance_orders" : null;
+  const notificationQueue = queueSection && allowedSections.includes(queueSection) ? {
+    label: queueSection === "housekeeping_tasks" ? "View housekeeping tasks" : "View work orders",
+    onOpen: () => { closeNotifications(); setHistoryOpen(false); setSection(queueSection); setMenu(false); },
+  } : undefined;
+  const notificationRows = notificationsVisible || historyOpen ? (dashboard?.notifications ?? []).map((notice) => ({ id: String(notice.id), title: notice.title, detail: notice.detail, createdAt: typeof notice.createdAt === "string" ? notice.createdAt : "", readAt: staffReadIds.has(String(notice.id)) ? "read" : null, type: String(notice.section) })) : [];
+  function openNotification(item: {id: string}) {
+    const target = dashboard?.notifications.find(notice => String(notice.id) === item.id);
+    if (!target || !allowedSections.includes(target.section)) return;
+    markStaffRead([item.id]);
+    closeNotifications();
+    setHistoryOpen(false);
+    if (target.section === "reports") setReportEntry("operational");
+    setSection(target.section);
+    setMenu(false);
+  }
   function openStaffHistory() { closeNotifications(); setHistoryOpen(true); } const filtered = useMemo(() => section === "approvals" ? items : filterStaffItems(items, search, section), [items, search, section]); const notify = (message: string, tone: "info" | "success" | "warning" | "error" = "success") => { toastController.push({ title: message, tone, ...(tone === "error" || tone === "warning" ? { duration: 0 } : {}) }); }; // Sidebar module badges — pending workload per module, gated to what THIS
   // role can act on (server computes every count; nothing is exposed here the
   // role couldn't already query).
@@ -1189,9 +1205,10 @@ const required = (message = "This field is required.") => (v: string | number | 
             {notificationsVisible && <div className="popover-gap">
               <HavenNotificationPopover
                 density="internal"
-                items={(dashboard?.notifications ?? []).map((notice) => ({ id: String(notice.id), title: notice.title, detail: notice.detail, createdAt: typeof notice.createdAt === "string" ? notice.createdAt : "", readAt: staffReadIds.has(String(notice.id)) ? "read" : null, type: String(notice.section) }))}
+                items={notificationRows}
+                queue={notificationQueue}
                 unreadCount={unreadBellCount}
-                onOpenItem={(item) => { markStaffRead([item.id]); const target = (dashboard?.notifications ?? []).find((notice) => String(notice.id) === item.id); closeNotifications(); if (target) { if (target.section === "reports") setReportEntry("operational"); setSection(target.section); setMenu(false); } }}
+                onOpenItem={openNotification}
                 onMarkAllRead={() => markStaffRead(unreadStaffNotifications.map((notice) => String(notice.id)))}
                 onViewAll={openStaffHistory}
               />
@@ -1217,7 +1234,9 @@ const required = (message = "This field is required.") => (v: string | number | 
       <PageTabs families={families} page={section} nameOf={nameOf} onOpen={setSection} />
       <SessionExpiryGuard expiresAt={sessionExpiresAt} />
       <OperatingDateBanner />
-      {historyOpen && <NotificationHistoryModal open onClose={() => setHistoryOpen(false)} density="internal" items={(dashboard?.notifications ?? []).map((notice) => ({ id: String(notice.id), title: notice.title, detail: notice.detail, createdAt: typeof notice.createdAt === "string" ? notice.createdAt : "", readAt: staffReadIds.has(String(notice.id)) ? "read" : null, type: String(notice.section) }))} onOpenItem={(item) => { markStaffRead([item.id]); const target = (dashboard?.notifications ?? []).find((entry) => String(entry.id) === item.id); setHistoryOpen(false); if (target) { if (target.section === "reports") setReportEntry("operational"); setSection(target.section); setMenu(false); } }} onMarkAllRead={(ids) => markStaffRead(ids)} returnFocusRef={staffBellBtn} />}
+      {historyOpen && <NotificationHistoryModal open onClose={() => setHistoryOpen(false)} density="internal"
+        items={notificationRows} queue={notificationQueue} onOpenItem={openNotification}
+        onMarkAllRead={markStaffRead} returnFocusRef={staffBellBtn} />}
       {paymentTarget && <PaymentCollectionDialog reservation={paymentTarget} role={user.role}
         drawerOpen={cashHandling ? myShift?.open : undefined} onRefreshDrawer={cashHandling ? () => void refreshShiftStatus() : undefined}
         suggestedAmount={detail?.reservation.id === paymentTarget.id ? folioAmount(detail.invoice?.balance) ?? undefined : undefined}

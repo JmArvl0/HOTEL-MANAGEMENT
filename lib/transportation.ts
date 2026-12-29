@@ -69,7 +69,7 @@ export function isDateWithinStay(value: string, checkIn: string, checkOut: strin
   return isCalendarDate(value) && value >= checkIn && value <= checkOut;
 }
 
-const customerColumns = "id,reservation_id,service_type,pickup_location,dropoff_location,pickup_date,pickup_time,return_location,return_date,return_time,passenger_count,special_instructions,status,driver_name,fare_amount,customer_visible_notes,cancellation_reason,version,created_at,transport_vehicle_types(name),fleet_transport_links(leg,needs_review,partner_status,fleet_transport_outbox(attempts,auto_dispatch,state))";
+const customerColumns = "id,reservation_id,service_type,pickup_location,dropoff_location,pickup_date,pickup_time,return_location,return_date,return_time,passenger_count,special_instructions,status,driver_name,fare_amount,fare_posted_at,customer_visible_notes,cancellation_reason,version,created_at,transport_vehicle_types(name),fleet_transport_links(leg,needs_review,partner_status,fleet_transport_outbox(attempts,auto_dispatch,state))";
 
 type FleetDelivery = { attempts: number; auto_dispatch?: boolean; state?: string };
 export type FleetGuestUpdate = {

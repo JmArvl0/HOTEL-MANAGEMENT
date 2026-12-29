@@ -237,6 +237,7 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
         canDownloadConfirmation: isBookingConfirmationStatus(reservation.status),
         canDownloadFolio: Boolean(checkoutFolio),
         paymentStatus: String(invoice?.status ?? reservation.payment_status),
+        hasOpenInvoice: Boolean(invoice && invoice.status !== "cancelled" && Number(invoice.balance) > 0),
         guestName: reservation.guest?.name ?? reservation.guest_name ?? "-",
         guestEmail: reservation.guest?.email ?? reservation.guest_email ?? "-",
         guestPhone: reservation.guest?.phone ?? "-",

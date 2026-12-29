@@ -1,0 +1,178 @@
+/* Guest transport uses the same pass face as the Wallet. All other surfaces follow the portal theme. */
+.rp-page, .rp-board, .rp-pass, .rp-selected, .rp-detail-body, .rp-map-panel, .rp-cancellation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  color: var(--cp-text);
+  font: 450 15px/1.5 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.rp-page { container: ride / inline-size; gap: 24px; }
+.rp-page .guest-service-scope { margin: -8px 0 0; }
+.rp-page .rp-eligibility { margin: -8px 0 0; color: var(--cp-muted); }
+.rp-pass > .rt-track { margin-top: 0; }
+.rp-board { gap: 30px; }
+.rp-selected, .rp-rides h2 { scroll-margin-top: 94px; }
+.rp-selected { gap: 14px; }
+.rp-heading, .rp-ticket-top, .rp-ticket-bottom, .rp-stub-head, .rp-rides header, .rp-manage {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+}
+.customer-shell .rp-heading h1 {
+  margin: 0; color: var(--cp-text); font: 550 clamp(30px, 4.2cqi, 42px)/1.18 var(--font-display);
+  letter-spacing: -.045em;
+}
+.customer-shell :is(.rp-stub-head h3, .rp-rides h2, .rp-empty h2) {
+  margin: 0; color: var(--cp-text); font: 640 19px/1.3 var(--font-sans); letter-spacing: -.03em;
+}
+.rp-ticket, .rp-rides ul, .rp-empty {
+  border: 1px solid var(--cp-line); border-radius: 19px; background: var(--cp-panel); overflow: hidden;
+}
+.rp-ticket { display: grid; grid-template-columns: minmax(0, 1.14fr) minmax(384px, 1fr); }
+.rp-itinerary, .rp-stub {
+  display: flex; flex-direction: column; justify-content: space-between; min-width: 0;
+}
+.rp-itinerary {
+  position: relative; gap: 26px; padding: clamp(24px, 3.3cqi, 42px); color: white; background: #102e47;
+}
+.rp-itinerary::after {
+  content: ""; position: absolute; inset: 0 0 0 auto; border-inline-end: 3px dashed var(--cp-panel);
+}
+.rp-ticket-top > span, .rp-ticket-bottom > span, .rp-map-button, .rp-row-icon, .rp-state {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+}
+.rp-ticket-top > span {
+  font: 650 12.5px/1.4 var(--font-sans); letter-spacing: .055em; text-transform: uppercase; color: #f5dcae;
+}
+.customer-shell .rp-ticket-top h2 {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 9px; margin: 0;
+  color: #183e9e; background: #eaf1ff; font: 630 13px/1.4 var(--font-sans); letter-spacing: normal;
+}
+.customer-shell .rp-ticket-top h2[data-alert=true] { color: #8f3019; background: #ffebde; }
+.rp-itinerary .rp-time { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; }
+.rp-itinerary .rp-time strong {
+  color: #fff; font: 560 clamp(40px, 5.6cqi, 68px)/1.15 var(--font-display);
+  letter-spacing: -.05em; white-space: nowrap;
+}
+.rp-itinerary .rp-time span {
+  padding-left: 20px; border-left: 1px solid #5f788f; color: #dbe6f0; font-size: 14px;
+}
+.rp-itinerary .rp-time b { display: block; font-weight: 600; color: white; }
+.customer-shell .rp-stops, .customer-shell .rp-stops :is(dt, dd) { margin: 0; padding: 0; }
+.rp-stops { position: relative; display: grid; gap: 13px; }
+.rp-stops > div { display: flex; align-items: flex-start; gap: 12px; }
+.rp-stops dt { display: grid; place-items: center; width: 20px; flex: none; height: 25px; }
+.rp-stops dt span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.rp-stops > div:first-child::after {
+  position: absolute; content: ""; left: 9px; top: 24px; bottom: 24px; border-left: 2px dotted currentColor; opacity: .66;
+}
+.rp-stops dd { font: 550 16px/1.5 var(--font-sans); }
+.rp-itinerary .rp-stops dd { font-size: clamp(16px, 1.8cqi, 19px); }
+.rp-itinerary .rp-stops > div:last-child dt { color: #f5dcae; }
+.rp-ticket-bottom { padding-top: 18px; border-top: 1px solid #486580; font-size: 14px; color: #dbe6f0; }
+
+.rp-stub { gap: 13px; padding: clamp(18px, 2.6cqi, 30px); }
+.rp-stub-head { margin-block: -6px; }
+.customer-shell .rp-map-button {
+  min-height: 44px; background: none; color: var(--cp-info); padding: 0 3px; border: none;
+  font: 600 14px/1.4 var(--font-sans); cursor: pointer; border-radius: 7px;
+}
+.rp-map-button:hover { text-decoration: underline; text-underline-offset: 4px; }
+.customer-shell .rp-car { display: block; width: min(100%, 312px); height: auto; margin-inline: auto; }
+.rp-vehicle {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 14px 0;
+  border-block: 1px solid var(--cp-line);
+}
+.rp-vehicle > div { flex: 1 1 135px; }
+.rp-vehicle strong { display: block; font-weight: 640; }
+.rp-vehicle span, .customer-shell .rp-instruction {
+  color: var(--cp-muted); font: 450 14px/1.5 var(--font-sans); margin: 0;
+}
+.rp-vehicle b {
+  margin-left: auto; border: 1px solid var(--cp-line); border-radius: 6px; background: var(--cp-panel-2);
+  color: var(--cp-text); font: 700 16px/1.3 ui-monospace, monospace; letter-spacing: .045em; padding: 6px 10px;
+}
+.customer-shell .rp-instruction[data-alert=true] { color: var(--cp-danger); font-weight: 560; }
+.rp-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.rp-stub .rp-actions > .rt-actions { display: contents; }
+.rp-actions :is(.rt-note, .rt-rate) { flex-basis: 100%; }
+.customer-shell .rp-actions .btn, .customer-shell .rp-manage .btn {
+  flex: 1 1 auto; justify-content: center; min-height: 45px; font-size: 14px; padding-inline: 14px;
+}
+.customer-shell .rp-manage .rp-cancel { color: var(--cp-danger); }
+.rp-manage { margin-top: 4px; }
+.rp-detail-body { gap: 6px; }
+.rp-map-panel .rp-stops > div:last-child dt { color: var(--cp-info); }
+.rp-cancellation > div { display: grid; gap: 3px; }
+.rp-cancellation span { font-size: 14px; color: var(--cp-muted); }
+.rp-cancellation p { margin: 0; }
+
+.rp-rides header { gap: 10px; margin-bottom: 14px; }
+.customer-shell .rp-board [role=group] > button { min-height: 38px; }
+.rp-rides ul { margin: 0; padding: 0; list-style: none; }
+.rp-rides li + li { border-top: 1px solid var(--cp-line); }
+.rp-rides li button {
+  display: grid; grid-template-columns: 108px 40px minmax(0,1fr) auto 18px; align-items: center;
+  gap: 16px; width: 100%; padding: 16px 21px; border: 0; border-left: 4px solid transparent;
+  background: none; color: var(--cp-text); font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere;
+}
+.rp-rides li button[aria-pressed=true] {
+  background: color-mix(in srgb, var(--cp-info) 6%, var(--cp-panel)); border-left-color: var(--cp-info);
+}
+.rp-row-icon {
+  border-radius: 12px; color: var(--cp-text); width: 40px; height: 40px; background: var(--cp-panel-2);
+}
+.rp-rides li button[aria-pressed=true] .rp-row-icon { color: var(--cp-info); background: var(--st-info-bg); }
+.rp-rides .rp-time strong, .rp-row-route b { display: block; font-weight: 620; }
+.rp-rides .rp-time span, .rp-row-route small {
+  display: block; font-size: 13.5px; color: var(--cp-muted); font-weight: 450;
+}
+.rp-state {
+  border-radius: 8px; padding: 5px 9px; gap: 6px; font: 600 13px/1.4 var(--font-sans);
+  background: var(--st-info-bg); color: var(--st-info-fg);
+}
+.rp-state:is([data-state=accepted], [data-state=completed], [data-state=assigned]) { color: var(--st-pos-fg); background: var(--st-pos-bg); }
+.rp-state[data-state=requested] { color: var(--cp-warning); background: var(--st-warn-bg); }
+.rp-state:is([data-state=declined], [data-state=attention]) { color: var(--st-neg-fg); background: var(--st-neg-bg); }
+.rp-state[data-state=cancelled] { color: var(--cp-muted); background: var(--st-neutral-bg); }
+.rp-empty { display: grid; justify-items: center; padding: 30px 20px; text-align: center; gap: 12px; }
+.rp-empty p { margin: 0; color: var(--cp-muted); }
+.customer-shell .rp-page :is(a, button, .rp-selected):focus-visible { outline: 2px solid var(--cp-info); outline-offset: 3px; }
+.customer-shell .rp-rides li button:focus-visible, .customer-shell .rp-board [role=group] button:focus-visible { outline-offset: -3px; }
+@media (hover: hover) {
+  .rp-rides li button:hover { background-color: color-mix(in srgb, var(--cp-info) 9%, var(--cp-panel)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rp-rides li button { transition: background-color .16s ease-out, border-color .16s ease-out; }
+}
+@container ride (max-width: 770px) {
+  .rp-ticket { grid-template-columns: minmax(0,1fr); }
+  .rp-itinerary { gap: 20px; }
+  .rp-itinerary::after { inset: auto 0 0 0; border-inline-end: 0; border-bottom: 3px dashed var(--cp-panel); }
+  .customer-shell .rp-stub .rp-car { max-width: 228px; }
+}
+@container ride (max-width: 600px) {
+  .rp-itinerary { padding: 19px; }
+  .rp-itinerary .rp-time { gap: 10px 14px; }
+  .rp-itinerary .rp-time strong { font-size: clamp(34px, 9.2cqi, 43px); }
+  .rp-itinerary .rp-time span { padding-left: 13px; }
+  .rp-ticket-top, .rp-ticket-bottom { gap: 8px; }
+  .rp-ticket-bottom { padding-top: 14px; }
+  .rp-ticket-top > span, .rp-ticket-top h2 { font-size: 12px; }
+  .rp-rides li button {
+    grid-template-columns: 94px minmax(0,1fr) 18px; gap: 6px 10px; padding: 15px 12px;
+  }
+  .rp-row-icon { display: none; }
+  .rp-rides li .rp-time { grid-row: 1 / 3; align-self: start; }
+  .rp-state { grid-column: 2; justify-self: start; }
+  .rp-rides li button > svg { grid-column: 3; grid-row: 1 / 3; }
+  .customer-shell .rp-board [role=group] > button { padding-inline: 10px; }
+}
+@container ride (max-width: 380px) {
+  .rp-rides li button { grid-template-columns: minmax(0, 1fr) 18px; }
+  .rp-rides li .rp-time { grid-row: auto; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+  .rp-state { grid-column: 1; }
+  .rp-rides li button > svg { grid-column: 2; grid-row: 1 / 4; }
+  .rp-itinerary .rp-time span { border-left: 0; padding: 0; }
+  .customer-shell .rp-actions .btn { padding-inline: 10px; }
+}

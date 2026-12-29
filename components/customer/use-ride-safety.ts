@@ -44,7 +44,7 @@ export function useRideSafety(requestId: string, active: boolean, signature: str
   }, [requestId, active]);
 
   const share = useCallback(async (ride: FleetRideSafety) => {
-    if (!ride.trackingUrl || Date.parse(ride.trackingExpiresAt ?? "") <= Date.now()) { setNow(Date.now()); setMessage("This tracking link expired. Wait for Fleet to provide a fresh link."); return; }
+    if (!ride.trackingUrl || !(Date.parse(ride.trackingExpiresAt ?? "") > Date.now())) { setNow(Date.now()); setMessage("This tracking link expired. Wait for Fleet to provide a fresh link."); return; }
     setMessage("");
     try {
       if (navigator.share) {
@@ -55,7 +55,7 @@ export function useRideSafety(requestId: string, active: boolean, signature: str
         setMessage("Tracking link copied. Share it with someone you trust.");
       }
     } catch (e) {
-      if (!(e instanceof Error && e.name === "AbortError")) setMessage("Unable to share here. Open Live location and copy the address from your browser.");
+      if (!(e instanceof Error && e.name === "AbortError")) setMessage("Unable to share here. Open Track with Fleet and copy the address from your browser.");
     }
   }, []);
   return { rides, error, message, now, share };

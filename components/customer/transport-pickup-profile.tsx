@@ -93,9 +93,9 @@ export function TransportPickupProfile({ requestId, requestVersion, staff = fals
   }
 
   return <><button type="button" className={staff ? "table-action" : "btn btn-soft"} onClick={show}><UserRound size={14} aria-hidden="true" />{staff ? "Pickup & Fleet" : "Passenger details"}</button>
-    <Modal isOpen={open} onClose={() => { if (!busy) setOpen(false); }} title="Passenger pickup details" description="Help Front Desk recognize and contact the person taking this ride." size="lg" aside={!loading && <>
-      <h3>What the driver gets</h3>
-      <SideTicket to={profile.travelerName.trim() || "No name yet"} level={profile.sharingEnabled ? "Shared" : "Not shared"} tone={profile.sharingEnabled ? "ok" : "warn"}
+    <Modal isOpen={open} onClose={() => { if (!busy) setOpen(false); }} title="Pickup profile" description="Passenger details for this ride" closeOnEscape={!busy} closeOnOverlayClick={!busy} showCloseButton={!busy} size="lg" aside={!loading && <>
+      <h3>Sharing preview</h3>
+      <SideTicket to={profile.travelerName.trim() || "No name yet"} level={profile.sharingEnabled ? "Sharing on" : "Sharing off"} tone={profile.sharingEnabled ? "ok" : "warn"}
         text={profile.rideNotes} empty="No ride notes" from={profile.phone.trim() || "No contact number"} />
       <ModalRows rows={[["Bags", profile.luggageCount], ["Pickup photo", (profile.hasPhoto && !removePhoto) || file ? "Yes" : "None"]]} />
     </>} className={staff ? "pickup-profile-dialog staff-task-dialog" : "pickup-profile-dialog guest-task-panel"}>
@@ -109,7 +109,7 @@ export function TransportPickupProfile({ requestId, requestVersion, staff = fals
                 {profile.photoUrl && !removePhoto ? (
                   // eslint-disable-next-line @next/next/no-img-element -- Private 60-second URL, no optimizer/cache.
                   <img src={profile.photoUrl} alt="Passenger pickup photo" referrerPolicy="no-referrer" />
-                ) : <span><Camera size={24} aria-hidden="true" /><small>No pickup photo</small></span>}
+                ) : <span><Camera size={24} aria-hidden="true" /><small>No photo</small></span>}
                 <div><label>Pickup photo <small>Optional · JPEG, PNG or WebP · up to 5 MB</small><input key={`${profile.version}-${removePhoto}`} type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose pickup photo" onChange={event => { setFile(event.target.files?.[0] ?? null); setRemovePhoto(false); }} /></label>
                   {profile.hasPhoto && <button type="button" className="btn btn-soft" onClick={() => { setRemovePhoto(value => !value); setFile(null); }}>{removePhoto ? "Keep photo" : "Remove photo"}</button>}
                   {file && <small>{file.name} selected. Save to upload.</small>}
@@ -120,14 +120,14 @@ export function TransportPickupProfile({ requestId, requestVersion, staff = fals
               <label>Contact number<input required type="tel" maxLength={30} autoComplete="tel" placeholder="+63 917 123 4567" value={profile.phone} onChange={event => setProfile({ ...profile, phone: event.target.value })} /><small>Use the number of the passenger or lead traveler.</small></label>
               <label>Email <small>Optional</small><input type="email" maxLength={254} autoComplete="email" value={profile.email} onChange={event => setProfile({ ...profile, email: event.target.value })} /></label>
               <div className="pickup-ride-preferences" role="group" aria-label="Ride preferences">
-                <h3>Make the ride yours</h3><p className="pickup-profile-help">Optional preferences. Front Desk will confirm what can be arranged.</p>
+                <h3>Ride preferences</h3><p className="pickup-profile-help">Optional preferences. Front Desk will confirm what can be arranged.</p>
                 {RIDE_PREFERENCES.map(option => <label className="pickup-preference-option" key={option.value}><input type="checkbox" checked={profile.ridePreferences.includes(option.value)} onChange={event => setProfile({ ...profile, ridePreferences: event.target.checked ? [...profile.ridePreferences, option.value] : profile.ridePreferences.filter(value => value !== option.value) })} /><span><b>{option.label}</b><small>{option.hint}</small></span></label>)}
               </div>
               <label>Luggage count<input type="number" min={0} max={20} required value={profile.luggageCount} onChange={event => setProfile({ ...profile, luggageCount: Number(event.target.value) })} /><small>Enter 0 if you are travelling without bags.</small></label>
               <label>Luggage details <small>Optional</small><textarea rows={2} maxLength={300} value={profile.luggageNotes} onChange={event => setProfile({ ...profile, luggageNotes: event.target.value })} placeholder="e.g. 2 large suitcases and a stroller" /></label>
               <label>Ride notes <small>Optional</small><textarea rows={3} maxLength={500} value={profile.rideNotes} onChange={event => setProfile({ ...profile, rideNotes: event.target.value })} placeholder="Share a flight number, meeting point or other instructions." /></label>
               <label className="pickup-profile-consent"><input type="checkbox" checked={profile.sharingEnabled} onChange={event => setProfile({ ...profile, sharingEnabled: event.target.checked })} /><span>{staff ? "The passenger agreed to share these pickup details and photo with the assigned transport provider." : "I agree to share these pickup details and photo with the assigned transport provider for this ride."}</span></label>
-              <p className="pickup-profile-help">A photo is optional. If you add one, use a photo of the passenger. Turning sharing off also requests withdrawal of existing Fleet tracking links. A revoked link cannot be renewed.</p>
+              <p className="pickup-profile-help">Turning off sharing requests withdrawal of Fleet tracking links. Revoked links cannot be renewed.</p>
               {canEdit && <button className="btn btn-accent" disabled={busy}>{busy ? "Saving…" : "Save pickup details"}</button>}
             </fieldset>
           </form>

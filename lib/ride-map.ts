@@ -74,10 +74,10 @@ export function rideScene(ends: RideMapEnds, focus: RideFocus, phone: boolean): 
   return from || to ? { plate: wide, from, to } : null;
 }
 
-/** Fit the points in the space the details panel leaves free, without showing past the picture's edge. */
+/** Center the route in the dedicated map, leaving room for its labels. */
 export function placeScene(scene: RideScene, width: number, height: number, phone: boolean) {
   const { plate } = scene;
-  const pad = phone ? { l: 56, r: 56, t: 56, b: 64 } : { l: 460, r: 96, t: 72, b: 56 };
+  const pad = phone ? { l: 56, r: 56, t: 56, b: 64 } : { l: 96, r: 96, t: 72, b: 56 };
   const points = [scene.from, scene.to].filter(point => point !== null).map(point => project(plate, point));
   const xs = points.map(point => point[0]), ys = points.map(point => point[1]);
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];

@@ -6,7 +6,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import LoyaltyRedemptionSelector from "./loyalty-redemption-selector";
+import LoyaltyRedemptionSelector, { RewardsRedemptionDialog } from "./loyalty-redemption-selector";
 
 const UUID = "11111111-1111-4111-8111-111111111111";
 const reload = vi.fn();
@@ -19,7 +19,7 @@ function recordFetch(points: number) {
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     calls.push({ url: String(url), init });
     if (String(url) === "/api/account/loyalty") return { ok: true, json: async () => ({ data: { points } }) };
-    return { ok: true, json: async () => ({ data: { ok: true } }) };
+    return { ok: true, json: async () => ({ data: { creditAmount: 1800, remainingPoints: 650, folioBalance: 0.55 } }) };
   }));
   return calls;
 }
@@ -43,25 +43,32 @@ describe("LoyaltyRedemptionSelector", () => {
     recordFetch(2450);
     render(<LoyaltyRedemptionSelector reservationId="res-1" folioBalance={1800.55} />);
 
-    expect((await screen.findByText("2,450 pts")).textContent).toBe("2,450 pts");
-    expect(screen.getByText("1,800 pts").textContent).toBe("1,800 pts");
-    expect(screen.getByText("1 point = ₱1 off this folio.").textContent).toBe("1 point = ₱1 off this folio.");
-    // Neither input may offer more than the cap.
-    expect((screen.getByLabelText("Points to apply") as HTMLInputElement).max).toBe("1800");
-    expect((screen.getByLabelText("Points to apply — exact amount") as HTMLInputElement).max).toBe("1800");
+    fireEvent.click(await screen.findByText("Use points"));
+    expect(screen.getByText("2,450 pts available")).toBeTruthy();
+    expect(screen.getByText("Use 1 to 1,800 whole points.")).toBeTruthy();
+    expect(screen.getByText("1 point = ₱1")).toBeTruthy();
+    expect((screen.getByLabelText("Choose points") as HTMLInputElement).max).toBe("1800");
+    const exact = screen.getByLabelText("Points to use") as HTMLInputElement;
+    expect(exact.max).toBe("1800");
+    for (const value of ["1801", "0", "35.5", "-10"]) {
+      fireEvent.change(exact, { target: { value } });
+      expect(screen.getByRole("alert")).toBeTruthy();
+      expect(screen.getByText("Review credit").hasAttribute("disabled")).toBe(true);
+    }
   });
 
   it("Use max fills both inputs, previews the credit, and then switches itself off", async () => {
     recordFetch(2450);
     render(<LoyaltyRedemptionSelector reservationId="res-1" folioBalance={1800.55} />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Use max" }));
+    fireEvent.click(await screen.findByText("Use points"));
+    fireEvent.click(screen.getByText("Use max"));
 
-    const number = screen.getByLabelText("Points to apply — exact amount") as HTMLInputElement;
+    const number = screen.getByLabelText("Points to use") as HTMLInputElement;
     expect(number.value).toBe("1800");
-    expect((screen.getByLabelText("Points to apply") as HTMLInputElement).value).toBe("1800");
-    expect(screen.getByRole("button", { name: "Apply 1,800 pts" })).toBeTruthy();
-    expect(screen.getByText(/Removes/).textContent).toContain("1,800");
+    expect((screen.getByLabelText("Choose points") as HTMLInputElement).value).toBe("1800");
+    expect(screen.getByText("−₱1,800")).toBeTruthy();
+    expect(screen.getByText("₱0.55")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Use max" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
@@ -69,24 +76,66 @@ describe("LoyaltyRedemptionSelector", () => {
     const calls = recordFetch(2450);
     render(<LoyaltyRedemptionSelector reservationId="res-42" folioBalance={1800.55} />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Use max" }));
-    fireEvent.click(screen.getByRole("button", { name: "Apply 1,800 pts" }));
+    fireEvent.click(await screen.findByText("Use points"));
+    fireEvent.click(screen.getByText("Use max"));
+    fireEvent.click(screen.getByText("Review credit"));
+    fireEvent.click(screen.getByText("Apply 1,800 pts"));
 
     await waitFor(() => expect(calls.filter((call) => call.url !== "/api/account/loyalty")).toHaveLength(1));
     const post = calls.find((call) => call.url === "/api/account/loyalty/redeem")!;
     expect(post.init?.method).toBe("POST");
     expect(JSON.parse(String(post.init?.body))).toEqual({ reservationId: "res-42", points: 1800, idempotencyKey: UUID });
-    await waitFor(() => expect(reload).toHaveBeenCalled());
+    fireEvent.click(await screen.findByText("Done"));
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it("stays hidden when the guest has no points or nothing left to pay", async () => {
     const { container } = render(<LoyaltyRedemptionSelector reservationId="res-1" folioBalance={0} />);
-    await waitFor(() => expect(container.querySelector(".loyalty-redeem")).toBeNull());
+    await waitFor(() => expect(container.querySelector(".rw-redemption")).toBeNull());
 
     cleanup();
     recordFetch(0);
     const second = render(<LoyaltyRedemptionSelector reservationId="res-1" folioBalance={500} />);
-    await waitFor(() => expect(second.container.querySelector(".loyalty-redeem")).toBeNull());
+    await waitFor(() => expect(second.container.querySelector(".rw-redemption")).toBeNull());
+  });
+
+  it("supports multiple eligible stays and editing the amount before committing", async () => {
+    const stays = [100, 50].map((balance, index) => ({ id: "r" + index, reference: "stay-" + index,
+      room: "King", checkIn: "2026-12-10", checkOut: "2026-12-11", balance }));
+    const calls = vi.fn(async () => Response.json({ data: { points: 80, stays } }));
+    vi.stubGlobal("fetch", calls);
+    render(<RewardsRedemptionDialog onClose={vi.fn()} />);
+    fireEvent.click(await screen.findByText("King · stay-0"));
+    fireEvent.click(screen.getByText("Change stay"));
+    fireEvent.click(screen.getByText("King · stay-1"));
+    fireEvent.change(screen.getByLabelText("Choose points"), { target: { value: "30" } });
+    fireEvent.click(screen.getByText("Review credit"));
+    expect(screen.getByText("Apply 30 pts")).toBeTruthy();
+    fireEvent.click(screen.getByText("Edit"));
+    fireEvent.change(screen.getByLabelText("Points to use"), { target: { value: "50" } });
+    expect(screen.getByText("₱0")).toBeTruthy();
+    expect(calls).toHaveBeenCalledTimes(1);
+  });
+
+  it("withholds submission on unavailable invoices", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data: { points: 80, stays: [] } })));
+    render(<RewardsRedemptionDialog onClose={vi.fn()} />);
+    expect(await screen.findByText(/No eligible bill/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Review credit" })).toBeNull();
+  });
+
+  it("prevents another submission when the outcome is uncertain", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.endsWith("loyalty")) return Response.json({ data: { points: 80 } });
+      throw new Error("Lost connection");
+    }));
+    render(<LoyaltyRedemptionSelector reservationId="res-1" folioBalance={40} />);
+    fireEvent.click(await screen.findByText("Use points"));
+    fireEvent.click(screen.getByText("Use max"));
+    fireEvent.click(screen.getByText("Review credit"));
+    fireEvent.click(screen.getByText("Apply 40 pts"));
+    expect((await screen.findByRole("alert")).textContent).toContain("couldn’t confirm");
+    expect(screen.queryByText("Apply 40 pts")).toBeNull();
   });
 
   it("surfaces the server refusal through the alert", async () => {
@@ -96,8 +145,10 @@ describe("LoyaltyRedemptionSelector", () => {
     }));
     render(<LoyaltyRedemptionSelector reservationId="res-1" folioBalance={1800} />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Use max" }));
-    fireEvent.click(screen.getByRole("button", { name: "Apply 1,800 pts" }));
+    fireEvent.click(await screen.findByText("Use points"));
+    fireEvent.click(screen.getByText("Use max"));
+    fireEvent.click(screen.getByText("Review credit"));
+    fireEvent.click(screen.getByText("Apply 1,800 pts"));
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toBe("Not enough points for that redemption.");

@@ -19,20 +19,18 @@ describe("shared notification layout contract", () => {
     expect(css).toContain("-webkit-line-clamp: 2");
   });
 
-  it("constrains history to a readable modal with internal scrolling", () => {
-    expect(css).toContain("width: min(760px, calc(100vw - 48px))");
-    expect(css).toContain("max-height: 85dvh");
-    expect(css).toMatch(/\.nh-body\s*\{[\s\S]*?overflow-y:\s*auto/);
-    expect(css).toContain("width: calc(100vw - 16px)");
+  it("keeps the inbox beside details only where it fits", () => {
+    expect(css).toContain("container: notifications / inline-size");
+    expect(css).toMatch(/\.nh-inbox-list\s*\{[\s\S]*?overflow-y:\s*auto/);
+    expect(css).toMatch(/@container notifications \(max-width: 720px\)[\s\S]*?\.nh-inbox-list\s*\{ display: none/);
   });
 
-  it("chips all four severities in both shells with labeled text", () => {
+  it("uses a shared labeled severity palette in light and dark themes", () => {
     for (const sev of ["critical", "attention", "success", "info"]) {
       expect(css).toContain(`.cnr-severity.sev-${sev}`);
-      expect(css).toContain(`.app-shell .cnr-severity.sev-${sev}`);
+      expect(css.match(new RegExp(`--nh-${sev}:`, "g"))).toHaveLength(2);
     }
-    // Uppercase micro-label: color never travels without text.
-    expect(css).toMatch(/\.cnr-severity\s*\{[\s\S]*?text-transform:\s*uppercase/);
+    expect(css).toMatch(/\.cnr-severity\s*\{[\s\S]*?font-size:\s*15px/);
   });
 
   it("locks the root notification bell button and icon to absolute center alignment", () => {

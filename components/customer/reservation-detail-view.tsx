@@ -25,10 +25,8 @@ import { HotelPdfDownload } from "@/components/ui/hotel-pdf-download";
 import LoyaltyRedemptionSelector from "@/components/booking/loyalty-redemption-selector";
 import { Modal } from "@/components/ui/Modal";
 import { SideSlip } from "@/components/ui/modal-parts";
-import {
-  FLEET_RIDE_STATUS_LABELS, SERVICE_TYPE_LABELS, TRANSPORTATION_STATUS_LABELS, isAssignmentVisible, isTerminalStatus, reservationTransportationHref,
-  type CustomerTransportationRequest,
-} from "@/lib/transportation-display";
+import { ReservationRides } from "./reservation-rides";
+import type { CustomerTransportationRequest } from "@/lib/transportation-display";
 
 // All data arrives as plain serializable props from the server page — the view
 // only renders and manages UI state (tabs, copy, disclosures). Money math and
@@ -55,6 +53,7 @@ export type ReservationDetailViewData = {
   canDownloadConfirmation?: boolean;
   canDownloadFolio?: boolean;
   paymentStatus: string;
+  hasOpenInvoice?: boolean;
   guestName: string;
   guestEmail: string;
   guestPhone: string;
@@ -391,7 +390,9 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
           {collected != null && <DetailRow term={closed ? "Original payments" : "Amount paid"}>{formatPeso(collected)}</DetailRow>}
           <div className="detail-balance"><dt>{closed ? "Final balance" : "Remaining balance"}</dt><dd>{balanceText}</dd></div>
         </dl>
-        {!closed && <LoyaltyRedemptionSelector reservationId={data.id} folioBalance={money.balance} />}
+        {activeStay && data.hasOpenInvoice && (
+          <LoyaltyRedemptionSelector reservationId={data.id} folioBalance={money.balance} reference={data.confirmationNumber} />
+        )}
 
         <div className="crd-activity">
           <ActivityGroup title="Room charges by night" icon={BedDouble} count={data.roomNights.length}>
@@ -460,31 +461,7 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
       </section>
 
       <section className="customer-detail-card crd-panel" role="tabpanel" id="crd-panel-transportation" aria-labelledby="crd-tab-transportation" hidden={tab !== "transportation"}>
-        <h2>Transportation</h2>
-        {data.transportation.length > 0 ? (
-          <div className="crd-transport-list">
-            {data.transportation.map((trip) => (
-              <article key={trip.id} className="crd-transport-card">
-                <header>
-                  <b>{SERVICE_TYPE_LABELS[trip.service_type]}</b>
-                  {!trip.rideUpdates.length && <span className={`customer-status ${trip.status.toLowerCase()}`}>{TRANSPORTATION_STATUS_LABELS[trip.status]}</span>}
-                </header>
-                <p>{trip.pickup_location} → {trip.dropoff_location}</p>
-                <small>{formatStayDate(trip.pickup_date)} · {trip.pickup_time}{trip.passenger_count ? ` · ${trip.passenger_count} passenger${trip.passenger_count !== 1 ? "s" : ""}` : ""}</small>
-                {trip.return_location && trip.return_date && <small>Return · {formatStayDate(trip.return_date)} · {trip.return_time} · {trip.dropoff_location} → {trip.return_location}</small>}
-                {isAssignmentVisible(trip.status) && (trip.driver_name || trip.vehicle_type) && <small>{[trip.driver_name, trip.vehicle_type].filter(Boolean).join(" · ")}</small>}
-                {trip.rideUpdates.map(({ leg, status }) => <small key={leg}>{leg === "RETURN" ? "Return ride" : "Outbound ride"} · {FLEET_RIDE_STATUS_LABELS[status]}</small>)}
-                {trip.fare_amount != null ? <small>Confirmed fare · {formatPeso(trip.fare_amount)}</small> : !isTerminalStatus(trip.status) && <small>Fare to be confirmed</small>}
-                {trip.customer_visible_notes && <small className="crd-transport-note">{trip.customer_visible_notes}</small>}
-              </article>
-            ))}
-          </div>
-        ) : (
-          <div className="crd-activity-empty"><CarTaxiFront /><p>No transportation arranged for this stay.</p></div>
-        )}
-        {data.transportation.length > 0
-          ? <Link className="customer-inline-action" href={reservationTransportationHref(data.id)}><CarTaxiFront size={15} />View transportation details</Link>
-          : data.canArrangeTransportation && <Link className="customer-inline-action" href={reservationTransportationHref(data.id, true)}><CarTaxiFront size={15} />Arrange a ride</Link>}
+        <ReservationRides id={data.id} trips={data.transportation} canArrange={data.canArrangeTransportation} />
       </section>
 
       <section className="customer-policy crd-panel" role="tabpanel" id="crd-panel-policy" aria-labelledby="crd-tab-policy" hidden={tab !== "policy"}>

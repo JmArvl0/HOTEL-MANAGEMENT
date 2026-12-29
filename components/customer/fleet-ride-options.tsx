@@ -3,11 +3,13 @@ import { FormFieldError, formFieldProps, type FormFieldErrors } from "@/componen
 import { ridePreferenceOptions, vehicleSeatOptions, type VehicleSeats } from "@/lib/fleet-pickup-input";
 import "./fleet-ride-options.css";
 
-export function FleetRideOptions({ fields, prefix, saved, staff }: {
+export function FleetRideOptions({ fields, prefix, saved, staff, separateConsent, passengers = 1 }: {
   fields: FormFieldErrors;
   prefix: string;
   saved?: { sharingEnabled: boolean; ridePreferences: string[]; vehicleSeats?: VehicleSeats; luggageCount?: number };
   staff?: boolean;
+  separateConsent?: boolean;
+  passengers?: number;
 }) {
   const [helpWithLuggage, setHelpWithLuggage] = useState(Boolean(saved?.ridePreferences.includes("HELP_WITH_LUGGAGE")));
 
@@ -16,7 +18,7 @@ export function FleetRideOptions({ fields, prefix, saved, staff }: {
       Vehicle preference
       <select name="vehicleSeats" defaultValue={saved?.vehicleSeats ?? ""} {...formFieldProps(fields, "vehicleSeats", prefix)}>
         <option value="">No preference</option>
-        {vehicleSeatOptions.map(seats => <option key={seats} value={seats}>{seats}-seater</option>)}
+        {vehicleSeatOptions.filter(seats => Number(seats) >= passengers).map(seats => <option key={seats} value={seats}>{seats}-seater</option>)}
       </select>
       <small>Fleet confirms vehicle availability.</small>
       <FormFieldError errors={fields} field="vehicleSeats" prefix={prefix} />
@@ -40,8 +42,16 @@ export function FleetRideOptions({ fields, prefix, saved, staff }: {
       </label>}
       <FormFieldError errors={fields} field="ridePreferences" prefix={prefix} />
     </fieldset>
+    {!separateConsent && <FleetRideConsent fields={fields} prefix={prefix} staff={staff} sharingEnabled={saved?.sharingEnabled} />}
+  </>;
+}
+
+export function FleetRideConsent({ fields, prefix, staff, sharingEnabled }: {
+  fields: FormFieldErrors; prefix: string; staff?: boolean; sharingEnabled?: boolean;
+}) {
+  return <>
     <label className="fleet-ride-toggle fleet-ride-consent wide">
-      <input type="checkbox" name="sharingEnabled" required defaultChecked={saved?.sharingEnabled}
+      <input type="checkbox" name="sharingEnabled" required defaultChecked={sharingEnabled}
         {...formFieldProps(fields, "sharingEnabled", prefix)} />
       <span>{staff ? "The guest agreed to share the passenger contact and ride details with Fleet."
         : "I agree to share my contact and ride details with Fleet."}</span>
