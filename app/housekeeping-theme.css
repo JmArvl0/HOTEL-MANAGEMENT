@@ -255,6 +255,8 @@ html .app-shell.housekeeping-shell .sidebar nav button.active svg { color: var(-
   outline: 2px solid var(--hk-focus);
   outline-offset: 3px;
 }
+/* The strip clips anything drawn outside it. */
+.app-shell.housekeeping-shell .page-tabs button:focus-visible { outline-offset: -5px; }
 
 .app-shell.housekeeping-shell :is(.haven-status, .badge) {
   --hk-status-bg: var(--hk-neutral-bg);

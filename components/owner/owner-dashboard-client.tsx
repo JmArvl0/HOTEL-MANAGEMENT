@@ -9,6 +9,8 @@ import { OwnerDecisions } from "./owner-decisions";
 import type { DecisionData } from "@/lib/owner-decisions";
 import { PastCheckoutPanel } from "@/components/front-desk/past-checkout-panel";
 import { AccountSidebar, governanceGroups } from "@/components/ui/account-sidebar";
+import { PageTabs } from "@/components/ui/page-tabs";
+import { menuPlace, pageHeading, type MenuFamilies } from "@/config/menu-families";
 
 
 import AskBar from "@/components/ai/ask-bar";
@@ -52,7 +54,7 @@ type Section = "overview" | "insights" | "operations" | "financial" | "departmen
 type User = { id: string; name?: string | null; email?: string | null; role: "owner" };
 type Row = Record<string, unknown>;
 
-const nav: [Section, string, React.ElementType][] = [
+export const nav: [Section, string, React.ElementType][] = [
   ["overview", "Dashboard", BarChart3], ["insights", "Predictive Analytics", BarChart3], ["operations", "Executive Operations", BedDouble], ["financial", "Haven Money", CircleDollarSign], ["departments", "Departments", Building2], ["admins", "Admin Governance", Users], ["roles", "Roles & Permissions", ShieldCheck], ["policy", "Critical Policies", Settings], ["payments", "Payment Settings", QrCode], ["exceptions", "Owner Exceptions", ClipboardCheck], ["room_types", "Room Types & Photos", Image], ["promo_codes", "Promos & Stay Rules", BadgePercent], ["website_content", "Website Content", MapPin], ["website_location", "Location & Places", MapPin], ["transportation", "Transportation", CarTaxiFront], ["audit", "System Audit", FileText], ["security", "Security Events", KeyRound], ["integration_status", "Integration Status", Send], ["reports", "Executive Reports", Activity]
 ];
 // Presentational grouping only — every section stays reachable; no RBAC here (owner sees all modules).
@@ -61,6 +63,16 @@ export const NAV_GROUPS: { id: string; label: string; sections: Section[] }[] = 
   { id: "governance", label: "Governance", sections: ["admins", "roles", "policy", "payments", "exceptions", "audit", "security", "integration_status", "reports"] },
   { id: "catalog", label: "Catalog", sections: ["room_types", "promo_codes", "transportation", "website_content", "website_location"] }
 ];
+/** Pages that share one menu entry. System Audit has its own switch to Security Events. */
+export const MENU_FAMILIES: MenuFamilies<Section> = [
+  { main: "operations", tabs: [["operations", "Operations"], ["departments", "Departments"]] },
+  { main: "admins", tabs: [["admins", "Accounts"], ["roles", "Roles & Permissions"]] },
+  { main: "policy", label: "Policies & Payments", tabs: [["policy", "Critical Policies"], ["payments", "Payment Settings"]] },
+  { main: "audit", paired: ["security"] },
+  { main: "room_types", label: "Room Types & Promos", tabs: [["room_types", "Room Types & Photos"], ["promo_codes", "Promos & Stay Rules"]] },
+  { main: "website_content", linked: ["website_location"] },
+];
+const nameOf = (page: Section) => nav.find(([key]) => key === page)?.[1];
 // System Administrator display name: internal role id stays "admin".
 // Presentation-only value formatting (delegates to the shared primitive so
 // day/hour counts and basis points never render as currency). Stored values
@@ -133,7 +145,7 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt, signedInA
     id: `nav-${key}`,
     label: text,
     category: "Navigation",
-    hint: `Navigate to ${text}`,
+    hint: menuPlace(MENU_FAMILIES, key, nameOf) ? `In ${menuPlace(MENU_FAMILIES, key, nameOf)}` : `Navigate to ${text}`,
     icon: Icon,
     onSelect: () => {
       setSection(key);
@@ -213,11 +225,12 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt, signedInA
   const profileBtn = useRef<HTMLButtonElement>(null);
   return <div className="app-shell owner-workspace">
     <AccountSidebar id="owner-navigation" role="owner" roleLabel="Owner" userId={user.id}
-      groups={governanceGroups(NAV_GROUPS, nav)} section={section} onSelect={setSection}
+      groups={governanceGroups(NAV_GROUPS, nav)} families={MENU_FAMILIES} section={section} onSelect={setSection}
       mobile={menu} onClose={() => setMenu(false)} onSearch={() => setCmdOpen(true)} />
     {menu && <button type="button" className="sidebar-backdrop" onClick={() => setMenu(false)} aria-label="Close navigation" />}
 
-    <main className="workspace"><header className="app-header"><button className="menu-btn brand-menu-btn" onClick={() => setMenu(true)} aria-label="Open navigation" aria-controls="owner-navigation" aria-expanded={menu}><span className="brand-mark"><HavenLogo size={31} small /></span></button><div><p>{nav.find((item) => item[0] === section)?.[1]}</p><HotelDate /></div><AskBar role="owner" page={section} onSaved={() => void load(true)} userId={user.id} login={String(signedInAt ?? "")} pageName={place => nav.find(([key]) => key === place)?.[1]} onOpen={openPlace} /><div className="header-actions"><ThemeToggle /><div className="profile-menu-wrap"><AccountButton ref={profileBtn} name={user.name} email={user.email} open={profileOpen} onToggle={() => setProfileOpen(value => !value)} /><ProfilePopover variant="staff" user={user} roleLabel="Owner / Super Admin" triggerRef={profileBtn} open={profileOpen} onClose={() => setProfileOpen(false)} onSignOut={() => signOut({ callbackUrl: "/" })} onSettings={() => setSettingsOpen(true)} soundEnabled={soundOn} onSoundToggle={setSoundOn} /></div></div></header><SessionExpiryGuard expiresAt={sessionExpiresAt} /><OperatingDateBanner /><ToastStack controller={toastController} />
+    <main className="workspace"><header className="app-header"><button className="menu-btn brand-menu-btn" onClick={() => setMenu(true)} aria-label="Open navigation" aria-controls="owner-navigation" aria-expanded={menu}><span className="brand-mark"><HavenLogo size={31} small /></span></button><div><p>{pageHeading(MENU_FAMILIES, section, nameOf)}</p><HotelDate /></div><AskBar role="owner" page={section} onSaved={() => void load(true)} userId={user.id} login={String(signedInAt ?? "")} pageName={place => nav.find(([key]) => key === place)?.[1]} onOpen={openPlace} /><div className="header-actions"><ThemeToggle /><div className="profile-menu-wrap"><AccountButton ref={profileBtn} name={user.name} email={user.email} open={profileOpen} onToggle={() => setProfileOpen(value => !value)} /><ProfilePopover variant="staff" user={user} roleLabel="Owner / Super Admin" triggerRef={profileBtn} open={profileOpen} onClose={() => setProfileOpen(false)} onSignOut={() => signOut({ callbackUrl: "/" })} onSettings={() => setSettingsOpen(true)} soundEnabled={soundOn} onSoundToggle={setSoundOn} /></div></div></header>
+      <PageTabs families={MENU_FAMILIES} page={section} nameOf={nameOf} onOpen={setSection} /><SessionExpiryGuard expiresAt={sessionExpiresAt} /><OperatingDateBanner /><ToastStack controller={toastController} />
       <div className={`workspace-body owner-module${section === "transportation" ? " transportation-body" : ""}`}>{(section === "overview" || section === "exceptions") && <PastCheckoutPanel role="owner" />}{section === "admins" ? <><HavenAccess scope="owner" actorId={user.id} creating={creating} setCreating={setCreating} /></> : section === "audit" || section === "security" ? <HavenActivity role="owner" view={section} onView={setSection} /> : section === "integration_status" ? <IntegrationStatusPanel /> : section === "insights" ? <PredictiveInsightsPanel role="owner" view={forecastTab} onViewChange={setForecastTab} /> : section === "website_content" ? <WebsiteContentPanel /> : section === "website_location" ? <LocationContentPanel /> : section === "room_types" ? <RoomCatalogPanel role="owner" /> : section === "promo_codes" ? <BookingRulesPanel role="owner" /> : section === "transportation" ? <TransportationPanel role="owner" initialQueue={commandTransport ? "today" : "all"} /> : section === "financial" ? <HavenMoney startAtRules={moneyRules} /> : section === "policy" ? <HotelPolicies role="owner" notify={notify} /> : section === "payments" ? <PaymentSettingsPanel notify={notify} /> : section === "overview" ? <HotelCommandCenter role="owner" onNavigate={commandNavigate} /> : section === "reports" ? <HotelReports role="owner" onMaintenance={() => commandNavigate("maintenance")} /> : hasOversight ? <>
         <OwnerOversight key={section} mode={section} start={start} data={data as OversightData}
           busy={loading} error={loadError} refresh={() => void load(true)} open={setSection} />

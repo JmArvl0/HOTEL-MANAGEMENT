@@ -5,7 +5,7 @@ import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { canAccess, canDispatchReclean, canManageReservation } from "@/lib/permissions";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { WalletCards, BedDouble, CalendarDays, DoorOpen, Plus, QrCode, LogOut, Users, List, NotebookTabs, LayoutGrid, Rows3, Wrench, CalendarCheck, Brush, AlertCircle, RefreshCw, ChevronLeft, ChevronRight } from "lucide-react";
+import { WalletCards, BedDouble, CalendarDays, ClipboardCheck, DoorOpen, Plus, QrCode, LogOut, Users, List, NotebookTabs, LayoutGrid, Rows3, Wrench, CalendarCheck, Brush, AlertCircle, RefreshCw, ChevronLeft, ChevronRight } from "lucide-react";
 import { deskTime } from "@/lib/haven-today";
 import { SlidingRail } from "@/components/ui/sliding-rail";
 import { Modal } from "@/components/ui/Modal";
@@ -163,6 +163,7 @@ export default function FrontOfficeRack({
   initialFilters,
   onOpenReservation = onOpenFolio,
   onManageRooms,
+  housekeeping,
   initialRoomStatus,
   onOpenOversight,
   billing,
@@ -186,6 +187,8 @@ export default function FrontOfficeRack({
   initialFilters?: RackFilters;
   onOpenReservation?: (id: string) => void;
   onManageRooms?: () => void;
+  /** Opens the list of cleaning tasks for a role whose menu does not list it. */
+  housekeeping?: { open: () => void; tasks?: number };
   onOpenOversight?: () => void;
   billing?: { active: boolean; change: (next: boolean) => void; cash?: () => void; drawerOpen?: boolean };
   desk?: StayDesk;
@@ -656,6 +659,11 @@ export default function FrontOfficeRack({
                 {inRoomCalendar ? "Bookings" : "Room Rack"}
               </button>}
             {workspace === "rooms" && onManageRooms && <button type="button" className="btn btn-soft" onClick={onManageRooms}>Manage rooms</button>}
+            {workspace === "rooms" && housekeeping && <button type="button" className="btn btn-soft" onClick={housekeeping.open}
+              aria-label={housekeeping.tasks ? `Housekeeping, ${housekeeping.tasks} open ${housekeeping.tasks === 1 ? "task" : "tasks"}` : undefined}>
+              <ClipboardCheck size={17} aria-hidden="true" /> <span>Housekeeping</span>
+              {!!housekeeping.tasks && <b>{housekeeping.tasks}</b>}
+            </button>}
             {onOpenOversight && role === "manager" && <button type="button" className="btn btn-soft" onClick={onOpenOversight}>Manager oversight</button>}
             {onScan && (
               <button type="button" className="btn btn-soft" onClick={onScan} aria-label="Scan QR">

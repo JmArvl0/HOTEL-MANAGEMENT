@@ -7,6 +7,7 @@ import {
   Settings, ShieldCheck, SlidersHorizontal, Users, Wallet, X,
 } from "lucide-react";
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ElementType, type ReactNode } from "react";
+import { familyOf, foldGroups, menuKey, type MenuFamilies } from "@/config/menu-families";
 import { HavenLogo } from "./haven-logo";
 import { LayoutChoices, useSidebarPreferences, type SidebarLayout } from "./sidebar-preferences";
 
@@ -18,6 +19,8 @@ type Props<K extends string> = {
   role: string;
   roleLabel: string;
   groups: Group<K>[];
+  /** Pages that share one row. The menu shows the row; the page shows the tabs. */
+  families?: MenuFamilies<K>;
   section: K | undefined;
   onSelect?: (key: K) => void;
   badges?: Partial<Record<K, number>>;
@@ -48,8 +51,9 @@ type Panel = "preferences" | "shortcuts" | "directory" | "group";
 
 // The same component serves guest links and staff actions. Only its parent knows
 // which destinations are authorized and how a page is opened.
-export function AccountSidebar<K extends string>(props: Props<K>) {
-  return <SidebarBody key={props.role + ":" + props.userId} {...props} />;
+export function AccountSidebar<K extends string>({ families = [], groups, section, ...props }: Props<K>) {
+  return <SidebarBody key={props.role + ":" + props.userId} {...props} families={families}
+    groups={foldGroups(families, groups)} section={section && menuKey(families, section)} />;
 }
 
 function RailEntry<K extends string>({ group, rows, section, count, hasDetail, onSelect, onBrowse }: {
@@ -142,9 +146,9 @@ function useAutoHide(enabled: boolean) {
 }
 
 function SidebarBody<K extends string>({
-  id, role, userId, roleLabel, groups, section, onSelect, onClose, onSearch,
+  id, role, userId, roleLabel, groups, families, section, onSelect, onClose, onSearch,
   mobile, badges, children, detail,
-}: Props<K>) {
+}: Props<K> & { families: MenuFamilies<K> }) {
   const { prefs, update } = useSidebarPreferences(userId, role);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [category, setCategory] = useState("");
@@ -161,8 +165,11 @@ function SidebarBody<K extends string>({
   const pages = groups.flatMap(group => group.items);
   const home = pages[0];
   const byKey = new Map<string, Entry<K>>(pages.map(item => [item.section, item]));
-  const resolve = (ids: string[]) => ids.flatMap(key => byKey.get(key) ?? []);
-  const shortcuts = resolve(snapshot ?? prefs.pins);
+  // A shortcut saved for a page that now shares a row opens that row.
+  const fold = (ids: string[]) => [...new Set(ids.map(key => menuKey(families, key as K)))];
+  const resolve = (ids: string[]) => fold(ids).flatMap(key => byKey.get(key) ?? []);
+  const pins = fold(prefs.pins);
+  const shortcuts = resolve(snapshot ?? pins);
   const visible = shortcuts.slice(0, 3);
   const activeGroup = groups.find(group => group.items.some(item => item.section === section));
   const activeInGroup = section !== home?.section && !visible.some(item => item.section === section);
@@ -233,9 +240,10 @@ function SidebarBody<K extends string>({
   function row(item: Entry<K>, editable = false) {
     const { section: key, icon: Icon, label, href } = item;
     const active = key === section;
-    const content = <><Icon size={17} aria-hidden /><span>{label}</span>{badge(badges?.[key])}</>;
-    const attr = { className: "sn-row", title: label, "aria-current": active ? "page" as const : undefined };
-    const pinned = prefs.pins.includes(key);
+    const inside = familyOf(families, key)?.tabs?.map(([, name]) => name).join(", ");
+    const content = <><Icon size={17} aria-hidden /><span>{label}{editable && inside && <small>{inside}</small>}</span>{badge(badges?.[key])}</>;
+    const attr = { className: "sn-row", title: inside ? `${label}: ${inside}` : label, "aria-current": active ? "page" as const : undefined };
+    const pinned = pins.includes(key);
     return <div key={key}>
       <div className="sn-entry">
         {href ? <Link {...attr} href={href} onClick={e => {
@@ -243,7 +251,7 @@ function SidebarBody<K extends string>({
         }}>{content}</Link> : <button type="button" {...attr} onClick={() => select(key)}>{content}</button>}
         {editable && <button type="button" className="sn-icon" aria-pressed={pinned}
           aria-label={(pinned ? "Unpin " : "Pin ") + label}
-          onClick={() => update({ pins: pinned ? prefs.pins.filter(id => id !== key) : [key, ...prefs.pins] })}>
+          onClick={() => update({ pins: pinned ? pins.filter(id => id !== key) : [key, ...pins] })}>
           <Pin size={15} aria-hidden />
         </button>}
       </div>

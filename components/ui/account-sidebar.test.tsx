@@ -76,6 +76,25 @@ describe("account navigation", () => {
     expect(screen.getByTitle("Hotel Operations")).toBe(row);
   });
 
+  it("shows one row for pages that share an entry, and opens it for shortcuts saved before they did", () => {
+    localStorage.setItem(key, JSON.stringify({ pins: ["approvals", "hotel_operations"], recent: ["approvals"] }));
+    const select = vi.fn();
+    const families = [{ main: "hotel_operations", label: "Operations & Approvals", tabs: [["hotel_operations", "Operations"], ["approvals", "Approvals"]] }] as const;
+    render(<AccountSidebar id="staff-navigation" userId="one" role="maintenance" roleLabel="Maintenance" groups={groups} families={families}
+      section="approvals" onSelect={select} mobile={false} onClose={() => {}} onSearch={() => {}} badges={{ hotel_operations: 3 }} />);
+    const row = screen.getByTitle("Operations & Approvals: Operations, Approvals");
+    expect(row.getAttribute("aria-current")).toBe("page");
+    expect(row.textContent).toContain("3");
+    expect(screen.queryByTitle("Approvals")).toBeNull();
+    fireEvent.click(row);
+    expect(select).toHaveBeenCalledWith("hotel_operations");
+    expect(screen.getByRole("button", { name: /^All pages/ }).textContent).toBe("All pages2");
+
+    fireEvent.click(screen.getByRole("button", { name: /^All pages/ }));
+    fireEvent.click(screen.getByLabelText("Unpin Operations & Approvals"));
+    expect(JSON.parse(localStorage.getItem(key) ?? "{}").pins).toEqual([]);
+  });
+
   it("lets users pin a destination from All pages without navigating", () => {
     const select = vi.fn();
     render(sidebar("overview", "one", select));

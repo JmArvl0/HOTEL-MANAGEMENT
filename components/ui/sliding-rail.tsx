@@ -16,7 +16,7 @@ export function SlidingRail({ active, className = styles.rail, markerClass = sty
     const track = list.current, pill = marker.current;
     if (!track || !pill) return;
     const buttons = Array.from(track.querySelectorAll("button"));
-    const selected = buttons.find(button => button.matches('[aria-selected="true"], [aria-pressed="true"]'));
+    const selected = buttons.find(button => button.matches('[aria-selected="true"], [aria-pressed="true"], [aria-current="page"]'));
     if (!selected) return;
     let previousWidth = track.clientWidth;
     const place = (switching: boolean) => {

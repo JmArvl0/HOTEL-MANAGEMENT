@@ -565,6 +565,7 @@
 }
 .app-shell .room-management-workspace .page-header .page-header-title {font-size:clamp(20px,2cqi,26px);letter-spacing:-.04em}
 .app-shell .room-management-workspace .page-header-actions .btn {min-height:40px;font-size:14px}
+.room-management-workspace .page-header-actions .btn b {padding:2px 7px;border-radius:6px;background:var(--st-bg-surface-hover);font:650 12px/1.4 var(--font-sans,sans-serif)}
 @container room-workspace (max-width:850px) {
   .room-management-workspace .page-header .room-refresh span {display:none}
   .room-management-workspace .page-header .room-refresh {border:1px solid var(--st-border-color);border-radius:10px}

@@ -684,7 +684,7 @@ nights and room charge, and optional total and per-account use limits. One code 
   unknown. The per-guest limit is per account, so it does not catch one person with several accounts.
   Front Desk walk-ins and staff bookings do not take codes.
 - Rules and wording: `lib/promo-codes.ts`. Screens: `promo-code-field.tsx` on Guest details and
-  `promo-codes-panel.tsx` in the Manager, Owner and Admin menus. DB test: `scripts/promo-codes-db-test.mjs`.
+  `promo-codes-panel.tsx` in the Promos & Stay Rules tab (Manager, Owner, Admin). DB test: `scripts/promo-codes-db-test.mjs`.
 
 **Stay rules** (migration `20261220020000`, not applied yet; apply it after `20261220010000`). `stay_rules`
 rows hold a **minimum stay** (2 to 30 nights) or a **closed to arrival** rule for a range of arrival dates,
@@ -1111,8 +1111,8 @@ tables. Hotel pin/address/place-ID/embed/demo-mode changes increment the locatio
 revision and draft all existing nearby claims/routes for review. Featured is a
 unique flag on an existing place. In-use categories/images cannot be deleted.
 
-Admin Configuration and Owner Catalog expose the same **Location & Places**
-editor, independently of operational workflows. `/api/admin/location` GET/POST/
+Admin and Owner edit the same **Location & Places** area inside Website Content,
+independently of operational workflows. Search also opens it as its own page. `/api/admin/location` GET/POST/
 DELETE and `/api/admin/location/images` POST/DELETE use `guardAdmin`, excluding
 Manager/catalog and operational roles. The private `location-images` bucket has
 no public storage policy. JPEG/PNG/WebP uploads must match magic bytes and decode
@@ -1786,7 +1786,7 @@ result. It runs from `POST /api/admin/integration-outbox` (Admin/Owner) only whe
 audit, no run). No scheduler calls it.
 
 **Reviewing parked messages (plan Task 34, migration `20261221040000`; needs `20261221030000` first).** Admin and Owner have an Integration Status page
-under Governance (`components/admin/integration-status-panel.tsx`). `GET /api/admin/integration-outbox`
+(`components/admin/integration-status-panel.tsx`), under Governance for the Owner and a tab in System Health for Admin. `GET /api/admin/integration-outbox`
 returns `integration_outbox_overview` for `live` and for `mock` as two separate results: counts per
 status and the last message per partner, plus the oldest 100 parked messages with their problem, latest
 20 attempts and how many later messages of the same partner, mode and ordering key they hold back. It
@@ -2470,6 +2470,28 @@ Workspace, Front Office, Operations, Cashiering and Management. Empty groups are
 omitted and single destinations can appear directly in the list. The active page
 opens its group on navigation unless already visible as a shortcut. The user can
 collapse the group. Grouping does not grant access or replace per-module gates.
+
+**Pages that share a menu entry (2026-12-29).** The menu went from 97 entries to 71 across the seven
+roles, without removing a page or changing who may open it. A menu family (`config/menu-families.ts`)
+is one entry that holds several pages: `MENU_FAMILIES` in `config/role-navigation.ts` for the staff
+roles, and in the Owner and Admin clients for theirs. Every page keeps its own section key, so alerts,
+HAVEN AI, `?view=` addresses, Ctrl K and shortcuts saved earlier still open it. Never remove a page
+from `NAV_ITEMS` to shorten the menu, because `staffSections` computes staff access from that list.
+
+| Role | Entries | Entries that hold several pages (tabs) | Pages without an entry or a tab |
+|---|---|---|---|
+| Manager | 22 → 17 | Hotel Operations (Operations, Operational Handover), Billing & Cash (Guest Folios, Cash & Shifts, Drawer & Refund Review), Room Types & Promos | Request Types: button in Guest Requests |
+| Front Desk | 14 → 12 | Hotel Operations | Housekeeping (read only): button in Room Management |
+| Housekeeping | 10 → 8 | Hotel Operations | Approvals: link in an escalated request |
+| Maintenance | 7 → 5 | Hotel Operations | Approvals: search and alerts only, no Maintenance screen files one |
+| Owner | 19 → 13 | Executive Operations (with Departments), Admin Governance (with Roles & Permissions), Policies & Payments (Critical Policies, Payment Settings), Room Types & Promos | Security Events: switch in System Audit. Location & Places: area in Website Content |
+| Admin | 17 → 8 | Users & Staff (with Roles & Permissions, Admin Reports), Rooms & Promos (Room Configuration, Room Types, Promos & Stay Rules), Audit Logs (with Password reset audit), System Health (with Integration Status, Forecast Accuracy) | Same two as the Owner |
+| Guest | 8 | None | None |
+
+`components/ui/page-tabs.tsx` shows the tabs under the top bar, or one link back for a page that a
+button opened. Department follow-ups and Operational Handover stay separate records on separate tabs.
+`components/dashboard-menu.test.tsx` pins every role's menu and this table's last column.
+
 Workspaces offered per role:
 
 | Role | Sections offered |
@@ -3393,7 +3415,7 @@ predictive proposals at the route. Non-predictive room-rate plans keep the Owner
 The database RPC `admin_review_room_rate_plan` (migration `20261208010000_predictive_rate_review_owner_only.sql`,
 applied to production 2026-12-08) rejects predictive proposals from anyone but the Owner
 (`OWNER_AUTHORITY_REQUIRED`). Other rate plans keep Owner/Admin. The migration ledger does not yet record this file. Owner and Admin reach the module through their own dashboards (Owner: Predictive
-Analytics; Admin: Forecast Accuracy). Front Desk, Housekeeping and Maintenance reach it from the
+Analytics; Admin: the Forecast Accuracy tab in System Health). Front Desk, Housekeeping and Maintenance reach it from the
 staff sidebar. "Explain with Gemini" buttons appear only to Manager and Owner in this module; the
 `/api/ai/explain` gate (`AI_ROLES`) still admits Admin, but Admin's module view has no explain button.
 

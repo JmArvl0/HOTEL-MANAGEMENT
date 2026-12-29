@@ -463,6 +463,15 @@ Keep sibling rows stationary when changing the active link. The list scrolls
 natively without a visible scrollbar. Guest drawers use the existing 900px
 breakpoint and staff drawers use 1000px. Housekeeping retains the bottom tabs.
 
+**Page tabs (2026-12-29).** Pages that share one menu entry show a 44px strip right
+under the top bar (`components/ui/page-tabs.tsx`). It continues the menu: the same
+green, a 2px line under the words and no box, so it never reads as one of the blue
+rails inside a page. The top bar keeps the entry's name and each tab keeps its page's
+own name, because help and error texts send people there by name. A page that a button
+opened shows one link back in the same place. The first tab lines up with the top bar
+title. The strip scrolls sideways on phones and does not stick. Use it only for pages
+of one menu entry. A page's own views stay in its own rail.
+
 The shared theme toggle uses a brief crossfade with a soft ink wash at the
 control. Animate transform and opacity only. Skip the effect for reduced
 motion, unsupported browsers and constrained devices. Repeated input cancels

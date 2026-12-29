@@ -24,21 +24,25 @@
 .haven-logo-tile.haven-logo-mark{padding:0;background:transparent;border-radius:0}
 .haven-logo-tile.haven-logo-mark img{border-radius:0;object-fit:contain}
 html:not(.theme-light) .haven-logo-mark img{filter:brightness(0) invert(1)}
+/* One palette for account navigation: the menu, and the page tabs that continue it. */
+:is(.account-sidebar,.page-tabs) {
+  --sn-paper:#17212d; --sn-ink:#f3f2ed; --sn-quiet:#b5c1cf; --sn-line:#324050;
+  --sn-soft:#222e3b; --sn-active:#c4e6d9; --sn-on:#123f36; --sn-ring:#ebbd7c;
+  --sn-tint:#25463f; --sn-accent:#b4e7d8;
+}
+.theme-light :is(.account-sidebar,.page-tabs) {
+  --sn-paper:#fffefa; --sn-ink:#142237; --sn-quiet:#586576; --sn-line:#e2e2dc;
+  --sn-soft:#f3f3ef; --sn-active:#163e37; --sn-on:#fffefa; --sn-ring:#9b6928;
+  --sn-tint:#e1eee9; --sn-accent:#18564a;
+}
 /* Account navigation. The rail owns its width. A temporary list is an
    absolutely positioned layer and never participates in workspace layout. */
 .account-sidebar {
-  --sn-paper:#17212d; --sn-ink:#f3f2ed; --sn-quiet:#b5c1cf; --sn-line:#324050;
-  --sn-soft:#222e3b; --sn-active:#c4e6d9; --sn-on:#123f36; --sn-ring:#ebbd7c;
-  --sn-tint:#25463f; --sn-accent:#b4e7d8; --sn-width:232px;
+  --sn-width:232px;
   position:sticky; top:0; align-self:flex-start; height:100dvh; min-width:0;
   width:var(--sn-width); flex:0 0 var(--sn-width); z-index:50;
   background:var(--sn-paper); color:var(--sn-ink);
   font:500 13px/1.4 var(--font-sans), Arial, sans-serif;
-}
-.theme-light .account-sidebar {
-  --sn-paper:#fffefa; --sn-ink:#142237; --sn-quiet:#586576; --sn-line:#e2e2dc;
-  --sn-soft:#f3f3ef; --sn-active:#163e37; --sn-on:#fffefa; --sn-ring:#9b6928;
-  --sn-tint:#e1eee9; --sn-accent:#18564a;
 }
 .account-sidebar:not([data-layout=expanded]) { --sn-width:72px }
 :is(.app-shell,.customer-shell):has(> .account-sidebar) {
@@ -171,4 +175,37 @@ html:has(.account-sidebar[data-mobile]) { overflow:hidden }
 @media(max-width:767px) {
   .housekeeping-shell .account-sidebar .sn-list > :is(.sn-search,.sn-scroll,.sn-foot) { display:none }
 }
-@media print { .account-sidebar { display:none } }
+/* Pages that share one menu entry. The strip continues the top bar in the menu's
+   colors, so it never reads as one of the blue controls inside a page. */
+.page-tabs {
+  display:flex; flex:none; min-width:0; padding:0 28px;
+  background:var(--st-bg-surface); border-bottom:1px solid var(--st-border-color);
+}
+/* The first tab lines up with the name in the top bar, or with the menu button beside it. */
+@media(min-width:1001px) {
+  .page-tabs { padding-left:44px }
+  .front-desk-shell .page-tabs { padding:0 20px 0 36px }
+}
+@media(max-width:720px) { .page-tabs { padding:0 16px } }
+.page-tabs-rail { position:relative; display:flex; min-width:0; margin:0 -12px -1px; overflow-x:auto; scrollbar-width:none }
+.page-tabs-rail::-webkit-scrollbar { display:none }
+.page-tabs button {
+  display:inline-flex; align-items:center; gap:8px; flex:none; min-height:44px; padding:0 12px; margin:0;
+  border:0; border-radius:8px; box-shadow:none; background:transparent; color:var(--sn-quiet);
+  font:600 14px/1.3 var(--font-sans),Arial,sans-serif; letter-spacing:normal; text-transform:none; white-space:nowrap; cursor:pointer;
+}
+.page-tabs button:hover { color:var(--sn-ink) }
+.page-tabs button[aria-current] { color:var(--sn-accent) }
+.page-tabs button:focus-visible { outline:2px solid var(--sn-ring); outline-offset:-5px }
+.page-tabs button[data-back] { margin-left:-12px }
+/* The line sits under the words, not under the padding around them. */
+.page-tabs-marker {
+  position:absolute; left:0; bottom:0; height:2px; box-sizing:border-box; padding:0 12px;
+  background:var(--sn-accent) content-box; pointer-events:none;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .page-tabs button { transition:color 130ms ease-out }
+  .page-tabs-marker[data-slide=true] { transition:transform 170ms ease-out, width 170ms ease-out }
+}
+@media (forced-colors:active) { .page-tabs-marker { background:Highlight content-box } }
+@media print { :is(.account-sidebar,.page-tabs) { display:none } }
