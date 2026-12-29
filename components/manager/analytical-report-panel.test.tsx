@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { summarizePeriod } from "@/lib/analytics/report-period";
 import { scoreForecasts } from "@/lib/analytics/evaluation";
 import { shiftDate } from "@/lib/analytics/types";
@@ -44,7 +44,7 @@ function setup(role: "owner" | "manager" = "owner") {
 }
 
 const click = async (name: string | RegExp) => fireEvent.click(await screen.findByRole("button", { name }));
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("Haven Reports", () => {
   it("preserves the period, selected metric and day across daily history, and rejects a changed snapshot", async () => {
@@ -55,8 +55,11 @@ describe("Haven Reports", () => {
     const chart = screen.getByRole("slider");
     fireEvent.keyDown(chart, { key: "Home" });
     expect(chart.getAttribute("aria-valuenow")).toBe("1");
+    await click("Day details");
     expect(screen.queryByText("View saved report")).toBeNull();
+    await click("Close dialog");
     fireEvent.keyDown(chart, { key: "End" });
+    await click("Day details");
     await click("View saved report");
     await screen.findByText(/This report changed/);
     expect(calls.some(url => url.includes("?record=r"))).toBe(true);
@@ -94,6 +97,81 @@ describe("Haven Reports", () => {
     await waitFor(() => expect(calls.some(url => url.includes("evaluation") && url.includes("from=2026-01-01&through=2026-01-30"))).toBe(true));
     await click("Back to performance");
     expect(screen.getByRole("slider").getAttribute("aria-valuemax")).toBe("5");
+  });
+
+  it("inspects a partial week and its individual days without reloading the report", async () => {
+    const { calls } = setup("manager");
+    await click(/Collections/);
+    await click("Bar chart");
+    await click("Weekly");
+    const chart = screen.getByRole("slider");
+    expect(chart.getAttribute("aria-valuetext")).toContain("200.00");
+    expect(chart.getAttribute("aria-valuetext")).toContain("Previous");
+    await click(/Compare with/);
+    expect(chart.getAttribute("aria-valuetext")).not.toContain("Previous");
+    fireEvent.keyDown(chart, { key: "Enter" });
+    const week = within(screen.getByRole("dialog", { name: "Week details" }));
+    expect(week.getAllByRole("button", { name: /Collections/ })).toHaveLength(2);
+    fireEvent.click(week.getByRole("button", { name: /Jan 29/ }));
+    const date = screen.getByRole("combobox", { name: "Inspect day" }) as HTMLSelectElement;
+    expect(date.value).toBe("2026-01-29");
+    expect(screen.queryByText("View saved report")).toBeNull();
+    fireEvent.change(date, { target: { value: "2026-01-30" } });
+    expect(screen.getByText("View saved report")).toBeTruthy();
+    await click("Back to week");
+    await click("Close dialog");
+    await click("Line chart");
+    expect(calls.filter(url => url.includes("analytical-report"))).toHaveLength(1);
+  });
+
+  it("keeps gaps, opens scoped filters and only renders full tables for details or print", async () => {
+    const { calls } = setup();
+    const chart = await screen.findByRole("slider");
+    fireEvent.keyDown(chart, { key: "Home" });
+    fireEvent.keyDown(chart, { key: "ArrowRight" });
+    expect(chart.getAttribute("aria-valuetext")).toContain("Missing room prices");
+    await click("Bookings & rooms");
+    await click("Change filters");
+    fireEvent.change(screen.getByRole("combobox", { name: "Room type" }), { target: { value: "Twin" } });
+    await click("Show 30 days");
+    await screen.findByRole("button", { name: "Filters applied" });
+    expect(calls.some(url => url.includes("roomType=Twin"))).toBe(true);
+    expect(screen.queryByRole("table")).toBeNull();
+    await click("Daily figures");
+    expect(within(screen.getByRole("dialog")).getAllByRole("table")).toHaveLength(2);
+    await click("Close dialog");
+    expect(screen.queryByRole("table")).toBeNull();
+    act(() => { window.dispatchEvent(new Event("beforeprint")); });
+    expect(document.querySelectorAll(".hr-print .hr-table")).toHaveLength(2);
+    expect(document.querySelectorAll(".hr-print .hr-piece")).toHaveLength(4);
+    act(() => { window.dispatchEvent(new Event("afterprint")); });
+    expect(document.querySelector(".hr-print")).toBeNull();
+  });
+
+  it("provides an accessible booked occupancy table and hands off the selected chart to print or save as PDF", async () => {
+    const print = vi.spyOn(window, "print").mockImplementation(() => undefined);
+    setup("manager");
+    await click(/Booked occupancy/);
+    expect(screen.getByRole("slider", { name: "Inspect Booked occupancy" }).getAttribute("aria-valuetext")).toContain("20%");
+    await click("Daily figures");
+    const current = within(screen.getByRole("table", { name: /Selected/ }));
+    expect(current.getByRole("columnheader", { name: "Booked occupancy" })).toBeTruthy();
+    const first = within(current.getAllByRole("row")[1]);
+    expect(first.getByRole("rowheader", { name: /Jan 1, 2026/ })).toBeTruthy();
+    expect(first.getByRole("cell", { name: "20%" })).toBeTruthy();
+    await click("Close dialog");
+    await click("Export");
+    await click(/Print or save as PDF/);
+    await waitFor(() => expect(print).toHaveBeenCalledOnce());
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("does not mount performance controls for Front Desk", () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    render(<HotelReports role="front_desk" onMaintenance={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "Performance" })).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("exports both periods and escapes formula-like source names without inventing prior ratios", () => {

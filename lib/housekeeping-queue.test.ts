@@ -107,8 +107,9 @@ describe("daily report housekeeping block", () => {
     expect(snapshot.housekeeping?.avgTurnaroundMinutes).toBeNull();
   });
   it("renders in the report snapshot view and aggregates the authoritative table", () => {
-    expect(reportsPanel).toContain("Room care turnover");
-    expect(reportsPanel).toContain("snapshot.housekeeping");
+    expect(reportsPanel).toContain('housekeeping && <Breakdown title="Room care"');
+    expect(reportsPanel).toContain("housekeeping.avgTurnaroundMinutes");
+    expect(reportsPanel).toContain("housekeeping.awaitingInspection");
     expect(readFileSync("supabase/migrations/20261115040000_audit_daily_reports_and_xendit_review.sql", "utf8")).toContain("from housekeeping_tasks");
   });
 });

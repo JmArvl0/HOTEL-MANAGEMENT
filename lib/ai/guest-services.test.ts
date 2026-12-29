@@ -105,11 +105,11 @@ describe("executive shift summary", () => {
     expect(migration).toContain("ai_interactions_feature_check");
   });
 
-  it("the reports panel embeds a manager-only digest card above history", () => {
+  it("the reports panel restricts the on-demand digest dialog to the reviewing Manager", () => {
     const panel = read("components/manager/front-desk-reports-panel.tsx");
     expect(panel).toContain("AI Executive Digest");
     expect(panel).toContain('mode: "digest"');
-    expect(panel).toContain("canReview && <ExecutiveDigestCard");
+    expect(panel).toContain('canReview && modal === "digest" && <ExecutiveDigestDialog');
     expect(panel).toContain("HavenSkeletonCard");
     expect(panel).toContain("AI_DISCLOSURE");
   });

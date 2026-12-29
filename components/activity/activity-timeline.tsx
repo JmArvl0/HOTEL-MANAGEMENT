@@ -58,7 +58,7 @@ export function ActivityTimeline({ data, query, update }: Props) {
   }
   return <section className="si-box ha-timeline" aria-label="Activity timeline">
     <header className="ha-row">
-      <div><h2>Activity over time</h2><small>{count(total.total)} · {rolling ? "Two-hour intervals" : "Daily"} · {data.zone}</small></div>
+      <h2>{count(total.total)} <small>· {rolling ? "Every 2 hours" : "Daily"}</small></h2>
       <div className="ha-options ha-modes" role="group" aria-label="Graph view">
         <button aria-pressed={!comparing && !totalMode} onClick={() => mode(false)}>Breakdown</button>
         <button aria-pressed={!comparing && totalMode} onClick={() => mode(true)}>Total activity</button>
@@ -103,9 +103,13 @@ function ActivityPlot({ data, query, update, lines, highlight }: Props & { lines
   const top = Math.ceil(max / steps) * steps;
   const selected = bins.findIndex(bin => bin.key === query.interval);
   const hover = bins.findIndex(bin => bin.key === inspect);
-  const index = hover >= 0 ? hover : selected;
+  const values = bins.map((_, i) => lines.reduce((n, line) => n + (line.style === "Previous" ? 0 : line.values[i]), 0));
+  const peak = values.indexOf(Math.max(...values));
+  const preview = hover < 0 && selected < 0;
+  const index = hover >= 0 ? hover : selected >= 0 ? selected : peak;
   const name = (bin: Bins[number]) => (rolling ? formatStayDate(bin.date) + " · " : "") + bin.label;
   const short = (bin: Bins[number]) => rolling ? bin.label.split(" – ")[0] : bin.label;
+  const tickStep = Math.ceil(bins.length / 7);
   const detail = (bin: Bins[number]) => name(bin) + " · " + count(bin.count);
   const describe = (i: number) => lines.map((line, n) =>
     (n && comparison ? "Previous " + name(comparison[i]) : labels[line.metric]) + " " + line.values[i]).join(", ");
@@ -118,18 +122,18 @@ function ActivityPlot({ data, query, update, lines, highlight }: Props & { lines
         {lines.map(line => <path key={line.style} data-series={line.style} data-muted={highlight && line.metric !== highlight} d={curve(line.values, top)} />)}
       </svg>
       {bins.map((bin, i) => <button key={bin.key} aria-pressed={selected === i} aria-label={detail(bin)}
-        aria-describedby={descriptionId + i}
+        aria-describedby={descriptionId + i} data-reading={i === index} tabIndex={i === index ? 0 : -1}
         onMouseEnter={() => setInspect(bin.key)} onFocus={() => setInspect(bin.key)} onBlur={() => setInspect("")}
         onClick={event => {
           const marker = (event.target as HTMLElement).dataset.metric;
           choose(selected === i && (!marker || query.category === marker) ? "" : bin.key, marker);
         }}
         onKeyDown={event => {
-          if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-            event.preventDefault();
-            const next = i + (event.key === "ArrowRight" ? 1 : -1);
-            event.currentTarget.parentElement?.querySelectorAll("button")[next]?.focus();
-          }
+          const next = event.key === "Home" ? 0 : event.key === "End" ? bins.length - 1 :
+            event.key === "ArrowRight" ? i + 1 : event.key === "ArrowLeft" ? i - 1 : null;
+          if (next === null) return;
+          event.preventDefault();
+          event.currentTarget.parentElement?.querySelectorAll("button")[next]?.focus();
         }}>
         <span hidden id={descriptionId + i}>{describe(i)}</span>
         {lines.map(line => <i key={line.style} data-series={line.style}
@@ -139,23 +143,22 @@ function ActivityPlot({ data, query, update, lines, highlight }: Props & { lines
           style={{ bottom: line.values[i] / top * 100 + "%" }} />)}
       </button>)}
     </div>
-    <div className="ha-axis"><span>{short(bins[0])}</span>
-      {bins.length > 3 && <span>{short(bins[Math.floor(bins.length / 2)])}</span>}
-      {bins.length > 1 && <span>{rolling ? bins[bins.length - 1].label.split(" – ")[1] : short(bins[bins.length - 1])}</span>}</div>
-    {bins.length > 10 && <HavenSelect className="ha-interval" ariaLabel="Choose interval" value={query.interval}
-      onChange={value => { setInspect(""); choose(value); }}
-      options={[{ value: "", label: rolling ? "All intervals" : "All dates" },
-        ...bins.map(bin => ({ value: bin.key, label: detail(bin) }))]} />}
+    <div className="ha-axis" aria-hidden>
+      {bins.map((bin, i) => i % tickStep === 0 &&
+        <span key={bin.key} style={{ left: "clamp(26px, " + (i + .5) * 100 / bins.length + "%, 100% - 26px)" }}>{short(bin)}</span>)}
+    </div>
     <div className="ha-readout" role="group" aria-label="Interval details">
-      {index < 0 ? <small>Select an interval to review events.{lines.length > 1 && !comparison && " Select a point to filter by category."}</small> : <>
-        <strong>{name(bins[index])}</strong>
+        <strong>{preview && values[peak] > 0 && "Peak · "}{name(bins[index])}</strong>
         {lines.map((line, n) => {
           const value = <>{n && comparison ? "Previous " + name(comparison[index]) : labels[line.metric]} <b>{line.values[index]}</b></>;
           return line.metric === "Total" || line.style === "Previous" || selected !== index || query.category
             ? <span key={line.style} data-series={line.style}>{value}</span>
             : <button key={line.style} data-series={line.style} onClick={() => choose(bins[index].key, line.metric)}>{value}</button>;
         })}
-      </>}
+        {bins.length > 1 && <HavenSelect className="ha-interval" ariaLabel="Choose interval" value={query.interval}
+          onChange={value => { setInspect(""); choose(value); }}
+          options={[{ value: "", label: rolling ? "All intervals" : "All dates" },
+            ...bins.map(bin => ({ value: bin.key, label: detail(bin) }))]} />}
     </div>
   </>;
 }

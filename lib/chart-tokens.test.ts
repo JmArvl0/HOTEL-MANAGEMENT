@@ -6,7 +6,6 @@ import {
   CHART_FORECAST,
   CHART_GRID,
   CHART_OCCUPANCY,
-  CHART_REPORT_OCCUPANCY,
 } from "@/lib/chart-tokens";
 
 // Chart color ownership contract (Stage 1 of the reference-design roadmap).
@@ -15,7 +14,6 @@ import {
 const renderers = [
   ["manager-overview", "CHART_OCCUPANCY"],
   ["forecast-workspace", "CHART_GRID"],
-  ["performance-reports", "CHART_REPORT_OCCUPANCY"],
 ] as const;
 
 const sourceOf = (name: string) =>
@@ -26,7 +24,6 @@ describe("chart color source contract", () => {
     expect(CHART_GRID).toBe("#e8e7e2");
     expect(CHART_AXIS).toBe("#94a3b8");
     expect(CHART_OCCUPANCY).toBe("#176773");
-    expect(CHART_REPORT_OCCUPANCY).toBe("#2a9098");
     expect(CHART_FORECAST).toBe("#b8860b");
   });
 
@@ -45,7 +42,7 @@ describe("chart color source contract", () => {
     expect(sourceOf("forecast-workspace.module.css")).toMatch(/--forecast-grid:\s*[^;]*var\(--st-text-secondary\)/);
   });
 
-  it.each(["predictive-insights-panel", ...renderers.map(([name]) => name)])("%s has no private hex palette", name => {
+  it.each(["report-chart", "daily-report-trends", "predictive-insights-panel", ...renderers.map(([name]) => name)])("%s has no private hex palette", name => {
     expect(sourceOf(`${name}.tsx`)).not.toMatch(/#[\da-f]{3,8}\b/i);
   });
 });

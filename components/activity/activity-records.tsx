@@ -1,108 +1,130 @@
-import { useState } from "react";
-import { Activity, ChevronLeft, ChevronRight, Fingerprint, KeyRound, ListFilter, Settings2, UserRoundCog } from "lucide-react";
-import { InboxEntry, InboxHeader } from "@/components/manager/staff-inbox";
+import { useRef, useState } from "react";
+import { Activity, ArrowRight, ChevronLeft, ChevronRight, Fingerprint, KeyRound, LockKeyhole,
+  Settings2, ShieldAlert, UsersRound } from "lucide-react";
 import { HavenSelect } from "@/components/ui/haven-select";
 import { TablePagination } from "@/components/ui/table-pagination";
 import { Modal } from "@/components/ui/Modal";
-import { ModalAnswer, ModalNote, ModalRows } from "@/components/ui/modal-parts";
-import { activityLabel, eventTitle, type ActivityData, type ActivityItem } from "@/lib/activity";
-import { formatHotelDateTime, formatStayDate, HOTEL_TIME_ZONE } from "@/lib/format";
+import { ModalRows } from "@/components/ui/modal-parts";
+import { activityLabel, eventTitle, type ActivityData, type ActivityItem, type ActivityRole } from "@/lib/activity";
+import { formatHotelDateTime, formatStayDate } from "@/lib/format";
+import type { ActivityLayout } from "./activity-period";
 
-const icons = { Authentication: Fingerprint, Recovery: KeyRound, Access: UserRoundCog, Configuration: Settings2, Operations: Activity };
-const eventName = (row: ActivityItem) => eventTitle(row.action);
+const icons = { Authentication: Fingerprint, Recovery: KeyRound, Access: UsersRound, Configuration: Settings2, Operations: Activity };
 
-function EventReader({ row, zone }: { row: ActivityItem; zone: string }) {
-  const [open, setOpen] = useState(false);
-  const stamp = formatHotelDateTime(row.time, zone);
-  return <article className="si-box si-body ha-reader" aria-label="Selected event">
-    <header className="si-record">
-      <div><small>{row.category} · {stamp}</small><h2>{eventName(row)}</h2></div>
-      <span className="ha-tag" data-failure={row.failure}>{row.failure ? "Failed attempt" : "Event #" + row.id}</span>
-    </header>
-    <dl className="si-facts">
-      <div><dt>Actor</dt><dd>{row.actor}</dd></div>
-      <div><dt>Entity</dt><dd>{activityLabel(row.entity)}</dd></div>
-      <div><dt>Record</dt><dd>{row.record || "Not displayed"}</dd></div>
+function Evidence({ row }: { row: ActivityItem }) {
+  return <>
+    <dl className="ha-who">
+      <div><dt>{row.failure ? "Account used" : "Recorded by"}</dt><dd>{row.actor}</dd></div>
+      <div><dt>About</dt><dd>{activityLabel(row.entity)} {row.record}</dd></div>
     </dl>
-    {row.changes.length ? <div className="ha-diff" role="table" aria-label="Recorded changes">
-      <div role="row">{["Field", "Before", "After"].map(text => <span key={text} role="columnheader">{text}</span>)}</div>
-      {row.changes.map(item => <div role="row" key={item.field}>
-        <strong role="rowheader">{item.field}</strong>
-        <span role="cell"><small>Before</small>{item.before}</span>
-        <span role="cell"><small>After</small>{item.after}</span>
-      </div>)}
-    </div> : <div className="ha-note">
-      <strong>{row.failure ? "Unsuccessful authentication" : "Event recorded"}</strong>
-      <p>{row.failure ? "This attempt did not complete sign-in. It does not establish who made the attempt."
-        : "No comparable fields are available for this event."}</p>
+    {row.failure && <div className="ha-note ha-failure">
+      <strong><ShieldAlert size={16} />Failed attempt</strong>
+      <p>This sign-in did not go through. The record cannot identify who tried.</p>
     </div>}
+    {row.changes.length > 0 && <div className="ha-diff" role="table" aria-label="Recorded changes">
+      <div role="row" className="ha-sr">{["Field", "Before", "After"].map(text => <span key={text} role="columnheader">{text}</span>)}</div>
+      {row.changes.map(item => <div role="row" key={item.field}>
+        <span role="rowheader">{item.field}</span>
+        <span role="cell">{item.before}</span>
+        <ArrowRight size={16} aria-hidden />
+        <strong role="cell">{item.after}</strong>
+      </div>)}
+    </div>}
+    {!row.failure && !row.changes.length && <p className="ha-note">No comparable fields recorded.</p>}
     {row.reason && <div className="ha-reason"><small>Recorded reason</small><p>{row.reason}</p></div>}
-    <footer className="ha-row"><small>Read only · {zone}</small>
-      <button className="si-button" onClick={() => setOpen(true)}>View event details</button>
+  </>;
+}
+
+function EventReader({ row, zone, open }: { row: ActivityItem; zone: string; open: () => void }) {
+  return <article className="ha-reader" aria-label="Selected event">
+    <header className="ha-row">
+      <span className="ha-tag">{row.category}</span>
+      <time dateTime={row.time}>{formatHotelDateTime(row.time, zone)}</time>
+    </header>
+    <h2>{eventTitle(row.action)}</h2>
+    <Evidence row={row} />
+    <footer className="ha-row">
+      <small><LockKeyhole size={14} />Read only</small>
+      <button className="si-button ha-view" onClick={open}>View event details<ChevronRight size={15} /></button>
     </footer>
-    {open && <Modal isOpen title={eventName(row)} description="Activity record"
-      onClose={() => setOpen(false)} footer={<button type="button" className="btn btn-accent" onClick={() => setOpen(false)}>Done</button>}>
-      <div className="modal-stack">
-        <ModalAnswer text value={stamp}>{zone === HOTEL_TIME_ZONE ? "Manila time" : zone}</ModalAnswer>
-        <ModalRows rows={[
-          ["Account of", row.actor],
-          ["About", activityLabel(row.entity)],
-          row.failure && ["Result", "Did not go through"],
-        ]} />
-        {row.failure && <ModalNote title="This doesn't show who tried" tone="warn">The attempt was made with this account. It may not be the account owner.</ModalNote>}
-        <details className="modal-more"><summary>Technical details</summary>
-          <ModalRows rows={[
-            ["Record", row.id], ["Action", row.action], ["Type", row.entity], ["Record ID", row.record || "Not displayed"],
-            ["Saved at", row.time], row.address && ["IP address", row.address],
-          ]} />
-          <p>Names follow the current staff directory. This history can&apos;t be edited.</p>
-        </details>
-      </div>
-    </Modal>}
   </article>;
 }
 
-export function ActivityRecords({ data, navigate, initial, busy }: {
-  data: ActivityData; navigate: (page: number, last?: boolean) => void; initial: "first" | "last"; busy: boolean;
+export function ActivityRecords({ data, navigate, initial, busy, role, layout }: {
+  data: ActivityData; navigate: (page: number, last?: boolean) => void; initial: "first" | "last";
+  busy: boolean; role: ActivityRole; layout: ActivityLayout;
 }) {
-  const { rows, page, total, start, end, zone } = data;
-  const [selected, select] = useState(initial === "last" ? rows.length - 1 : 0);
-  const index = Math.min(selected, rows.length - 1);
+  const { rows, page, total, start, zone } = data;
+  const inspector = useRef<HTMLDivElement>(null);
+  const [selected, select] = useState<string>();
+  const [expanded, expand] = useState(false);
+  const [open, setOpen] = useState(false);
+  const position = rows.findIndex(row => row.id === selected);
+  const index = position < 0 ? (initial === "last" ? rows.length - 1 : 0) : position;
   const current = rows[index];
-  const time = new Intl.DateTimeFormat("en-PH", { timeZone: zone, hour: "numeric", minute: "2-digit" });
-  const jump = (step: number) => {
-    const i = index + step;
-    if (rows[i]) select(i);
-    else navigate(page + step, step < 0);
-  };
-  return <div className="si-split">
-    <section className="si-box si-list" aria-label="Event list">
-      <InboxHeader icon={ListFilter} title="Event history" hint="Newest first" />
-      <div className="si-entries">
-        {rows.map((item, i) => {
-          const Icon = icons[item.category];
-          return <div key={item.id}>
-            {rows[i - 1]?.date !== item.date && <h3 className="ha-day">{formatStayDate(item.date)}</h3>}
-            <InboxEntry icon={<Icon aria-hidden="true" />} title={eventName(item)}
-              subtitle={item.actor + " · " + activityLabel(item.entity)} status={<time dateTime={item.time}>{time.format(Date.parse(item.time))}</time>}
-              selected={i === index} onSelect={() => select(i)} />
-          </div>;
-        })}
-      </div>
-      <TablePagination {...data} noun={total === 1 ? "event" : "events"} onPageChange={navigate} />
+  const clock = new Intl.DateTimeFormat("en-PH", { timeZone: zone, hour: "numeric", minute: "2-digit" });
+  const day = new Intl.DateTimeFormat("en-PH", { timeZone: zone, month: "short", day: "numeric" });
+  const timeline = layout === "timeline";
+  function changePage(next: number, last = false) {
+    select(undefined);
+    expand(false);
+    navigate(next, last);
+  }
+  function jump(step: number) {
+    const next = rows[index + step];
+    if (next) select(next.id);
+    else changePage(page + step, step < 0);
+  }
+  function choose(i: number) {
+    select(rows[i].id);
+    if (timeline) expand(i !== index || !expanded);
+    else if (inspector.current && getComputedStyle(inspector.current).display === "none") setOpen(true);
+  }
+  return <div className={timeline ? "ha-stream" : "ha-desk"}>
+    <section className="si-box ha-list" aria-label="Event list">
+      {rows.map((item, i) => {
+        const Icon = item.failure ? ShieldAlert : icons[item.category];
+        const active = i === index && (!timeline || expanded);
+        return <div key={item.id} className="ha-item">
+          {timeline && rows[i - 1]?.date !== item.date && <h3 className="ha-day">{formatStayDate(item.date)}</h3>}
+          <button className="ha-event" aria-current={timeline ? undefined : active} aria-expanded={timeline ? active : undefined}
+            onClick={() => choose(i)}>
+            <span className="ha-symbol" data-failed={item.failure}><Icon size={17} /></span>
+            <strong>{eventTitle(item.action)}</strong>
+            <span className="ha-actor">{item.actor}</span>
+            <time dateTime={item.time}>{!timeline && <span>{day.format(Date.parse(item.time))} · </span>}{clock.format(Date.parse(item.time))}</time>
+            {timeline && <ChevronRight className="ha-chevron" size={16} />}
+          </button>
+          {timeline && active && <EventReader row={item} zone={zone} open={() => setOpen(true)} />}
+        </div>;
+      })}
+      <TablePagination {...data} noun={total === 1 ? "event" : "events"} onPageChange={changePage} />
     </section>
-    <div className="si-reading">
-      <nav className="si-focus" aria-label="Browse events">
-        <button aria-label="Previous event" disabled={busy || start + index === 1} onClick={() => jump(-1)}><ChevronLeft size={17} /></button>
-        <HavenSelect ariaLabel="Jump to event" options={rows.map((row, i) => ({
-          value: row.id, label: (start + i) + " of " + total + " · " + eventName(row),
-        }))} value={current.id} onChange={id => select(rows.findIndex(row => row.id === id))} />
-        <button aria-label="Next event" disabled={busy || start + index === total} onClick={() => jump(1)}><ChevronRight size={17} /></button>
-      </nav>
-      <EventReader key={current.id} row={current} zone={zone} />
-      {index + 1 < rows.length || end < total ? <button className="si-next" disabled={busy} onClick={() => jump(1)}>
-        <span>Up next</span><strong>{rows[index + 1] ? eventName(rows[index + 1]) : "Next page"}</strong><ChevronRight size={16} />
-      </button> : null}
-    </div>
+    {!timeline && <div className="si-box ha-inspector" ref={inspector}>
+      <EventReader row={current} zone={zone} open={() => setOpen(true)} />
+    </div>}
+    {open && <Modal isOpen title={eventTitle(current.action)} className="ha-event-modal"
+      description={formatHotelDateTime(current.time, zone) + " · " + zone + " · " + current.category}
+      onClose={() => setOpen(false)} footer={<>
+        <nav className="ha-nav" aria-label="Browse events">
+          <button aria-label="Previous event" disabled={busy || start + index === 1} onClick={() => jump(-1)}><ChevronLeft size={17} /></button>
+          <HavenSelect ariaLabel="Jump to event" disabled={busy} value={current.id} options={rows.map((row, i) => ({
+            value: row.id, label: (start + i) + " of " + total,
+          }))} onChange={select} />
+          <button aria-label="Next event" disabled={busy || start + index === total} onClick={() => jump(1)}><ChevronRight size={17} /></button>
+        </nav>
+        <button type="button" className="btn btn-accent" onClick={() => setOpen(false)}>Done</button>
+      </>}>
+      <div className="ha-evidence" key={current.id} aria-busy={busy}>
+        <Evidence row={current} />
+        <details className="modal-more"><summary>Technical details</summary>
+          <ModalRows rows={[
+            ["Event", "#" + current.id], ["Action", current.action], ["Type", current.entity], ["Record ID", current.record || "Not displayed"],
+            ["Saved at", current.time], role === "owner" && current.address && ["IP address", current.address],
+          ]} />
+          <p>Names follow the current staff directory. History is read only.</p>
+        </details>
+      </div>
+    </Modal>}
   </div>;
 }

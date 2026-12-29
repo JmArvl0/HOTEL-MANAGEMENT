@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import FrontDeskReportsPanel from "./front-desk-reports-panel";
+import FrontDeskReportsPanel, { ReportSnapshotView } from "./front-desk-reports-panel";
 import type { DailyReportSnapshot } from "@/lib/front-desk-reports";
 
 afterEach(() => {
@@ -35,6 +35,19 @@ function mockFetch() {
 }
 
 describe("FrontDeskReportsPanel export", () => {
+  it("shows room care only for reports with recorded housekeeping figures", () => {
+    const { rerender } = render(<ReportSnapshotView snapshot={snapshot} />);
+    expect(screen.queryByRole("button", { name: /Room care/ })).toBeNull();
+    rerender(<ReportSnapshotView snapshot={{ ...snapshot, housekeeping: {
+      tasksCompleted: 6, byType: { turnover: 5, refresh: 1 }, awaitingInspection: 2, avgTurnaroundMinutes: 43,
+    } }} />);
+    const care = screen.getByRole("button", { name: /Room care.*6 completed/ });
+    fireEvent.click(care);
+    expect(care.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByText("Avg turnaround (min)").nextElementSibling?.textContent).toBe("43");
+    expect(screen.getByText("Awaiting inspection").nextElementSibling?.textContent).toBe("2");
+  });
+
   it("keeps the loading indicator visible until history arrives", async () => {
     let finish!: (response: Response) => void;
     vi.stubGlobal("fetch", () => new Promise<Response>((resolve) => { finish = resolve; }));
@@ -48,12 +61,14 @@ describe("FrontDeskReportsPanel export", () => {
     mockFetch();
     const print = vi.spyOn(window, "print").mockImplementation(() => undefined);
     render(<FrontDeskReportsPanel role="front_desk" initialDate={snapshot.reportDate} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Generate preview" }));
+    await screen.findByRole("article", { name: "Report preview" });
     await waitFor(() => expect(screen.getByRole("button", { name: "Download daily operations report" })).toBeTruthy());
     fireEvent.click(screen.getByRole("button", { name: "Download daily operations report" }));
     expect(print).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("option", { name: "Print / Save as PDF" }));
     expect(print).toHaveBeenCalledOnce();
+    expect(vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
 

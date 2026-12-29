@@ -2742,7 +2742,10 @@ Remember stops persisting the layout. Mobile keeps labelled navigation.
    records on the server before returning five attempts per page. The rolling
    24-hour default, inclusive hotel dates, all dates, search and status controls
    cover records beyond the former 100-row limit. A request alone proves neither
-   delivery nor completion. Legacy selfies use the existing guarded viewer.
+   delivery nor completion. Activity and Password reset audit share the Admin
+   Audit Logs entry. Both open in Desk and support Timeline. Reset details
+   identify the request, recorded code verification and outcome separately.
+   Legacy selfies use the existing guarded viewer on explicit request.
   **Haven Access (2X)** shares the Admin Users & Staff directory and the Owner's
   privileged-account directory. The existing guarded data sections return five accounts
   per page, ordered by name then ID, with server-side search (name, email, employee
@@ -2757,8 +2760,10 @@ Remember stops persisting the layout. Mobile keeps labelled navigation.
   booking history. Existing RPCs remain authoritative. Recovery checks the submitted
   account version and suspension before the RPC, replaces prior links and returns the
   one-hour setup link without caching. Copy is explicit with a manual fallback.
-  **Haven Activity** is the shared read-only Owner and Admin workspace for Audit Logs
-  and Security events. Each role's guarded data route reads the audit index for the last
+  **Haven Activity** powers Owner System Audit and Admin Audit Logs. Audit trail
+  and Security events share the read-only Desk and Timeline views. Desk opens one
+  event alongside the list or in a mobile sheet. Timeline shows the chart and
+  expandable events by date. Each role's guarded data route reads the audit index for the last
   24 hours, 7 or 30 hotel days, or an inclusive custom range of up to 31 days. Owner sees
   system history. Admin retains the administrative and authentication action scope.
   Security narrows each scope to authentication, recovery, access and configuration.
@@ -3097,7 +3102,11 @@ folio issuance remains a separate financial-document workflow.
   the Manager's bell shows submitted reports, Front Desk's shows returned ones.
 - **History.** The operational workspace reads the authorized history index from
   `GET /api/front-desk/reports?view=index` in one response. The server reads ordered
-  batches of metadata without snapshot JSON. Workload totals use the complete index.
+  batches of metadata and projects three frozen figures per version from the
+  snapshot JSON. Collections, arrivals and departures supply the 14-day chart.
+  The latest submission represents each day unless a preview or another version
+  is being inspected. Missing figures stay unavailable. The index omits the full
+  snapshots. Workload totals use the complete index.
   Status, report dates and submitting staff filter history before ten-row pagination.
   Needs revision counts the current returned version for a day. Total reports includes
   superseded versions. `?record=<id>` retrieves one saved snapshot for review. Verify
@@ -3106,8 +3115,9 @@ folio issuance remains a separate financial-document workflow.
   Snapshots are never updated — immutability comes from RLS-with-no-policies + service-role-only
   writes through the two RPCs (same trust model as `financial_documents`).
 
-**Reports workspace · Haven Reports (2V, local).** Manager and Owner switch between
-Performance and Daily operations. The analytical view retains its dates, measure and
+**Reports and Executive Reports.** Manager and Owner open Performance with Trends
+and can switch to Daily operations. Seven measures share a daily or weekly chart,
+day and week details, breakdowns and exports. The analytical view retains its dates, measure and
 filters when opening saved daily reports or Forecast Accuracy. The selected day opens
 the latest indexed version by ID with version and date verification.
 Only Manager reviews submitted daily snapshots. Owner can read the same saved history. Front

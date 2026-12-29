@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { BedDouble, ChevronRight, Clock3, Gauge, Wrench } from "lucide-react";
+import { Modal } from "@/components/ui/Modal";
 import { MIN_MATCHED_PAIRS } from "@/lib/analytics/evaluation";
-import { fmt, money, scope, type Filters, type Snapshot } from "./report-display";
+import { fmt, money, period, scope, type Filters, type Snapshot } from "./report-display";
 
 const percent = (part: number, total: number) => total ? fmt(part / total * 100, "%") : "—";
-const sections = ["Bookings & rooms", "Service", "Maintenance", "Forecast accuracy"];
 const columns = { type: "Room type", bookedNights: "Booked nights", pricedNights: "Priced nights", roomAccrual: "Room accrual", adr: "ADR" };
 type Key = keyof typeof columns;
 const keys = Object.keys(columns) as Key[];
@@ -18,7 +19,7 @@ function RoomTypes({ data }: { data: Snapshot }) {
   });
   if (!rows.length) return <p>{data.current.closedDays ? "No booked room-nights on saved audit dates in this selection." : "Room types are unavailable without saved night audits."}</p>;
   return <>
-    <p>Current reservation type · {data.current.closedDays}/{data.current.expected} nights audited. ADR uses frozen rates. A dash marks unavailable amounts. Historical supply by type is unavailable.</p>
+    <p>{data.current.closedDays} of {data.current.expected} nights audited. Rooms use the current reservation type and frozen rates. A dash means unavailable. Historical supply by type is unavailable.</p>
     <div className="hr-table hr-types">
       <table aria-label="Room type performance"><thead><tr>{keys.map(key => <th key={key} scope="col"
         aria-sort={sort.key !== key ? "none" : sort.asc ? "ascending" : "descending"}>
@@ -39,7 +40,7 @@ function RoomTypes({ data }: { data: Snapshot }) {
 function Bookings({ data, applied }: { data: Snapshot; applied: Filters }) {
   const b = data.booking;
   return <>
-    <h2>Bookings &amp; rooms</h2><p>{scope(applied)} · Filters apply only to this section.</p>
+    <p>{scope(applied)} · Filters apply only to bookings and rooms.</p>
     <div className="hr-pair">
       <dl>
         <div><dt>Created reservations</dt><dd>{b.count}</dd></div>
@@ -60,41 +61,59 @@ function Bookings({ data, applied }: { data: Snapshot; applied: Filters }) {
 }
 
 type Props = {
-  updating: boolean; data: Snapshot; applied: Filters; section: string; select: (name: string) => void;
-  maintenance: () => void; accuracy: () => void;
+  updating: boolean; data: Snapshot; applied: Filters; printing: boolean; filters: () => void;
+  maintenance: () => void; accuracy: (button: HTMLElement | null) => void;
 };
-export function ReportBreakdowns({ updating, data, applied, section, select, maintenance, accuracy }: Props) {
+export function ReportBreakdowns({ updating, data, applied, printing, filters, maintenance, accuracy }: Props) {
+  const [selected, select] = useState<number>();
+  const trigger = useRef<HTMLButtonElement | null>(null);
   const { service: s, forecast: f } = data;
   const enough = f.observations >= MIN_MATCHED_PAIRS && f.meanError !== null && f.baselineError !== null;
-  return <>
-    <div className="hr-switch hr-screen" role="group" aria-label="Report breakdown">
-      {sections.map(name => <button key={name} aria-pressed={section === name} onClick={() => select(name)}>{name}</button>)}
-    </div>
-    <div className="hr-piece" hidden={section !== sections[0]}><Bookings data={data} applied={applied} /></div>
-    <div className="hr-piece" hidden={section !== sections[1]}>
-      <h2>Service turnaround</h2><p>Average elapsed time · Hotel-wide · Missing timestamps are excluded.</p>
+  const items = [
+    { title: "Bookings & rooms", hint: applied.roomType || applied.source ? scope(applied) : "Sources and room types",
+      icon: BedDouble, action: "Change filters", run: filters, body: () => <Bookings data={data} applied={applied} /> },
+    { title: "Service", icon: Clock3, hint: s.turnaround === null ? "Service turnaround" : fmt(s.turnaround, " min to room ready"),
+      body: () => <>
+      <p>Hotel-wide averages exclude incomplete timestamps.</p>
       <dl>
-        <div><dt>Checkout to housekeeping ready<small>{s.readyCount} linked checkouts ready in this period, including required inspection</small></dt><dd>{fmt(s.turnaround, " min")}</dd></div>
-        <div><dt>First recorded department start<small>{s.responseCount} of {s.requestsOpened} requests opened</small></dt><dd>{fmt(s.firstResponse, " min")}</dd></div>
+        <div><dt>Checkout to room ready<small>{s.readyCount} linked checkouts ready in this period, including inspection</small></dt><dd>{fmt(s.turnaround, " min")}</dd></div>
+        <div><dt>First response<small>{s.responseCount} of {s.requestsOpened} requests with a recorded start</small></dt><dd>{fmt(s.firstResponse, " min")}</dd></div>
         <div><dt>Guest request completion<small>{s.completionCount} of {s.requestsOpened} opened requests completed by period end</small></dt><dd>{fmt(s.completion, " min")}</dd></div>
       </dl>
       {!s.readyCount && !s.responseCount && !s.completionCount && <p>No traceable service times in this period.</p>}
-    </div>
-    <div className="hr-piece" hidden={section !== sections[2]}>
-      <div className="hr-row"><h2>Repeat maintenance</h2><button className="si-button hr-screen" onClick={maintenance}>Review current maintenance</button></div>
-      <p>Work orders recorded in this period, grouped by issue and location across the hotel.</p>
+    </> },
+    { title: "Maintenance", icon: Wrench, hint: data.recurring.length + (data.recurring.length === 1 ? " repeat issue" : " repeat issues"),
+      action: "Review current maintenance", run: maintenance, body: () => <>
+      <p>Repeated work orders by issue and location.</p>
       {data.recurring.length ? <ol>{data.recurring.map((row, i) => <li key={i}><div className="hr-row">
         <span>{row.category.replaceAll("_", " ")} · {row.location}</span><strong>{row.count} orders</strong>
       </div></li>)}</ol> : <p>No repeated room or asset issues recorded.</p>}
-    </div>
-    <div className="hr-piece" hidden={section !== sections[3]}>
-      <div className="hr-row"><h2>Occupancy forecast accuracy</h2><button className="si-button hr-screen" disabled={updating} onClick={accuracy}>View forecast accuracy</button></div>
+    </> },
+    { title: "Forecast accuracy", icon: Gauge, hint: enough ? fmt(f.meanError, " pp average error") : "Occupancy forecast",
+      action: "View forecast accuracy", run: accuracy, body: () => <>
       <p>1 day ahead · {f.observations} matched forecasts{f.model && " · " + f.model}</p>
       {enough ? <>
         <p>Average absolute error in percentage points (pp). Lower is closer to recorded occupancy.</p>
         <dl><div><dt>HAVEN</dt><dd>{fmt(f.meanError, " pp")}</dd></div>
           <div><dt>7-day average</dt><dd>{fmt(f.baselineError, " pp")}</dd></div></dl>
       </> : <p>Comparison unavailable. At least {MIN_MATCHED_PAIRS} matched days with both estimates and a recorded outcome are required.</p>}
+    </> },
+  ];
+  const current = selected === undefined ? undefined : items[selected];
+  return <>
+    <div className="hr-links hr-screen" role="group" aria-label="Report breakdown">
+      {items.map(({ title, hint, icon: Icon }, i) =>
+        <button key={title} className="si-box" aria-label={title} aria-haspopup="dialog"
+          onClick={event => { trigger.current = event.currentTarget; select(i); }}>
+          <Icon size={19} /><span><strong>{title}</strong><small>{hint}</small></span><ChevronRight size={16} />
+        </button>)}
     </div>
+    {printing && <div className="hr-print">{items.map(item => <div className="hr-piece" key={item.title}><h2>{item.title}</h2>{item.body()}</div>)}</div>}
+    {current && <Modal isOpen title={current.title} className="hr-dialog" returnFocusRef={trigger} onClose={() => select(undefined)}
+      size={selected === 0 ? "xl" : "md"} description={period(data.range)}
+      footer={current.action && <button className="btn btn-primary" disabled={updating}
+        onClick={() => { select(undefined); current.run?.(trigger.current); }}>{current.action}</button>}>
+      <div className="hr-piece">{current.body()}</div>
+    </Modal>}
   </>;
 }
