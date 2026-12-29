@@ -37,20 +37,23 @@ it("releases transportation loading and reuses the request identity after a time
   const view = render(<TransportationRequestForm hotelLabel="HAVEN" today="2026-12-01" reservationSelected={false} openInitially={false}
     reservations={[{ id: "stay-fixture", confirmation_number: "STAY-FIXTURE", room_type: "Garden Twin", check_in: "2026-12-10", check_out: "2026-12-12", guests: 2,
       passenger: { name: "Synthetic passenger", phone: "+12025550101" } }]} />);
-  fireEvent.click(screen.getByRole("button", { name: /Request transportation/i }));
+  fireEvent.click(screen.getByRole("button", { name: /Plan a ride/i }));
   expect(screen.queryByLabelText("Passenger name")).toBeNull();
   expect(screen.queryByLabelText("Contact number")).toBeNull();
-  fireEvent.change(screen.getByRole("combobox", { name: /Vehicle preference/ }), { target: { value: "4" } });
   const form = view.baseElement.querySelector("form")!;
   for (const [name, value] of Object.entries({ pickupLocation: "Airport Terminal 3", pickupDate: "2026-12-10", pickupTime: "14:00" })) {
     fireEvent.change(form.querySelector(`[name="${name}"]`)!, { target: { value } });
   }
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  fireEvent.change(screen.getByRole("combobox", { name: /Vehicle preference/ }), { target: { value: "4" } });
   fireEvent.click(screen.getByRole("checkbox", { name: "Quiet ride" }));
   expect(screen.queryByLabelText("Number of bags")).toBeNull();
   fireEvent.click(screen.getByRole("checkbox", { name: "Help with luggage" }));
   const bags = screen.getByRole("spinbutton", { name: "Number of bags" }) as HTMLInputElement;
   expect(bags.required).toBe(true);
   fireEvent.change(bags, { target: { value: "3" } });
+  fireEvent.click(screen.getByRole("button", { name: "Review" }));
+  expect(fetcher).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("checkbox", { name: /I agree to share/ }));
   fireEvent.submit(form);
   expect((await screen.findByRole("alert")).textContent).toContain("Check your transportation requests");

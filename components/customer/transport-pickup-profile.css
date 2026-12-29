@@ -28,3 +28,11 @@
 .pickup-profile-error { color:var(--danger,#b42318); }
 .pickup-profile-message { font-size:16px; }
 @media(max-width:480px) { .pickup-profile-photo { flex-direction:column; gap:12px; } .pickup-profile .btn { width:100%; } }
+.pickup-profile-dialog .pickup-profile-photo { padding:16px; border:1px solid var(--line); border-radius:16px; background:var(--surface-2); align-items:center }
+.pickup-profile-dialog .pickup-profile-photo input[type=file]{display:block;min-width:0;max-width:100%;width:100%;color:var(--muted);font-size:14px}
+.pickup-profile-dialog .pickup-profile-photo input::file-selector-button {padding:10px 12px;border-radius:10px;color:var(--text);border:1px solid var(--line);background:var(--surface);cursor:pointer;font-weight:570;margin-right:10px}
+.pickup-profile-dialog .pickup-profile-form fieldset,.pickup-profile-dialog .pickup-profile-photo>div {min-width:0;width:100%}
+.pickup-profile-dialog .pickup-profile-form small,.pickup-profile-dialog .pickup-profile-help{font-size:14px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
+.pickup-profile-dialog .pickup-profile-form input[type=checkbox]{accent-color:var(--accent)}
+.pickup-profile-dialog .pickup-profile-photo>div:has(small){overflow-wrap:anywhere}
+.pickup-profile-dialog .pickup-profile-leg{padding:16px;border:1px solid var(--line);border-radius:14px;margin:14px 0;background:var(--surface-2)}

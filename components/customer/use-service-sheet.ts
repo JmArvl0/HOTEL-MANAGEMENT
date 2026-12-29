@@ -33,7 +33,7 @@ export function useServiceSheet(openInitially: boolean, endpoint: string) {
   }
 
   // An uncertain response can be retried safely until the guest changes the draft.
-  async function send(form: HTMLFormElement, payload: Record<string, unknown>) {
+  async function send(form: HTMLFormElement, payload: Record<string, unknown>, revealFields?: (errors: FormFieldErrors) => void) {
     if (submitting.current) return false;
     submitting.current = true;
     setLoading(true);
@@ -48,7 +48,10 @@ export function useServiceSheet(openInitially: boolean, endpoint: string) {
       });
       const body = await readResponse(response);
       if (!response.ok) {
-        if (Object.keys(body.fields ?? {}).length) showFields(form, body.fields);
+        if (Object.keys(body.fields ?? {}).length) {
+          revealFields?.(body.fields);
+          showFields(form, body.fields);
+        }
         else setError(userMessage(body.error, "Unable to submit your request."));
         return false;
       }

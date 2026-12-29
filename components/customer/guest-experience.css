@@ -48,28 +48,6 @@
 .customer-shell .booking-reference button:hover { background: var(--cp-panel-2); }
 .customer-shell .reservation-card-copy .booking-reference > span { flex-basis: 100%; }
 .customer-shell .customer-reservation-card .reservation-card-facts { gap: 10px 18px; line-height: 1.6; }
-.customer-shell .customer-transportation-page .ctr-request-invitation {
-  padding: clamp(18px, 2.5vw, 32px);
-  border: 1px solid var(--cp-line);
-  border-radius: var(--cp-card-radius);
-  background: linear-gradient(115deg, var(--cp-panel), var(--cp-panel-2));
-  color: var(--cp-text);
-}
-.customer-shell .ctr-request-invitation h2 {
-  font: 500 clamp(21px, 2vw, 28px)/1.25 var(--font-display);
-  color: var(--cp-text);
-}
-.customer-shell .ctr-request-invitation p,
-.customer-shell .ctr-card .ctr-card-meta {
-  color: var(--cp-muted);
-  font-size: 14px;
-  line-height: 1.55;
-}
-.customer-shell .ctr-card {
-  background: var(--cp-panel);
-  border: 1px solid var(--cp-line);
-  border-radius: var(--cp-card-radius);
-}
 .customer-shell .customer-identity .customer-account-popover {
   padding: 8px;
   width: min(320px, calc(100vw - 32px));
@@ -133,17 +111,6 @@
     display: flex; justify-content: space-between; align-items: center; width: 100%;
   }
   .haven-modal-portal.customer-shell .dialog .modal-body .ctr-grid { align-items: start; }
-  .haven-modal-portal.customer-shell .dialog .modal-body .ctr-service-option {
-    padding: 16px; gap: 6px; background: var(--cp-panel); border-color: var(--cp-line);
-  }
-  .haven-modal-portal.customer-shell .dialog .modal-body .ctr-service-option.picked {
-    background: color-mix(in srgb,var(--cp-gold) 10%,var(--cp-panel)); border-color: var(--cp-gold); color: var(--cp-text);
-  }
-  .haven-modal-portal.customer-shell .dialog .modal-body .ctr-service-option input[type=radio] {
-    inset: 0; margin: 0; padding: 0; box-sizing: border-box;
-  }
-  .haven-modal-portal.customer-shell .dialog .modal-body .ctr-service-option :is(b, strong) { font-size: 15px; }
-  .haven-modal-portal.customer-shell .dialog .modal-body .ctr-service-option small { font-size: 13px; color: var(--cp-muted); }
 }
 @media screen and (max-width: 600px) {
   .haven-modal-portal.customer-shell .dialog:not(.guest-task-panel) { height: 100dvh; }
@@ -220,7 +187,6 @@
     --danger-fg: var(--cp-danger); --warning-fg: var(--cp-warning);
     --success-fg: var(--cp-positive); --info-fg: var(--cp-info);
   }
-  .customer-shell .customer-transportation-dialog { --sheet-width: 880px; }
   .customer-shell .customer-guest-request-dialog { --sheet-width: 840px; }
   .customer-shell .dialog.guest-task-panel .modal-body {
     flex: 1 1 auto; max-height: none; padding: 24px;
@@ -268,13 +234,13 @@
   }
   .customer-shell .dialog.guest-task-panel .modal-body { padding: 16px; }
   .customer-shell .dialog.guest-task-panel .modal-footer { padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
-  .haven-modal-portal.customer-shell .guest-task-panel .modal-footer > :is(.ctr-modal-actions,.cgr-modal-actions) {
+  .haven-modal-portal.customer-shell .guest-task-panel .modal-footer > :is(.ride-request-footer,.cgr-modal-actions) {
     display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px;
   }
   .customer-shell .guest-task-panel .modal-footer .btn { min-height: 46px; white-space: normal; }
 }
 @media screen and (max-width: 359px) {
-  .haven-modal-portal.customer-shell .guest-task-panel .modal-footer > :is(.ctr-modal-actions,.cgr-modal-actions) { display: flex; flex-direction: column-reverse; }
+  .haven-modal-portal.customer-shell .guest-task-panel .modal-footer > :is(.ride-request-footer,.cgr-modal-actions) { display: flex; flex-direction: column-reverse; }
 }
 @media (prefers-reduced-motion: reduce) {
   .haven-modal-portal.customer-shell .dialog .modal-content, .quantity-popover { animation: none !important; }

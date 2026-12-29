@@ -39,7 +39,8 @@ describe("NotificationHistoryModal", () => {
   it("titles the dialog All notifications with the All tab default", () => {
     render(<NotificationHistoryModal open onClose={() => {}} items={items} todayKey={TODAY} />);
     expect(screen.getByRole("dialog", { name: "All notifications" })).toBeTruthy();
-    expect(screen.getByText("Stay updated with important information about your reservations, payments, and stay.")).toBeTruthy();
+    expect(screen.getByRole("heading", {name: "New guest request"})).toBeTruthy();
+    expect(screen.getByRole("button", {name: "Details"})).toBeTruthy();
     // All appears first and is active by default.
     const tabs = document.querySelectorAll(".nh-tab");
     expect(tabs[0]?.textContent).toContain("All");
@@ -63,8 +64,8 @@ describe("NotificationHistoryModal", () => {
     expect(groups[0]?.textContent).toContain("Today");
     expect(groups[1]?.textContent).toContain("Yesterday");
     expect(groups[2]?.textContent).toContain("Earlier");
-    // Footer reflects the full visible history.
-    expect(screen.getByText("Showing all 5 notifications")).toBeTruthy();
+    // The featured row appears exactly once.
+    expect(document.querySelectorAll(".nh-lead, .nh-group .cnr").length).toBe(5);
   });
 
   it("filters by the Unread and Read tabs immediately", () => {
@@ -81,7 +82,8 @@ describe("NotificationHistoryModal", () => {
     render(<NotificationHistoryModal open onClose={() => {}} items={items} todayKey={TODAY} />);
     openSort();
     fireEvent.click(screen.getByRole("option", { name: "Oldest first" }));
-    // Within Today's group, the oldest unread now leads.
+    // Oldest unread leads the brief. The remaining items retain chronological order.
+    expect(document.querySelector(".nh-lead h2")?.textContent).toBe("Yesterday unread");
     const today = document.querySelector('.nh-recency[aria-label="Today"]') as HTMLElement;
     const titles = within(today).getAllByText(/Deposit proof submitted|New guest request|Request approved/).map((el) => el.textContent);
     expect(titles[0]).toBe("Request approved");
@@ -89,7 +91,8 @@ describe("NotificationHistoryModal", () => {
     openSort();
     fireEvent.click(screen.getByRole("option", { name: "Newest first" }));
     const todayAgain = document.querySelector('.nh-recency[aria-label="Today"]') as HTMLElement;
-    expect(within(todayAgain).getAllByText(/Deposit proof submitted|New guest request|Request approved/)[0].textContent).toBe("New guest request");
+    expect(document.querySelector(".nh-lead h2")?.textContent).toBe("New guest request");
+    expect(within(todayAgain).getAllByText(/Deposit proof submitted|Request approved/)[0].textContent).toBe("Deposit proof submitted");
   });
 
   it("keeps the hotel-day filter working alongside the tabs", () => {
@@ -99,8 +102,7 @@ describe("NotificationHistoryModal", () => {
     expect(screen.getByText("Showing notifications from September 14, 2026")).toBeTruthy();
     expect(screen.getByText("Yesterday unread")).toBeTruthy();
     expect(screen.queryByText("New guest request")).toBeNull();
-    // Day view keeps the unread/read sections inside the All tab.
-    expect(document.querySelectorAll(".cnr.is-unread").length).toBe(1);
+    expect(document.querySelectorAll(".nh-lead .nh-new").length).toBe(1);
     // Tab + day combine: the Read tab over Yesterday shows nothing.
     fireEvent.click(screen.getByRole("button", { name: /Read/ }));
     expect(screen.getByText("No read notifications for this date.")).toBeTruthy();
@@ -137,33 +139,89 @@ describe("NotificationHistoryModal", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Load more" }));
     expect(onLoadMore).toHaveBeenCalledTimes(1);
-    expect(screen.getByText("Showing the most recent 5 notifications")).toBeTruthy();
-    // Exhausted history: footer flips to the complete count, control gone.
+    expect(document.querySelectorAll(".nh-lead, .nh-group .cnr").length).toBe(5);
+    // Exhausted history retains every item and removes only the control.
     rerender(<NotificationHistoryModal open onClose={() => {}} items={items} todayKey={TODAY} onLoadMore={onLoadMore} hasMore={false} />);
-    expect(screen.getByText("Showing all 5 notifications")).toBeTruthy();
+    expect(document.querySelectorAll(".nh-lead, .nh-group .cnr").length).toBe(5);
     expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
   });
 
   it("renders rows through the shared row component with semantic icons and times", () => {
     render(<NotificationHistoryModal open onClose={() => {}} items={items} todayKey={TODAY} />);
     // Semantic icon mapping: deposit rows carry the shared icon chip...
-    expect(document.querySelectorAll(".cnr-icon").length).toBe(5);
+    expect(document.querySelectorAll(".cnr-icon, .nh-lead .nh-origin svg").length).toBe(5);
     // ...unread rows keep the accessible dot, read rows do not.
-    expect(document.querySelectorAll(".cnr.is-unread .cnr-dot").length).toBe(3);
+    expect(document.querySelectorAll(".cnr.is-unread .cnr-dot, .nh-lead .nh-new").length).toBe(3);
     // Clock-variant rows inside dated groups render Manila clock times.
     const today = document.querySelector('.nh-recency[aria-label="Today"]') as HTMLElement;
     const times = within(today).getAllByRole("time").map((el) => el.textContent ?? "");
-    expect(times.length).toBe(3);
+    expect(times.length).toBe(2);
     for (const value of times) expect(value).toMatch(/^\d{1,2}:\d{2}\s?(AM|PM)$/i);
   });
 
   it("keeps the View destination and notifies the parent on open", () => {
     const onOpenItem = vi.fn();
     render(<NotificationHistoryModal open onClose={() => {}} items={items} todayKey={TODAY} onOpenItem={onOpenItem} />);
-    const row = screen.getByText("Deposit proof submitted").closest(".cnr") as HTMLAnchorElement;
-    expect(row.getAttribute("href")).toBe("/account/payments");
-    fireEvent.click(row);
+    fireEvent.click(screen.getByRole("button", {name: /Details for Deposit proof submitted/}));
+    expect(onOpenItem).not.toHaveBeenCalled();
+    const dialog = screen.getByRole("dialog", {name: "Notification details"});
+    const link = within(dialog).getByRole("link", {name: /Open Payments/});
+    expect(link.getAttribute("href")).toBe("/account/payments");
+    fireEvent.click(link);
     expect(onOpenItem).toHaveBeenCalledTimes(1);
+  });
+
+  it("preserves filters and work when navigating between details, marking only the chosen item", () => {
+    const onMarkRead = vi.fn();
+    const onOpenItem = vi.fn();
+    render(<NotificationHistoryModal open onClose={() => {}} items={items} todayKey={TODAY} onMarkRead={onMarkRead} onOpenItem={onOpenItem} />);
+    fireEvent.click(screen.getByRole("button", {name: /^Unread/}));
+    const trigger = screen.getByRole("button", {name: "Details"});
+    trigger.focus();
+    fireEvent.click(trigger);
+    const dialog = within(screen.getByRole("dialog", {name: "Notification details"}));
+    expect(dialog.getByRole("heading", {name:"New guest request"})).toBeTruthy();
+    fireEvent.click(dialog.getByRole("button", {name: "Next notification"}));
+    expect(dialog.getByRole("heading", {name:"Deposit proof submitted"})).toBeTruthy();
+    expect(onMarkRead).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByRole("button", {name: "Mark as read"}));
+    expect(onMarkRead).toHaveBeenCalledWith(["u1"]);
+    expect(onOpenItem).not.toHaveBeenCalled();
+    fireEvent.keyDown(document, {key: "Escape"});
+    expect(screen.queryByRole("dialog", {name: "Notification details"})).toBeNull();
+    expect(screen.getByRole("button", {name: /^Unread/}).getAttribute("aria-pressed")).toBe("true");
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it("highlights unread critical issues and never fabricates timestamps for live work", () => {
+    const onOpenItem = vi.fn();
+    const alert = {id:"urgent", type:"deposit_rejected", title:"Deposit rejected", createdAt:""};
+    render(<NotificationHistoryModal open onClose={() => {}} items={[...items, alert]} todayKey={TODAY} onOpenItem={onOpenItem} />);
+    expect(screen.getByRole("heading", {name:"Deposit rejected"})).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", {name: "Details"}));
+    const dialog = within(screen.getByRole("dialog", {name: "Notification details"}));
+    expect(dialog.getByText("Time unavailable")).toBeTruthy();
+    fireEvent.click(dialog.getByRole("button", {name: "Open Payments"}));
+    expect(onOpenItem).toHaveBeenCalledWith(alert);
+  });
+
+  it("offers assigned work separately when the staff alert feed is empty", () => {
+    const onOpen = vi.fn();
+    render(<NotificationHistoryModal open onClose={() => {}} items={[]} density="internal" queue={{label:"View work orders",onOpen}} />);
+    fireEvent.click(screen.getByRole("button",{name:"View work orders"}));
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+
+  it("keeps pagination available when no loaded updates match the day", () => {
+    const onLoadMore = vi.fn();
+    render(<NotificationHistoryModal open onClose={() => {}} items={items} todayKey={TODAY} hasMore onLoadMore={onLoadMore} />);
+    openDayFilter();
+    fireEvent.click(screen.getByRole("option", {name:"Custom date…"}));
+    fireEvent.change(screen.getByLabelText("Choose a custom date"), {target: {value:"2026-09-01"}});
+    fireEvent.click(screen.getByRole("button", {name:"Load more"}));
+    expect(onLoadMore).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", {name:"Clear filters"}));
+    expect(screen.getByRole("heading", {name:"New guest request"})).toBeTruthy();
   });
 
   it("shows the all-caught-up empty state", () => {

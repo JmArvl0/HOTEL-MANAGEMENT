@@ -42,6 +42,17 @@ export const HavenNotificationBell = forwardRef<HTMLButtonElement, HavenNotifica
       aria-haspopup="dialog"
       title="Notifications"
       onClick={onToggle}
+      onKeyDown={event => {
+        if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+        event.preventDefault();
+        const last = event.key === "ArrowUp";
+        if (!expanded) onToggle();
+        requestAnimationFrame(() => {
+          const popup = buttonEl.current?.parentElement?.querySelector(".haven-notification-popover");
+          const rows = popup?.querySelectorAll<HTMLElement>(".cnr.is-actionable");
+          (rows?.length ? rows[last ? rows.length - 1 : 0] : popup?.querySelector<HTMLElement>("button"))?.focus();
+        });
+      }}
       data-variant={variant}
       {...props}
     >

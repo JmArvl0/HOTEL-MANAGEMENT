@@ -5,6 +5,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within, act } from "@testing-library/react";
 import { CustomerShell } from "./customer-shell";
+import { GuestNotificationCenter } from "@/components/ui/haven-notifications";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/account",
@@ -208,6 +209,50 @@ describe("CustomerShell notification bell", () => {
     expect(JSON.parse(String(readCall?.[1]?.body))).toEqual({ all: true });
   });
 
+  it("navigates the preview by keyboard and restores focus to the bell", async () => {
+    renderShell();
+    const bell = screen.getByRole("button", {name: /Notifications, 2 unread/});
+    fireEvent.keyDown(bell, {key: "ArrowDown"});
+    const popup = screen.getByRole("dialog", {name: "Recent notifications"});
+    await waitFor(() => expect(document.activeElement).toBe(within(popup).getAllByRole("link")[0]));
+    fireEvent.keyDown(document.activeElement!, {key: "End"});
+    expect(document.activeElement).toBe(within(popup).getAllByRole("link")[2]);
+    fireEvent.keyDown(document.activeElement!, {key: "Escape"});
+    expect(document.activeElement).toBe(bell);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("shares read state with the account route and chunks visible marks at the API limit", async () => {
+    const data = Array.from({length: 201}, (_, i) => ({...unreadA, id: "notice-" + i}));
+    const request = vi.fn<typeof fetch>().mockImplementation(async () => Response.json({}));
+    const readCalls = () => request.mock.calls.filter(([url]) => url === "/api/account/notifications/read");
+    vi.stubGlobal("fetch", request);
+    render(<CustomerShell user={{name:"Guest"}} notifications={data.slice(0,7)} initialUnreadCount={data.length}>
+      <GuestNotificationCenter initial={data} />
+    </CustomerShell>);
+    fireEvent.click(screen.getByRole("button", {name:"Mark visible as read"}));
+    await waitFor(() => expect(readCalls()).toHaveLength(2));
+    const pages = readCalls().map(([, options]) => {
+      return JSON.parse(String(options?.body)).ids as string[];
+    });
+    expect(pages.map(page => page.length)).toEqual([200,1]);
+    expect(pages.flat()).toEqual(data.map(item => item.id));
+    expect(document.querySelector(".customer-bell-badge")).toBeNull();
+    openBell();
+    expect(screen.queryByLabelText("Unread notifications")).toBeNull();
+    expect(readCalls()).toHaveLength(2);
+  });
+
+  it("restores the unread count when the read operation fails", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === "POST" ? Response.json({}, {status:503}) : Response.json({data:seed})));
+    render(<CustomerShell user={{name:"Guest"}} notifications={seed}><div>Stay content</div></CustomerShell>);
+    openBell();
+    fireEvent.click(screen.getByRole("button", {name:"Mark all as read"}));
+    await waitFor(() => expect(document.querySelector(".customer-bell-badge")?.textContent).toBe("2"));
+    expect(screen.getByRole("button", {name:"Try again"})).toBeTruthy();
+  });
+
   it("opens the history modal from View-all without navigating away", async () => {
     renderShell();
     openBell();
@@ -231,7 +276,7 @@ describe("CustomerShell notification bell", () => {
     // Skeleton first, then the empty state once the fetch resolves.
     expect(document.querySelector(".customer-notif-skeleton")).toBeTruthy();
     expect(await screen.findByText("You're all caught up")).toBeTruthy();
-    expect(await screen.findByText("No new notifications right now.")).toBeTruthy();
+    expect(screen.queryByRole("button", {name:"Mark all as read"})).toBeNull();
   });
 
   it("shows the error state with retry when the history fetch fails", async () => {

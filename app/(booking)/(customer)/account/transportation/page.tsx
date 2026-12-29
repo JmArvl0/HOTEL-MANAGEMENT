@@ -49,19 +49,20 @@ export default async function TransportationPage({
           phone: profile?.phone || "" } }));
 
   return (
-    <div className="customer-transportation-page">
-      <section className="customer-page-title">
+    <div className="rp-page">
+      <header className="rp-heading">
         <h1>Transportation</h1>
-        {requestedStay
-          ? <ServiceScope stay={requestedStay} href="/account/transportation" />
-          : <p>Arrange a pickup or drop-off and track your ride.</p>}
-      </section>
-      {requests.length > 0 && <TransportationRequestList key={requestedStay?.id ?? "all"} requests={requests} progress={progress}
-        hotel={hotelPoint} guestName={profileName || session.user.name || ""} initialRide={rideId} />}
-      {(!requestedStay || eligible.length > 0) &&
-        <TransportationRequestForm key={`${requestedStay?.id ?? "all"}:${openRideForm ? "arrange" : "list"}`} reservations={eligible} hotelLabel={hotelLabel}
-          today={today} reservationSelected={Boolean(requestedStay)} openInitially={openRideForm} />}
-      {!requests.length && <TransportationRequestList requests={[]} />}
+        {eligible.length > 0 && (
+          <TransportationRequestForm key={`${requestedStay?.id ?? "all"}:${openRideForm ? "arrange" : "list"}`}
+            reservations={eligible} hotelLabel={hotelLabel} today={today}
+            reservationSelected={Boolean(requestedStay)} openInitially={openRideForm} />
+        )}
+      </header>
+      {requestedStay && <ServiceScope stay={requestedStay} href="/account/transportation" />}
+      {requests.length > 0 && !eligible.length && <p className="rp-eligibility">New rides require a confirmed or current stay.</p>}
+      <TransportationRequestList key={`${requestedStay?.id ?? "all"}:${rideId ?? ""}`} requests={requests}
+        progress={progress} hotel={hotelPoint} guestName={profileName || session.user.name || ""}
+        initialRide={rideId} canRequest={eligible.length > 0} />
     </div>
   );
 }

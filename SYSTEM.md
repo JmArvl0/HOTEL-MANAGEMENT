@@ -1567,17 +1567,26 @@ Self-service actions and their constraints:
 - **Guest requests** — submitted as a **batch** (§7.7): up to 12 structured picks per submission,
   routed to departments only after Front Desk approves the batch.
 - **Transportation** (`/account/transportation`) — request a pickup, drop-off or round trip against a
-  confirmed or current stay, follow the ride and cancel eligible requests. The **ride tracker**
-  (`ride-tracker.tsx`, rules in `lib/ride-progress.ts`) shows the next unfinished leg: one headline,
-  plate number, car, driver, name sign, Fleet's live location and share, five dated steps and the
-  confirmed fare. "Ride started" is Fleet's `IN_TRANSIT` (the driver set off); "Picked up"
+  confirmed or current stay, follow the ride and cancel eligible requests. The shared request
+  form collects route and times, preferences, then review and consent. The **Ride Pass**
+  (`ride-pass.tsx`, `ride-tracker.tsx`, rules in `lib/ride-progress.ts`) shows the next unfinished
+  leg, pickup time, stops, progress and available driver and vehicle details. Its actions include
+  the pickup sign, tracking and link sharing when available. Ride details include notes,
+  passenger details and fare. Only `fare_posted_at` confirms an actual posting to the folio.
+  "Driver on the way" is Fleet's `IN_TRANSIT` (the driver set off). "Picked up"
   shows only when Fleet sends `PICKED_UP`. A lost driver shows as waiting for a new one. A completed Fleet leg
-  can be rated once. The map (`ride-map.tsx`, `lib/ride-map.ts`) is a stored picture in
+  can be rated once. The on-demand map (`ride-map.tsx`, `lib/ride-map.ts`) is a stored picture in
   `public/ride-maps`, with pins from the published hotel coordinates and a named NAIA terminal or
   dropped pin. It shows the planned trip, never the car. Other places get no pin and no road line;
   a ride outside the pictures gets no map. An open page reloads when the ride's signature changes.
   Links from confirmation
   and reservation details scope the page and request form to the selected stay.
+- **Haven Rewards** (`/account/loyalty`) shows available credit, tier progress, benefit
+  comparison and a stay estimate. The six-month balance chart filters the searchable
+  points ledger. Unknown history outside the 100-entry window stays unplotted. The
+  guest-only `GET /api/account/loyalty?view=redemption` reads eligible stays on demand
+  with both guest and user scoping. The Rewards and reservation flows use the same
+  review and confirmation UI and existing server-validated redemption operation.
 - **Notifications** — durable, user-scoped event rows for guest-request review and transportation
   schedule/cancellation actions, plus historical payment notices. The bell is
   **click-to-open** (hover shows only the tooltip/header highlight) and shows one aggregate unread
@@ -1591,14 +1600,15 @@ Self-service actions and their constraints:
   (`HavenNotificationModal` in `components/ui/haven-notifications.tsx`) instead of navigating — **All / Unread /
   Read quick-filter tabs** (All first and default, counts from the loaded set), a
   Newest/Oldest sort, the retained hotel-day filter (All days / Today / Yesterday / loaded days /
-  custom date, Asia/Manila bucketing), and **recency grouping** (Today / Yesterday / Earlier
-  this week / Earlier) for the full-history view with a "Showing all N" footer. The modal loads
+  custom date, Asia/Manila bucketing). Brief highlights one update, prioritizing unread
+  critical notices. Remaining items are grouped under Up next and Updates. Inbox details
+  retain the filtered selection and allow moving between notices. The modal loads
   100 rows and pages through the complete history via additive `?offset=` on
   `GET /api/account/notifications` ("Load more"; cap 200/window, deduped on append). The modal's
   "Mark visible as read" action affects only the unread rows in the current filter result.
   Opening either surface never marks anything read by
-  itself; transient ToastStack feedback stays separate from persistent history. The legacy standalone
-  `/account/notifications` page is kept for direct URLs. Optional SMTP delivery is a
+  itself. Transient ToastStack feedback stays separate from persistent history.
+  `/account/notifications` uses the same Brief, details and guest read state. Optional SMTP delivery is a
   non-blocking copy, so email failure never rolls back the completed hotel action. (The former
   manual deposit-verification confirmation email was retired with manual payment review; see
   Booking confirmation below for the current online confirmation.)
@@ -2698,7 +2708,8 @@ health, and governance records are not repurposed as notifications.
    (Today / Yesterday / loaded days / custom date, Asia/Manila bucketing via
    `lib/notifications.ts`), recency-grouped full-history sections, visible-result mark-read,
    and rows rendered through the shared `HavenNotificationItem` with semantic module icons.
-   View jumps to the alert's authorized module. Staff
+   The same Brief and Inbox details link to the alert's authorized module. Housekeeping
+   and Maintenance can reach their permitted work queues from an empty bell. Staff
    read/dismissed ids are per-device UI state (`localStorage`, keyed per user+role, capped) —
    the server alert list stays authoritative, opening the modal never clears anything, and
    sidebar workload badges are untouched by reads.

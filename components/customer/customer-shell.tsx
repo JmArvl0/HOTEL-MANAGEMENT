@@ -12,14 +12,14 @@ import "./guest-navigation.css";
 import "@/components/auth/session-expiry.css";
 import "@/components/ui/haven-account-modal.css";
 import "@/components/ui/profile-popover.css";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { Award, Bell, ConciergeBell, CalendarDays, CarTaxiFront, ChevronDown, ChevronRight, CircleHelp, Compass, Home, LogOut, Menu, ReceiptText, Search, Settings, UserRound } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { isBookingFlow, isCustomerNavActive } from "@/lib/customer-nav";
-import { HavenNotificationPopover, HavenNotificationModal, type HavenNotification } from "@/components/ui/haven-notifications";
+import { HavenNotificationPopover, HavenNotificationModal, NotificationHistoryContext, type HavenNotification } from "@/components/ui/haven-notifications";
 import { HavenNotificationBell } from "@/components/ui";
 import { CustomerToastProvider } from "@/components/customer/customer-toast";
 import { SessionExpiryGuard } from "@/components/auth/session-expiry-guard";
@@ -55,13 +55,71 @@ export function CustomerShell({ user, notifications, initialUnreadCount, session
   // First bell open (or View-all) pulls the authoritative history; the preview
   // cap keeps the dropdown small while the modal gains the full set.
   function startHistoryFetch(force = false) { if (historyLoading || (historyLoaded && !force)) return; setHistoryLoading(true); setHistoryError(false); fetchPublic("/api/account/notifications?limit=100", { cache: "no-store" }).then((res) => { if (res.ok === false) throw new Error(); return readResponse(res) }).then((body) => { const rows = Array.isArray(body?.data) ? body.data : null; if (rows) { setHistoryExhausted(rows.length < 100); if (typeof body.unreadCount === "number") setUnreadCount(body.unreadCount); setHistoryItems((prev) => { const localRead = new Map(prev.map((item) => [item.id, item.readAt ?? null])); return rows.map((row: CustomerNotification) => row.readAt ? row : localRead.get(row.id) ? { ...row, readAt: localRead.get(row.id) } : row) }) } else setHistoryError(true) }).catch(() => setHistoryError(true)).finally(() => { setHistoryLoading(false); setHistoryLoaded(true) }) }
+  const seedNotifications = useCallback((rows: readonly CustomerNotification[]) => {
+    setHistoryItems(previous => {
+      const localRead = new Map(previous.map(item => [item.id, item.readAt]));
+      return rows.map(item => item.readAt || !localRead.get(item.id) ? item : { ...item, readAt: localRead.get(item.id) });
+    });
+    setHistoryLoaded(true);
+    setHistoryError(false);
+    setHistoryExhausted(rows.length < 100);
+  }, []);
   function openHistory() { closeBell(); setHistoryOpen(true); startHistoryFetch() }
-  function loadMoreHistory() { if (historyLoading) return; const offset = historyItems.length; if (offset === 0) return; setHistoryLoading(true); fetchPublic(`/api/account/notifications?limit=100&offset=${offset}`, { cache: "no-store" }).then((res) => readResponse(res)).then((body) => { const rows = Array.isArray(body?.data) ? body.data : []; setHistoryExhausted(rows.length < 100); if (!rows.length) return; setHistoryItems((prev) => { const seen = new Set(prev.map((item) => item.id)); return [...prev, ...rows.filter((row: CustomerNotification) => !seen.has(row.id))] }) }).catch(() => { }).finally(() => setHistoryLoading(false)) }
-  function markHistoryRead(ids: string[]) { const pending = new Set(historyItems.filter((item) => ids.includes(item.id) && !item.readAt).map((item) => item.id)); if (!pending.size) return; const stamped = new Date().toISOString(); setHistoryItems((prev) => prev.map((item) => pending.has(item.id) ? { ...item, readAt: stamped } : item)); setUnreadCount((count) => Math.max(0, count - pending.size)); fetchPublic("/api/account/notifications/read", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [...pending] }) }).then((res) => res.ok ? readResponse(res) : null).then((body) => { if (typeof body?.unreadCount === "number") setUnreadCount(body.unreadCount) }).catch(() => startHistoryFetch(true)) }
-  function markAllHistoryRead() { if (!unreadCount) return; const stamped = new Date().toISOString(); setHistoryItems((prev) => prev.map((item) => item.readAt ? item : { ...item, readAt: stamped })); setUnreadCount(0); fetchPublic("/api/account/notifications/read", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ all: true }) }).then((res) => res.ok ? readResponse(res) : null).then((body) => { if (typeof body?.unreadCount === "number") setUnreadCount(body.unreadCount) }).catch(() => startHistoryFetch(true)) }
+  const [pageError, setPageError] = useState(false);
+  async function loadMoreHistory() {
+    if (historyLoading || !historyItems.length) return;
+    setHistoryLoading(true);
+    setPageError(false);
+    try {
+      const response = await fetchPublic(`/api/account/notifications?limit=100&offset=${historyItems.length}`, { cache: "no-store" });
+      if (!response.ok) throw new Error();
+      const body = await readResponse(response);
+      if (!Array.isArray(body?.data)) throw new Error();
+      const rows: CustomerNotification[] = body.data;
+      setHistoryExhausted(rows.length < 100);
+      setHistoryItems(prev => {
+        const seen = new Set(prev.map(item => item.id));
+        return [...prev, ...rows.filter(item => !seen.has(item.id))];
+      });
+    } catch { setPageError(true); }
+    finally { setHistoryLoading(false); }
+  }
+  async function markHistoryRead(ids?: string[]) {
+    const all = !ids;
+    const requested = new Set(ids);
+    const pending = historyItems.filter(item => (all || requested.has(item.id)) && !item.readAt).map(item => item.id);
+    if (all ? !unreadCount : !pending.length) return;
+    // The mark-read endpoint accepts at most 200 explicit IDs per request.
+    const batch = new Set(pending);
+    const stamp = new Date().toISOString();
+    setHistoryItems(prev => prev.map(item => batch.has(item.id) ? {...item, readAt: stamp} : item));
+    setUnreadCount(count => all ? 0 : Math.max(0, count - pending.length));
+    try {
+      do {
+        const ids = pending.slice(0, 200);
+        const res = await fetchPublic("/api/account/notifications/read", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(all ? {all: true} : {ids}) });
+        if (!res.ok) throw new Error();
+        const body = await readResponse(res);
+        pending.splice(0, all ? pending.length : ids.length);
+        if (!pending.length && typeof body?.unreadCount === "number") setUnreadCount(body.unreadCount);
+      } while (pending.length);
+    } catch {
+      const failed = new Set(pending);
+      setHistoryItems(prev => prev.map(item => failed.has(item.id) && item.readAt === stamp ? {...item, readAt:null} : item));
+      setUnreadCount(count => all ? unreadCount : count + failed.size);
+      setHistoryError(true);
+    }
+  }
+  const markAllHistoryRead = () => void markHistoryRead();
+  const history = {
+    items: historyItems, loading: historyLoading, onLoadMore: loadMoreHistory, hasMore: !historyExhausted,
+    error: historyError || pageError, onRetry: pageError ? loadMoreHistory : () => startHistoryFetch(true),
+    onMarkRead: markHistoryRead,
+    onOpenItem: (item: CustomerNotification) => { void markHistoryRead([item.id]); setHistoryOpen(false); },
+  };
 
   useEffect(() => { const onKeyDown = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setMobile(false); setCmdOpen((v) => !v) } }; window.addEventListener("keydown", onKeyDown); return () => window.removeEventListener("keydown", onKeyDown) }, []);
-  useEffect(() => { if (!bellPinned) return; const outside = (event: Event) => { if (bell.current && !bell.current.contains(event.target as Node)) setBellPinned(false) }; const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setBellPinned(false) }; document.addEventListener("pointerdown", outside); document.addEventListener("keydown", escape); return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape) } }, [bellPinned]);
+  useEffect(() => { if (!bellPinned) return; const outside = (event: Event) => { if (bell.current && !bell.current.contains(event.target as Node)) setBellPinned(false) }; const escape = (event: KeyboardEvent) => { if (event.key === "Escape") { setBellPinned(false); bellBtn.current?.focus(); } }; document.addEventListener("pointerdown", outside); document.addEventListener("keydown", escape); return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape) } }, [bellPinned]);
   useEffect(() => { if (!accountOpen) return; const outside = (event: Event) => { if (account.current && !account.current.contains(event.target as Node)) setAccountOpen(false) }; const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setAccountOpen(false) }; document.addEventListener("pointerdown", outside); document.addEventListener("keydown", escape); return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape) } }, [accountOpen]);
   // An open ride page announces a Fleet update; pull the matching notice into the bell.
   const refreshBell = useRef<() => void>(() => {});
@@ -152,7 +210,9 @@ export function CustomerShell({ user, notifications, initialUnreadCount, session
             </div>
         </header>
         <CustomerToastProvider>
-        <div className="customer-content">{children}</div>
+        <div className="customer-content">
+          <NotificationHistoryContext.Provider value={{ ...history, seed: seedNotifications }}>{children}</NotificationHistoryContext.Provider>
+        </div>
         </CustomerToastProvider>
         {guestTabs.some(tab => tab.href === pathname) && (
           <nav aria-label="Guest shortcuts" className="guest-quick-tabs">
@@ -163,7 +223,7 @@ export function CustomerShell({ user, notifications, initialUnreadCount, session
             ))}
           </nav>
         )}
-        <HavenNotificationModal open={historyOpen} onClose={() => setHistoryOpen(false)} items={historyItems} loading={historyLoading} onLoadMore={loadMoreHistory} hasMore={!historyExhausted} onOpenItem={(item) => { markHistoryRead([item.id]); setHistoryOpen(false) }} onMarkRead={markHistoryRead} returnFocusRef={bellBtn} density="customer" />
+        <HavenNotificationModal {...history} open={historyOpen} onClose={() => setHistoryOpen(false)} returnFocusRef={bellBtn} density="customer" />
         <CommandPalette isOpen={cmdOpen} onClose={() => setCmdOpen(false)} items={commandItems} />
       </main>
     </div>

@@ -2061,7 +2061,7 @@ html:not(.theme-light) .haven-modal-portal:is(.app-shell, .customer-shell) .dial
 .haven-modal-portal .modal-content .rd-arrow { width: 44px; height: 44px; }
 .haven-modal-portal .modal-content :is(
   .rd-count, .rd-heading, .rd-foot-rate small, .rd-facts li, .room-deposit-estimate, .change-field-note, .customer-data-note,
-  .nh-tab span, .cnr-meta time, .cnr-detail, .cnr-severity, .ctr-hotel-end :is(b, span), .ctr-stay-window :is(b, small, span), .ctr-grid small
+  .nh-tab span, .cnr-meta time, .cnr-detail, .cnr-severity, .ctr-hotel-end :is(b, span), .ctr-grid small
 ) { font-size: 15px; letter-spacing: 0; }
 
 .modal-field { display: grid; gap: 10px; font-size: 16px; font-weight: 600; color: var(--modal-ink); }
@@ -2231,7 +2231,6 @@ html:not(.theme-light) .haven-modal-portal:is(.app-shell, .customer-shell) .dial
   .form-actions,
   .btn-row,
   .cgr-modal-actions,
-  .ctr-modal-actions,
   .room-select-actions,
   .checklist-actions
 ) {
@@ -2249,7 +2248,7 @@ html:not(.theme-light) .haven-modal-portal:is(.app-shell, .customer-shell) .dial
 }
 
 @media (max-width: 480px) {
-  .haven-modal-portal .modal-footer > :is(.btn-row, .cgr-modal-actions, .ctr-modal-actions) {
+  .haven-modal-portal .modal-footer > :is(.btn-row, .cgr-modal-actions) {
     flex-direction: column-reverse;
     align-items: stretch;
   }
@@ -2375,7 +2374,6 @@ html:not(.theme-light) .haven-modal-portal:is(.app-shell, .customer-shell) .dial
   .sd-detail-stats > div,
   .cash-detail-list > div,
   .customer-request-options,
-  .ctr-stay-window,
   .qr-detail,
   .board-action,
   .sd-detail-hero

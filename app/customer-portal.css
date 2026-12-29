@@ -54,8 +54,8 @@
 .customer-shell .customer-brand-copy{font-weight:700}
 .customer-shell .customer-brand-copy small{font-size:10px;letter-spacing:1.6px}
 .customer-shell .customer-nav-label{font-size:10px;letter-spacing:1.4px}
-.customer-shell .customer-content-header span{font-size:10px;letter-spacing:1.2px;color:var(--cp-gold)}
-.customer-shell .customer-content-header strong{font-size:13px;font-weight:600;margin-top:2px}
+.customer-shell .customer-content-header>.guest-page-context span{font-size:10px;letter-spacing:1.2px;color:var(--cp-gold)}
+.customer-shell .customer-content-header>.guest-page-context strong{font-size:13px;font-weight:600;margin-top:2px}
 .customer-shell .customer-identity b{font-size:11px;font-weight:600}
 .customer-shell .customer-identity>button>span{font-size:12px;font-weight:600}
 .customer-shell .customer-account-popover>p strong{font-size:12px}
@@ -106,24 +106,7 @@
 .customer-shell .crd-activity-row b{font-size:12px}
 .customer-shell .crd-activity-row small{font-size:10px}
 .customer-shell .crd-activity-row>span{font-variant-numeric:tabular-nums}
-.customer-shell .crd-transport-card b{font-size:12px}
-.customer-shell .crd-transport-card small{font-size:10px}
-/* ctr-* transportation */
-.customer-shell .ctr-service-options legend{font-size:11px}
-.customer-shell .ctr-service-option b{font-size:12px}
-.customer-shell .ctr-service-option small{font-size:9px}
-.customer-shell .ctr-hotel-end span{font-size:9px}
-.customer-shell .ctr-hotel-end b{font-size:11px}
-.customer-shell .ctr-route-stops b{font-size:11px}
-.customer-shell .ctr-route-stops small{font-size:9px}
-.customer-shell .ctr-card-header b{font-size:12px}
-.customer-shell .ctr-card-header small{font-size:9px}
-.customer-shell .ctr-card-meta{font-size:11px}
-.customer-shell .ctr-note{font-size:9px}
-.customer-shell .ctr-note b{font-size:9px}
-.customer-shell .ctr-stay-window span{font-size:9px}
 .customer-shell .cgr-submit-success p{font-size:13px;line-height:1.7}
-.customer-shell .ctr-request-invitation p{font-size:11px}
 /* Digital Express Pass */
 .customer-shell .customer-checkin-qr{padding:22px 18px}
 .customer-shell .customer-checkin-qr-strip{padding:22px 26px}
@@ -177,7 +160,7 @@
 @media(max-width:680px){
   .customer-shell .customer-content-header .saas-header-search-btn{display:none}
   .customer-shell.customer-booking-flow .concierge-float{display:none}
-  .customer-shell .customer-content-header strong{white-space:normal;overflow-wrap:normal}
+  .customer-shell .customer-content-header>.guest-page-context strong{white-space:normal;overflow-wrap:normal}
   .customer-shell .customer-mobile-search{display:flex;align-items:center;gap:10px;min-height:44px;margin:0 12px 8px;color:var(--cp-text)}
 }
 .customer-shell .customer-content-header .customer-header-link,
@@ -261,7 +244,6 @@
 .customer-shell .customer-profile-card{border-radius:var(--cp-card-radius);padding:var(--cp-card-pad);box-shadow:var(--cp-shadow)}
 .customer-shell .customer-feature-card{border-radius:var(--cp-card-radius)}
 .customer-shell .customer-reservation-card,
-.customer-shell .ctr-card{border-radius:12px}
 .customer-shell .crd-folio-strip,.customer-shell .customer-reservation-hero,
 .customer-shell .customer-checkin-qr{border-radius:var(--cp-card-radius)}
 .customer-shell .customer-empty{border-radius:var(--cp-card-radius);padding:48px}
@@ -304,7 +286,6 @@
 /* Default .customer-content stays max-width:1320px (guest-booking.css). Narrower modules
    keep ledger rows and forms from stretching on wide canvases. */
 .customer-shell .customer-content--payments{max-width:1160px;width:100%;margin-inline:auto}
-.customer-shell .customer-transportation-page .ctr-form{max-width:900px}
 
 /* Customer counterpart to the shared staff module header. */
 .customer-shell .customer-page-title{position:relative;isolation:isolate;min-height:130px;overflow:hidden;margin-bottom:30px;padding:24px 26px;border:1px solid #2a3442;border-radius:12px;background:#111827;color:#ffffff}
@@ -326,24 +307,7 @@
  .customer-shell .customer-page-title>.btn{justify-content:center;width:100%}
 }
 
-/* ============ 12. Transportation invitation ============ */
-.customer-shell .ctr-request-invitation{
-  background:color-mix(in srgb,var(--cp-green) 12%,var(--cp-panel));
-  border:1px solid color-mix(in srgb,var(--cp-green) 32%,var(--cp-line));
-  color:var(--cp-text);border-radius:var(--cp-card-radius);box-shadow:var(--cp-shadow);
-}
-.customer-shell .ctr-invitation-icon{
-  background:color-mix(in srgb,var(--cp-green) 18%,transparent);color:var(--cp-green);
-}
-.customer-shell .ctr-request-invitation p{font-size:12px;line-height:1.6;color:var(--cp-muted)}
-/* Remaining 8px floors in the ctr system */
-.customer-shell .ctr-filters button{font-size:11px;font-weight:600}
-.customer-shell .ctr-filters button b{font-size:10px;font-weight:700}
-.customer-shell .ctr-assignment{font-size:11px}
-.customer-shell .ctr-route-stops i{margin-left:5px}
-.customer-shell .ctr-terminal-notice{font-size:11px;color:var(--cp-muted)}
 /* remaining 9px/8px floors caught in the sub-10px sweep */
-.customer-shell .ctr-date-hint{font-size:10px}
 .customer-shell .customer-checkin-qr-skeleton small{font-size:10px}
 /* folio filter chips + aggregate (2026-09-10 URL-driven filters) — floors + weight scale */
 .customer-shell .folio-filter-label{font-size:10px;font-weight:700}
@@ -615,67 +579,6 @@
 @page{margin:14mm}
 @media (prefers-reduced-motion: reduce){.receipt-spin{animation:none}}
 
-/* ============ 10. Guest Rewards ============ */
-.customer-rewards-page{display:grid;gap:24px}
-.customer-rewards-page .customer-page-title{margin-bottom:0}
-.customer-rewards-hero h1{max-width:760px;text-wrap:balance}
-
-.loyalty-error{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;padding:20px;border:1px solid var(--st-neg-bd);border-radius:var(--cp-card-radius);background:var(--st-neg-bg);color:var(--st-neg-fg)}
-.loyalty-error h2,.loyalty-error p{margin:0}
-.loyalty-error h2{font-size:14px}.loyalty-error p{margin-top:4px;font-size:11px;line-height:1.5}
-.loyalty-error .btn{min-height:40px}
-.loyalty-loading{display:grid;gap:24px}
-
-/* Redemption sub-panel — guest reservation "Rate & folio", not the rewards page.
-   The surrounding .customer-detail-card supplies the page padding, so this is a
-   self-contained block: a header, two figures, a real slider, and one action.
-   Every selector stays inside .loyalty-redeem — these stylesheets are global. */
-.loyalty-redeem{display:grid;gap:14px;margin-top:18px;padding:18px;border:1px solid var(--cp-line);border-radius:var(--cp-card-radius);background:var(--cp-panel-2)}
-.loyalty-redeem .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
-.loyalty-redeem-head{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:12px}
-.loyalty-redeem-icon{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:11px;background:color-mix(in srgb,var(--cp-green) 12%,var(--cp-panel));color:var(--cp-green)}
-.loyalty-redeem-head h3{margin:0;color:var(--cp-text);font:500 18px/1.25 var(--font-display)}
-.loyalty-redeem-head p{margin:4px 0 0;color:var(--cp-muted);font-size:11px;line-height:1.55}
-.loyalty-redeem-figures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.loyalty-redeem-figure{display:block;padding:11px 13px;border:1px solid var(--cp-line);border-radius:10px;background:var(--cp-panel)}
-.loyalty-redeem-figure small{display:block;color:var(--cp-muted);font-size:10px;font-weight:750;letter-spacing:.07em;text-transform:uppercase}
-.loyalty-redeem-figure strong{display:block;margin-top:4px;color:var(--cp-text);font-size:15px;font-variant-numeric:tabular-nums}
-.loyalty-redeem-control{display:grid;gap:10px}
-.loyalty-redeem-control-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.loyalty-redeem-control-head label{color:var(--cp-text);font-size:11px;font-weight:700}
-.loyalty-redeem-max{min-height:30px;padding:5px 11px;border:1px solid var(--cp-line);border-radius:999px;background:var(--cp-panel);color:var(--cp-accent);font:750 10px var(--font-sans);cursor:pointer;transition:border-color .18s ease}
-.loyalty-redeem-max:hover:not(:disabled){border-color:var(--cp-accent)}
-.loyalty-redeem-max:disabled{color:var(--cp-muted);opacity:.6;cursor:default}
-.loyalty-redeem-max:focus-visible{outline:2px solid var(--cp-green);outline-offset:2px}
-.loyalty-redeem-range{width:100%;height:22px;margin:0;background:transparent;-webkit-appearance:none;appearance:none;cursor:pointer}
-.loyalty-redeem-range::-webkit-slider-runnable-track{height:6px;border:1px solid var(--cp-line);border-radius:999px;background:var(--cp-panel)}
-.loyalty-redeem-range::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:18px;height:18px;margin-top:-6px;border:2px solid var(--cp-panel);border-radius:50%;background:var(--cp-green)}
-.loyalty-redeem-range::-moz-range-track{height:6px;border:1px solid var(--cp-line);border-radius:999px;background:var(--cp-panel)}
-.loyalty-redeem-range::-moz-range-thumb{width:14px;height:14px;border:2px solid var(--cp-panel);border-radius:50%;background:var(--cp-green)}
-.loyalty-redeem-range:focus-visible{outline:2px solid var(--cp-green);outline-offset:4px;border-radius:999px}
-.loyalty-redeem-row{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);align-items:stretch;gap:10px}
-.loyalty-redeem-amount-field{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:1px solid var(--cp-line);border-radius:10px;background:var(--cp-panel);color:var(--cp-muted);font-size:11px;font-weight:700}
-.loyalty-redeem-amount-field:focus-within{border-color:var(--cp-green)}
-.loyalty-redeem-amount-field input{width:100%;min-width:0;padding:0;border:0;background:transparent;color:var(--cp-text);font-size:14px;font-weight:750;font-variant-numeric:tabular-nums;text-align:right}
-.loyalty-redeem-amount-field input:focus{outline:0}
-.loyalty-redeem-amount-field input[type=number]{appearance:textfield;-moz-appearance:textfield}
-.loyalty-redeem-amount-field input::-webkit-outer-spin-button,.loyalty-redeem-amount-field input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
-.loyalty-redeem-row .btn{min-height:44px;justify-content:center}
-.loyalty-redeem-credit{margin:0;color:var(--cp-muted);font-size:11px;line-height:1.55}
-.loyalty-redeem-credit strong{color:var(--cp-green);font-variant-numeric:tabular-nums}
-.loyalty-redeem-error{margin:0;padding:11px 13px;border:1px solid var(--st-neg-bd);border-radius:10px;background:var(--st-neg-bg);color:var(--st-neg-fg);font-size:11px;line-height:1.5}
-@media(max-width:680px){
-  .customer-rewards-page{gap:20px}
-  .loyalty-error{grid-template-columns:auto 1fr}.loyalty-error .btn{grid-column:1/-1;width:100%}
-  .loyalty-redeem{padding:15px}
-  .loyalty-redeem-figures{grid-template-columns:1fr}
-  .loyalty-redeem-row{grid-template-columns:1fr}
-  .loyalty-redeem-row .btn{width:100%}
-}
-@media(prefers-reduced-motion:reduce){
-  .loyalty-redeem-max{transition:none}
-}
-
 /* Floating virtual-concierge widget — bottom-right, every guest module. */
 .customer-shell .concierge-float{position:relative}
 .customer-shell .concierge-float-launcher{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;gap:7px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:var(--cp-text);font:550 13px/1.4 var(--font-sans);cursor:pointer}
@@ -698,6 +601,6 @@
 
 /* Easier to read inside a dialog: DESIGN.md section 6. */
 .haven-modal-portal .modal-content :is(
-  .customer-shell .customer-content-header span,
-  .customer-shell .customer-content-header strong
+  .customer-shell .customer-content-header>.guest-page-context span,
+  .customer-shell .customer-content-header>.guest-page-context strong
 ) { font-size: 15px; }

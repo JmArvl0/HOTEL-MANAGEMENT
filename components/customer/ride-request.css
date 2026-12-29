@@ -1,0 +1,70 @@
+.ride-request-dialog,.pickup-profile-dialog { --ride-accent: #9dc2ff }
+.theme-light :is(.ride-request-dialog,.pickup-profile-dialog){ --ride-accent:#2349bd }
+.ride-request-dialog form.ride-request {
+ display:grid; gap:18px; margin:0; padding:0; width:100%; max-width:none; min-width:0;
+ background:transparent; border:0; box-shadow:none; grid-template-columns:minmax(0,1fr);
+}
+.ride-request-dialog .ride-request section[hidden] {display:none}
+.ride-request section[data-step] { display:grid; gap:14px; min-width:0; grid-template-columns:minmax(0,1fr); }
+.ride-request-stage { display:flex; align-items:center; gap:14px; color:var(--muted); font-size:14px; outline:none; }
+.ride-request-stage > span[aria-hidden] { display:block; width:auto; flex:1; height:4px; background:var(--line); overflow:hidden; border-radius:4px }
+.ride-request-stage i { height:100%; display:block; background:var(--ride-accent); border-radius:inherit }
+.ride-request-dialog .ride-request .ctr-service-options { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; background:var(--floor, var(--modal-wash)); border:1px solid var(--line); margin:0; padding:4px; border-radius:14px; min-width:0 }
+.ride-request .ctr-service-options legend { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+.ride-request-dialog .ride-request .ctr-service-option { position:relative; display:flex; justify-content:center; align-items:center; gap:7px; cursor:pointer; padding:6px 2px;margin:0; min-height:46px; border-radius:10px; line-height:1.25; font-size:14px; color:var(--muted); text-align:center }
+.ride-request-dialog .ride-request .ctr-service-option.picked { background:var(--surface); box-shadow:0 1px 4px #182c4917; color:var(--text); font-weight:650 }
+.ride-request .ctr-service-option.picked svg {color:var(--ride-accent)}
+.ride-request .ctr-service-option input { opacity:0; position:absolute; inset:0; width:100%; height:100%; margin:0; cursor:pointer }
+.ride-request :is(.ctr-service-option,.fleet-ride-toggle):has(:focus-visible) { outline:2px solid var(--ride-accent); outline-offset:1px }
+.ride-request .ctr-hotel-end { display:flex; align-items:center; flex-wrap:wrap; gap:5px 8px; padding:12px 14px; background:var(--floor, var(--modal-floor)); border-radius:12px; font-size:14px; color:var(--muted) }
+.ride-request .ctr-hotel-end b { margin-left:auto; color:var(--text); overflow-wrap:anywhere }
+.ride-request .ctr-grid,.ride-request .ride-return-schedule {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.ride-request-dialog .ride-request label:not(.fleet-ride-toggle,.ctr-service-option) { display:grid; gap:6px; color:var(--text); font-size:15px; font-weight:570; line-height:1.42; min-width:0; text-transform:none; letter-spacing:normal }
+.ride-request-dialog .ride-request :is(input:not([type=radio],[type=checkbox],[type=date],[type=time]),select,textarea),.pickup-profile-dialog .pickup-profile-form :is(input:not([type=checkbox],[type=file]),textarea,select){
+ display:block; width:100%; min-height:46px; min-width:0; border:1px solid color-mix(in srgb, var(--muted) 55%, var(--line));
+ border-radius:10px; background:var(--surface); color:var(--text); padding:10px 12px; font:450 16px/1.4 var(--font-sans);
+}
+.ride-request-dialog .ride-schedule-control {background:var(--surface);border-radius:10px;border-color:color-mix(in srgb, var(--muted) 55%, var(--line))}
+.ride-request-dialog .ride-request .ride-schedule-control input {border:0;box-shadow:none;background:none;font-size:16px;color:var(--text);padding:0 8px;min-width:0}
+.ride-request-dialog .ride-pin-button { color:var(--ride-accent) }
+.ride-shortcuts {display:flex;flex-wrap:wrap;gap:6px;margin-top:3px}
+.ride-shortcuts button {flex:1 0 auto;min-height:40px;padding:5px 9px;background:var(--floor, var(--modal-floor));border-radius:9px;border:1px solid var(--line);color:var(--text);font:570 14px/1.35 var(--font-sans);cursor:pointer}
+.ride-shortcuts button:hover,.ride-request-dialog .ride-request .ctr-service-option:hover { color:var(--ride-accent); border-color:var(--ride-accent) }
+.ride-request .fleet-ride-options { display:grid; gap:8px }
+.ride-request-dialog .ride-request .fleet-ride-toggle, .pickup-profile-dialog .pickup-profile .pickup-preference-option {
+ display:flex; align-items:center; gap:10px; padding:12px 14px; border:1px solid var(--line); border-radius:12px;
+ min-height:48px; color:var(--text); font-size:15px; font-weight:520;
+}
+.ride-request .fleet-ride-toggle:has(:checked), .pickup-profile-dialog .pickup-preference-option:has(:checked) {
+ background:color-mix(in srgb,var(--ride-accent) 7%,transparent); border-color:color-mix(in srgb,var(--ride-accent) 55%,var(--line));
+}
+.ride-request .fleet-ride-toggle input {accent-color:var(--ride-accent)}
+.ride-request-dialog .ride-request small:not(.form-field-error),.ride-request-note { font-size:14px; color:var(--muted); font-weight:450; line-height:1.5; margin:0 }
+.ride-request-dialog .ride-request .ctr-grid label:only-child {grid-column:1/-1}
+.ride-request-footer {display:flex;align-items:center;gap:10px;justify-content:flex-end;width:100%}
+.ride-request-footer .btn {min-height:46px;justify-content:center}
+.ride-request [data-step="2"] {overflow-wrap:anywhere}
+@media(max-width:560px){
+ .ride-request-footer .btn{flex:1 1 auto;padding-inline:10px}
+ .ride-request-dialog .ride-request .ctr-service-option { flex-direction:column; min-height:60px; gap:5px; font-size:13px }
+ .ride-request .ctr-grid,.ride-request .ride-return-schedule {grid-template-columns:minmax(0,1fr)}
+ .ride-request-dialog .ride-request .ride-shortcuts{display:flex;gap:4px}
+ .ride-request-dialog .ride-request .ride-shortcuts button{min-height:42px;padding-inline:5px;font-size:13px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .ride-request-stage i { transition:width .18s ease-out }
+}
+.haven-modal-portal .ride-request-dialog .modal-body form.ride-request .guest-service-stay {margin:0;display:flex;gap:12px;padding:0 0 12px}
+.ride-request-dialog .guest-stay-identity small {display:flex;flex-wrap:wrap;gap:4px 14px}
+.ride-request-dialog .ride-request-stage > span[aria-hidden] {background:var(--line);display:block}
+.haven-modal-portal .ride-request-dialog .modal-body .ride-request label.ctr-service-option {margin:0;cursor:pointer}
+.haven-modal-portal .ride-request-dialog .modal-body .ride-request label.ctr-service-option input[type=radio]{padding:0;margin:0;inset:0;min-height:0}
+.ride-request .ride-location-heading label {margin:0}
+.haven-modal-portal .ride-request-dialog .modal-body .ride-request .ride-location-field {gap:4px}
+.haven-modal-portal .ride-request-dialog .modal-body .ride-request .ride-pin-button {color:var(--ride-accent)}
+@media (min-width:360px) and (max-width:700px) {
+ .haven-modal-portal.customer-shell .dialog.ride-request-dialog .modal-content .modal-footer > .ride-request-footer:has(> .btn + .btn:last-child) {display:grid;grid-template-columns:auto minmax(0,1fr)}
+}
+.ride-request-dialog .ride-request .ride-schedule-control > svg {flex:none}
+.ride-request-dialog .ride-request input:is([type=time],[type=date])::-webkit-calendar-picker-indicator {cursor:pointer}
+.ride-request-dialog .ride-request .ctr-service-option.picked {box-shadow:0 1px 3px #233b5c26,inset 0 0 0 1px var(--ride-accent)}

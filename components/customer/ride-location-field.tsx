@@ -40,6 +40,19 @@ export function RideLocationField({ name, label, placeholder, defaultValue = "",
   const [message, setMessage] = useState("");
   const input = useRef<HTMLInputElement>(null);
 
+  function applyLocation(address: string, note: string) {
+    const field = input.current;
+    const setNativeValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    if (field && setNativeValue) {
+      setNativeValue.call(field, address);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    setValue(address);
+    setOpen(false);
+    setMessage(note);
+    field?.focus();
+  }
+
   return <div className={wide ? "ride-location-field wide" : "ride-location-field"}>
     <div className="ride-location-heading">
       <label htmlFor={inputId}>{label}</label>
@@ -51,20 +64,14 @@ export function RideLocationField({ name, label, placeholder, defaultValue = "",
     <input id={inputId} ref={input} name={name} required minLength={5} maxLength={200} placeholder={placeholder}
       value={value} onChange={event => { setValue(event.target.value); setMessage(""); }} {...formFieldProps(fields, name, prefix)} />
     <FormFieldError errors={fields} field={name} prefix={prefix} />
+    {prefix === "request" && !open && <div className="ride-shortcuts" role="group" aria-label={label + " terminals"}>
+      {[1, 2, 3, 4].map(n => <button type="button" key={n} aria-label={label + " NAIA Terminal " + n}
+        onClick={() => applyLocation("NAIA Terminal " + n, "")}>NAIA T{n}</button>)}
+    </div>}
     {message && <small role="status">{message}</small>}
     {open && <div id={mapId}>
       <RidePinMap label={label} onUse={(address, foundAddress) => {
-        // Fire the same native input event as typing so the parent form clears stale field errors.
-        const field = input.current;
-        const setNativeValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-        if (field && setNativeValue) {
-          setNativeValue.call(field, address);
-          field.dispatchEvent(new Event("input", { bubbles: true }));
-        }
-        setValue(address);
-        setOpen(false);
-        setMessage(foundAddress ? "Address filled from the pin. You can edit it." : "Pin coordinates filled in. You can add an address or landmark.");
-        field?.focus();
+        applyLocation(address, foundAddress ? "Address filled from the pin. You can edit it." : "Coordinates added. Include a landmark if needed.");
       }} />
     </div>}
   </div>;
@@ -127,7 +134,7 @@ function RidePinMap({ label, onUse }: { label: string; onUse: (address: string, 
   }
 
   return <div className="ride-pin-picker">
-    <p>Tap the map to drop a pin, or pan with the arrow keys and use the map center.</p>
+    <p>Tap to pin, or pan with the arrow keys and pin the center.</p>
     <div className="ride-pin-map" ref={host} role="region" aria-label={`Map for ${label.toLowerCase()}`} />
     {point && <small role="status">Pin placed. Use it to fill the location.</small>}
     {unavailable && <p role="status">The map could not load. Enter the location in the field above.</p>}

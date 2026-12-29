@@ -56,6 +56,17 @@ Gallery uses up to 12 illustrated buttons per page and opens the same details
 in a dialog. A category illustration is a visual hint, never evidence.
 Keep claim notes out of Housekeeping. Show custody history on request.
 
+**Guest services and shared notifications (2026-12-30, local).** Ride Pass
+leads with the time, route, trip status and vehicle identification. Keep
+the planned map on demand and identify Fleet as the live location source.
+Put pickup details and cancellation inside Ride details. In Haven Rewards,
+show available credit on the membership card, an estimate beside it and
+the interactive Ledger chart with its history. Keep estimates separate
+from posted points. Notifications opens in Brief with a single lead
+update. Keep the filtered list accessible from Inbox details, including
+previous and next on phones. Use the same pattern across authorized
+roles and keep read state separate from operational work.
+
 **Guest portal (2026-12-30, local).** My Stay uses Pocket. Put the stay and
 Express Pass together on a navy key card with the next action and shortcuts
 beside it. Show the assigned room only after check-in. Keep the actual QR
