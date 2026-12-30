@@ -656,7 +656,7 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, justC
               status={editing || guestListIssue ? "attention" : assessment ? "done" : undefined}
               expanded={step === 0} onClick={() => goTo(step === 0 ? 2 : 0)} />
             {(step === 0 || editing) && <div className="arrival-section arrival-register" ref={register} hidden={step !== 0}>
-              <ReservationPartyPanel key={reservationId} reservationId={reservationId} editable variant="review"
+              <ReservationPartyPanel key={reservationId} reservationId={reservationId} editable
                 onChanged={recheck} onEditState={handleEditState} />
             </div>}
             <CheckRow icon={<IdCard size={20}/>} label="On-site ID" disabled={locked}

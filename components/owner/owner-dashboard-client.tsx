@@ -84,6 +84,7 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt, signedInA
   const [start, setStart] = useState<OversightStart>({});
   const [moneyRules, setMoneyRules] = useState(false);
   const [operationsLink, setOperationsLink] = useState<"audit" | "fees">();
+  const [rulesFeeCode, setRulesFeeCode] = useState<string>();
   const dialogs = useActionDialogs();
   const [accessStart, setAccessStart] = useState<{ filters?: Partial<AccessFilters>; role?: string }>();
   function setSection(next: Section, then?: () => void) {
@@ -91,9 +92,10 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt, signedInA
     if (next === section || !hasUnsavedChanges()) show();
     else void dialogs.askConfirm(leaveQuestion).then(leave => { if (leave) show(); });
   }
-  const openRules = (from?: "audit" | "fees") => setSection("financial", () => {
+  const openRules = (from?: "audit" | "fees", feeCode?: string) => setSection("financial", () => {
     setMoneyRules(true);
     setOperationsLink(from);
+    setRulesFeeCode(feeCode);
   });
   function openPlace(place: Place) {
     const target = nav.find(([key]) => key === place)?.[0];
@@ -243,7 +245,7 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt, signedInA
           onClick={() => setSection("operations", () => setOperationsLink(operationsLink))}>
           <ArrowLeft size={16} aria-hidden />Back to {operationsLink === "audit" ? "day close" : "fee catalog"}
         </button></div>}
-        <HavenMoney startAtRules={moneyRules} />
+        <HavenMoney startAtRules={moneyRules} startFeeCode={moneyRules ? rulesFeeCode : undefined} />
       </> : section === "policy" ? <HotelPolicies role="owner" notify={notify} onPaymentSettings={() => setSection("payments")} /> : section === "payments" ? <PaymentSettingsPanel notify={notify} /> : section === "overview" ? <HotelCommandCenter role="owner" onNavigate={commandNavigate} /> : section === "reports" ? <HotelReports role="owner" onMaintenance={() => commandNavigate("maintenance")} /> : hasOversight ? <>
         <OwnerOversight key={section} mode={section} start={start} data={data as OversightData}
           busy={loading} error={loadError} refresh={() => void load(true)} open={setSection} />

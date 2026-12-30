@@ -1,5 +1,15 @@
 # AI Session Handoff
 
+## Occupants, identity review and fee posting (2026-12-30)
+
+[[2026-12-30 - Occupants Identity and Fee Counter]] on
+`codex/occupants-identity-fees` from `c9e2c0f2`. Floors with Register,
+Compare and Counter with Receipt are implemented with existing role limits.
+Typecheck, scoped lint, build, full suite checkpoint, 132 focused tests
+after cleanup and offline Edge checks passed. The prototype lab and reviews
+were removed. Verification preceded the requested merge to main. No live
+transaction or deployment.
+
 ## Past checkout, room issues and day close (2026-12-30)
 
 [[2026-12-30 - Checkout Room Issues and Day Close]] on `codex/checkout-issues-night-audit`

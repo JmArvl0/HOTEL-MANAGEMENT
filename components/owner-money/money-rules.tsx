@@ -1,6 +1,7 @@
 "use client";
 
-import { Plus, ReceiptText, ShieldCheck } from "lucide-react";
+import { CheckCircle2, CirclePause, Pencil, Plus, ReceiptText, ShieldCheck } from "lucide-react";
+import { FeeArt } from "@/components/manager/fee-art";
 import { peso } from "@/components/folios/folio-dialog";
 import { CoverageRule, StayTimeRules } from "./day-rules";
 import type { Opened } from "./haven-money";
@@ -24,11 +25,13 @@ export function MoneyRules({ money: { limit, fees }, live, onOpen }: { money: Ow
         </header>
         {fees.length ? <><p className="hm-line">Price changes apply to new charges only.</p>
           <ul>{fees.map(fee => <li key={fee.code} className="hm-fee">
-            <span><strong>{fee.name}</strong><small>{fee.code}</small></span>
-            <span className="hm-state" data-tone={fee.active ? "ok" : undefined}>{fee.active ? "In use" : "Turned off"}</span>
+            <div className="hm-fee-name"><FeeArt code={fee.code} name={fee.name} className="hm-fee-art" />
+              <span><strong>{fee.name}</strong><small>{fee.code}</small></span></div>
+            <span className="hm-state" data-tone={fee.active ? "ok" : undefined}>{fee.active
+              ? <><CheckCircle2 size={15} aria-hidden /> Active</> : <><CirclePause size={15} aria-hidden /> Inactive</>}</span>
             <b>{peso(fee.unit_amount)}</b>
             {live && <button type="button" className="si-button" aria-label={`Edit ${fee.name}`} aria-haspopup="dialog"
-              onClick={() => onOpen({ kind: "fee", row: fee })}>Edit</button>}
+              onClick={() => onOpen({ kind: "fee", row: fee })}><Pencil size={15} aria-hidden/>Edit</button>}
           </li>)}</ul></> : <div className="si-empty"><h3>No hotel fees yet</h3></div>}
       </section>
     </div>

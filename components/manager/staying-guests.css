@@ -1,0 +1,56 @@
+/* The register also opens in the arrival and reservation workspaces. */
+.rd-party-register {
+  --party-line:var(--modal-line,var(--st-border-color,#cdd7e0));
+  --party-soft:var(--modal-soft,var(--st-bg-surface-subtle,#f1f5f8));
+  --party-muted:var(--modal-muted,var(--st-text-secondary,#536376));
+}
+.haven-modal-portal .dialog .rd-party-register.rd-party-panel {
+  background:transparent; border:none; border-radius:0; padding:0; min-width:0; container:stay-party / inline-size; box-shadow:none;
+}
+.haven-modal-portal .dialog .rd-party-register.rd-party-panel .rd-party-head {padding:0;gap:10px;flex-wrap:wrap}
+.haven-modal-portal .dialog .rd-party-register.rd-party-panel .rd-party-tally {display:flex;align-items:center}
+.haven-modal-portal .dialog .rd-party-register.rd-party-panel .rd-party-tally strong {font-size:16px;letter-spacing:-.02em}
+.haven-modal-portal .dialog .rd-party-register.rd-party-panel .rd-party-warning {margin:12px 0;padding:10px 13px;border-radius:10px}
+.haven-modal-portal .dialog .rd-party-register.rd-party-panel :is(.rd-party-rows,.rd-party-edit-actions,.rd-party-message) {margin:12px 0}
+.haven-modal-portal .dialog .rd-party-register.rd-party-panel .rd-party-bottom {padding:16px 0 0;flex-wrap:wrap;gap:12px}
+.haven-modal-portal .dialog .rd-party-register.rd-party-panel .rd-party-row {min-height:72px;padding:15px 16px;gap:12px;overflow-wrap:anywhere}
+.haven-modal-portal .dialog .rd-party-register .rd-party-person strong {font-size:16px;font-weight:620}
+.haven-modal-portal .dialog .rd-party-register :is(.rd-party-person small,.rd-party-row-status,.rd-party-bottom p,.rd-party-row-note) {font-size:14px;line-height:1.45}
+.haven-modal-portal .dialog .rd-party-register .rd-party-row-actions:empty {display:none}
+.haven-modal-portal .dialog .rd-party-register :is(.btn,.party-refresh) {min-height:42px;font-size:14px;line-height:1.32;justify-content:center;align-items:center}
+.haven-modal-portal .dialog .rd-party-register .rd-party-row-actions {display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.haven-modal-portal .dialog .rd-party-register .rd-party-row-actions .btn {max-width:100%;white-space:normal}
+.haven-modal-portal .dialog .rd-party-register :is(.hotel-ops-fields,.party-service-form) :is(input,textarea,select) {font-size:16px;min-width:0;min-height:42px;border-radius:10px}
+.haven-modal-portal .dialog .rd-party-register .hotel-ops-fields label {font-size:14px}
+.haven-modal-portal .dialog .rd-party-register .hotel-ops-check input[type=checkbox] {flex:none;width:18px;height:18px;min-height:18px}
+.rd-party-register .party-check,.party-service {border:1px solid var(--party-line,var(--modal-line));border-radius:12px;min-width:0;overflow-wrap:anywhere}
+.rd-party-register .party-check {display:grid;gap:10px;grid-column:1/-1;background:var(--party-soft);padding:14px}
+.party-service {margin-top:14px;padding:5px 13px}
+.party-service-bar,.party-service-bar button {display:flex;align-items:center;gap:9px}
+.party-service-bar button {border:0;background:transparent;color:inherit;padding:6px;font:inherit;min-height:42px;cursor:pointer;border-radius:9px}
+.party-service-bar button[aria-expanded] {text-align:left;flex:1;min-width:0}
+.party-service-bar button[aria-expanded] strong {flex:1;font-size:15px;line-height:1.4;font-weight:600}
+.party-service-bar button[aria-expanded=true] svg:last-child {transform:rotate(180deg)}
+.party-service-bar svg {flex:none}
+.party-service-bar button:focus-visible {outline:2px solid var(--modal-info);outline-offset:1px}
+.party-service-bar button:hover {background:var(--party-soft)}
+.party-service .party-refresh {justify-content:center;min-width:42px}
+.party-service-form,.party-service-form label {display:grid;min-width:0;gap:10px}
+.party-service-form {padding:6px 4px 10px;font-size:15px}
+.party-service-form textarea {width:100%;padding:10px 12px;background:var(--modal-paper);color:inherit;border:1px solid var(--modal-line);resize:vertical}
+.party-service p,.rd-party-register .party-check p {margin:0;font-size:14px;line-height:1.5;color:var(--party-muted)}
+.party-service p[role=alert]{color:var(--modal-bad)}
+.party-service p[role=status]{color:var(--modal-ok)}
+.party-service .btn-row,.rd-party-register .party-check .btn-row {display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+@container stay-party (max-width:720px) {
+  .haven-modal-portal .dialog .rd-party-register.rd-party-panel .rd-party-row {grid-template-columns:36px minmax(0,1fr) auto;gap:9px 10px;padding:13px}
+  .haven-modal-portal .dialog .rd-party-register .rd-party-row :is(.rd-party-row-actions,.rd-party-primary-action,.rd-party-companion-action,.rd-party-inline-form,.rd-party-verify-form) {grid-column:1/-1}
+  .haven-modal-portal .dialog .rd-party-register .rd-party-row-actions .btn {flex:1 1 118px}
+}
+@container stay-party (max-width:430px) {
+  .haven-modal-portal .dialog .rd-party-register.rd-party-panel .rd-party-row {grid-template-columns:36px minmax(0,1fr)}
+  .haven-modal-portal .dialog .rd-party-register .rd-party-row :is(.rd-party-row-note,.rd-party-row-status) {grid-column:2;grid-row:auto;justify-self:start}
+  .haven-modal-portal .dialog .rd-party-register .rd-party-row .rd-party-person {grid-column:2}
+  .haven-modal-portal .dialog .rd-party-register .rd-party-inline-form {grid-template-columns:minmax(0,1fr)}
+  .party-service {padding-inline:5px}
+}

@@ -193,7 +193,7 @@ describe("owner redesign consolidation contracts", () => {
 
   it("keeps the pinned Owner layout classes and data flow", () => {
     for (const token of [
-      "<HavenMoney startAtRules={moneyRules} />",
+      "<HavenMoney startAtRules={moneyRules} startFeeCode={moneyRules ? rulesFeeCode : undefined} />",
       "hasOversight",
       'mode={section} start={start}',
       "/api/owner/data?section=",

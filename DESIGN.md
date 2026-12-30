@@ -8,6 +8,21 @@ This doc and `app/ui-primitives.css` are the current system.
 a check for clean rooms, and a calendar for arrivals and booking. Pair status
 icons with text so staff can read the state without relying on color.
 
+**In-house occupants.** Floors groups rooms by their configured floor.
+Keep unassigned stays visible. Register is the sortable list for the same
+selection and filters. Emergency view always includes every checked-in stay.
+Show missing names separately from attendance. Keep the staying guest list
+consistent across arrivals, reservation details and departures.
+
+**Identity review.** Compare one pair at a time. Mask contact details until
+requested. Lead with differences and preserve the same left and right profiles
+through field choices and final confirmation. Keep any blockers in view.
+
+**Hotel fees.** Counter pairs searchable fee tiles with a receipt. The catalog
+shows a sample. Only a checked-in Front Desk folio can request a quote and
+post it. Show the stay, quantity and quoted amount together before posting.
+Owner edits in Haven Money compare current and proposed rates and availability.
+
 **Past checkout & fees.** Open the compact alert into Desk, with a searchable
 queue beside the selected stay or fee. Clock compares elapsed time on one
 scale. Keep selection and search across switches. On narrow screens open the

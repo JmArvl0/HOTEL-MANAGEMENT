@@ -66,6 +66,8 @@ export function ReservationDetailModal({ inline, guestQueue, billingOnly, onView
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
   const [activeTab, setActiveTab] = useState<"overview" | "payments" | "requests" | "history">(initialPayments ? "payments" : "overview");
   const [billingTool, setBillingTool] = useState<"actions" | "fees" | null>(null);
+  const [postingFee, setPostingFee] = useState(false);
+  const folioTools = useRef<HTMLButtonElement>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [registerOpen, setRegisterOpen] = useState(false);
   const [registerState, setRegisterState] = useState<"idle" | "editing" | "saving">("idle");
@@ -120,7 +122,7 @@ export function ReservationDetailModal({ inline, guestQueue, billingOnly, onView
       <div className="folio-actions">
         {billingOnly && (Number.isNaN(balance) ? refreshButton : canCollect || overpay ? collectButton : checkoutButton)}
         {!billingOnly && (overpay ? collectButton : refreshButton)}
-        <button type="button" aria-label="More folio actions" aria-haspopup="dialog"
+        <button type="button" aria-label="More folio actions" aria-haspopup="dialog" ref={folioTools}
           className="btn btn-soft" onClick={() => setBillingTool("actions")}><Ellipsis size={18} /></button>
       </div>
       <dl>
@@ -152,9 +154,13 @@ export function ReservationDetailModal({ inline, guestQueue, billingOnly, onView
         </section>
       </div>
     </Modal>}
-    {billingTool === "fees" && canManage && inHouse && <Modal isOpen title="Add a hotel fee" className="desk-sheet"
-      description={String(reservation.guest_name || "Guest") + " · " + reference} onClose={() => setBillingTool(null)}>
-      <HotelFeePicker reservationId={reservation.id} onPosted={refresh} />
+    {billingTool === "fees" && canManage && inHouse && <Modal isOpen title="Add a hotel fee" className="staff-task-dialog fee-counter-dialog"
+      size="lg" returnFocusRef={folioTools} closeOnEscape={!postingFee} closeOnOverlayClick={false} showCloseButton={!postingFee}
+      onClose={() => { if (!postingFee) setBillingTool(null); }}>
+      <HotelFeePicker key={reservation.id} reservationId={reservation.id} onPosted={refresh}
+        guestName={String(reservation.guest_name || "Guest")} roomNumber={roomNumber == null ? undefined : String(roomNumber)}
+        reference={reference} balance={Number.isFinite(balance) ? balance : null} credit={credit}
+        onBusyChange={setPostingFee} onOpenFolio={() => setBillingTool(null)} />
     </Modal>}
   </div>;
   if (billingOnly) return <section className="stay-desk stay-inline billing-ticket" aria-label="Guest bill">
@@ -370,7 +376,7 @@ export function ReservationDetailModal({ inline, guestQueue, billingOnly, onView
         returnFocusRef={registerToggle} unsaved={registerState === "editing"} closeOnOverlayClick={false}
         onClose={() => { if (registerState !== "saving") setRegisterOpen(false); }}>
         <ReservationPartyPanel reservationId={reservation.id} editable={canManage && (confirmed || inHouse)}
-          onEditState={setRegisterState} onChanged={refresh} canSetDnd={canSetDnd} variant="review" />
+          onEditState={setRegisterState} onChanged={refresh} canSetDnd={canSetDnd} />
       </Modal>}
     </>}
     {oversight && <ReservationDnrOverridePanel reservationId={String(reservation.id)} />}
