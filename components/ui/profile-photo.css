@@ -33,24 +33,17 @@
 }
 .app-shell .profile-menu-btn .haven-profile-photo svg { color: inherit; }
 .profile-photo-settings {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  display: grid;
+  justify-items: center;
   gap: 16px;
-  text-align: left;
+  text-align: center;
+  padding-block: 18px;
 }
-.profile-photo-settings .photo-controls { flex: 1 1 200px; min-width: 0; }
-.profile-photo-settings .photo-controls h3 {
-  font-size: 16px;
-  line-height: 1.35;
-  margin: 0;
-  color: inherit;
-}
-.profile-photo-settings .photo-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
-.profile-photo-settings .photo-actions button { min-height: 40px; gap: 6px; font-size: 14px; }
+.profile-photo-settings .photo-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: 12px; }
+.profile-photo-settings .photo-actions button { min-height: 44px; gap: 6px; font-size: 14px; }
 .profile-photo-settings small {
   font-size: 13px;
-  color: var(--st-text-secondary, var(--cp-muted, inherit));
+  color: var(--ix-muted);
   line-height: 1.45;
 }
 .profile-photo-preview {
@@ -70,39 +63,6 @@
 .profile-photo-settings [role=alert],
 .profile-photo-preview [role=alert] { color: var(--st-text-danger, #b52835); }
 html:not(.theme-light) :is(.profile-photo-settings, .profile-photo-preview) [role=alert] { color: #ffb8bb; }
-.app-shell .account-settings-dialog .settings-body {
-  display: grid;
-  gap: 12px;
-  color: var(--modal-ink);
-}
-.app-shell .account-settings-dialog .settings-body .photo-controls h3 {
-  margin: 0;
-  font: 620 16px/1.35 var(--font-sans);
-  color: var(--modal-ink);
-}
-.app-shell .account-settings-dialog .photo-controls small { color: var(--modal-muted); }
-.app-shell .account-settings-dialog .settings-theme-row [role=switch] {
-  min-width: 66px;
-  min-height: 44px;
-  border: 1px solid var(--modal-line);
-  border-radius: 10px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  font: 600 14px/1 var(--font-sans);
-  color: var(--modal-ink);
-  background: var(--modal-paper);
-  cursor: pointer;
-}
-.app-shell .account-settings-dialog .settings-theme-row [role=switch][aria-checked=true] {
-  color: var(--modal-info);
-  background: var(--modal-info-soft);
-}
-.settings-body .profile-photo-settings { padding: 2px 0 14px; }
-.guest-account .guest-photo { grid-column: 1 / -1; }
-.guest-account .profile-photo-settings .photo-controls h3 { font-size: 18px; }
-.guest-account .profile-photo-settings .photo-actions button { min-height: 44px; }
 
 
 .customer-account-popover > p:has(.guest-menu-photo) {

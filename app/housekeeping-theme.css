@@ -300,7 +300,7 @@ html .app-shell.housekeeping-shell .sidebar nav button.active svg { color: var(-
   --cp-accent: var(--hk-primary);
 }
 .app-shell.housekeeping-shell :is(.form-label, .prompt-label, .nh-title, .profile-popover-name, .profile-popover-item-label, .cnr-title) { color: var(--hk-text); }
-.app-shell.housekeeping-shell :is(.checkbox-option, .checklist-item, .settings-theme-row) {
+.app-shell.housekeeping-shell :is(.checkbox-option, .checklist-item) {
   color: var(--hk-text);
   background: var(--hk-surface-soft);
   border-color: var(--hk-border);

@@ -56,6 +56,14 @@ Gallery uses up to 12 illustrated buttons per page and opens the same details
 in a dialog. A category illustration is a visual hint, never evidence.
 Keep claim notes out of Housekeeping. Show custody history on request.
 
+**Account, Help and Stay guide (2026-12-30, local).** Index keeps identity and
+navigation together beside one editable section. On phones, keep the section
+labels visible above the form. Use the guest's or staff member's own photo or
+the person icon. Search puts a question field and common topics before the
+answers. Keep Front Desk available even when a search has no results. Today
+leads with the selected stay's next action, a date rail and a short agenda.
+Show details on demand and provide a way back from nested information.
+
 **Guest services and shared notifications (2026-12-30, local).** Ride Pass
 leads with the time, route, trip status and vehicle identification. Keep
 the planned map on demand and identify Fleet as the live location source.
@@ -86,8 +94,8 @@ activity and eligible receipts in reach. Use the shared light and dark themes.
 Rewards shows the current benefit first, then
 static metallic tier faces, checkmarked benefits and a collapsible program guide.
 Guest task sheets follow the selected portal theme with a soft navy backdrop.
-Profile and Security use full-page tabs. Keep unsaved edits, discard and save
-feedback together. Group notification sound separately from password changes.
+Guests use full pages and staff use the same Index inside My settings. Keep
+discard and save feedback close to the form. Separate sound from sign-in security.
 Guest service, ride, pickup and reservation change forms use centered modals
 on desktop and full-width bottom sheets on mobile. Keep cancellation
 confirmation centered. Use anchored quantity controls for towels and pillows.
@@ -176,9 +184,9 @@ existing main element, including streamed Location content. Content is visible
 by default. Reduced motion skips the effect and keyboard focus cancels an
 active entrance. Initially visible content appears immediately.
 
-**Breakfast pass (2026-11-13, local).** The guest reservation links to a dated
-breakfast pass. The forest and ivory ticket presents venue, hours, covered guests,
-current usage and the QR. The optional Download pass image action generates a
+**Breakfast pass (2026-12-30, local).** A date rail switches between eligible
+service dates. The ticket presents venue, hours, covered guests, remaining meals,
+the QR and a manual code. The optional Download pass image action generates a
 separate PNG with the same date and QR. The image presents the booked allowance.
 Front Desk and Manager use a small service form with code entry or local PNG
 reading and a distinct confirmation for recording meals.

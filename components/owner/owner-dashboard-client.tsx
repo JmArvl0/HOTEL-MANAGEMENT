@@ -241,7 +241,7 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt, signedInA
       </> : hasDecisions ? <OwnerDecisions data={data as DecisionData} actorId={user.id} busy={loading} error={loadError}
         refresh={() => load(true)} /> : contentLoading ? <div className="empty"><Activity /><h3>Loading executive records…</h3></div> : loadError ? <OwnerEmpty icon={<Activity size={22} />} title="Executive data unavailable" body={loadError} action={<button type="button" className="btn btn-accent" onClick={() => void load()}>Try again</button>} /> : section === "roles" ? <RolesView data={(data as Row)?.catalogue} principles={(data as Row)?.ownerPrinciples as string[]}
           startRole={accessStart?.role} openDirectory={filters => setSection("admins", () => setAccessStart({ filters }))} /> : null}</div>
-    </main>{settingsOpen && <SettingsDialog isOpen onClose={() => setSettingsOpen(false)} />}{dialogs.view}<CommandPalette isOpen={cmdOpen} onClose={() => setCmdOpen(false)} items={ownerCommandItems} />
+    </main>{settingsOpen && <SettingsDialog user={user} isOpen onClose={() => setSettingsOpen(false)} />}{dialogs.view}<CommandPalette isOpen={cmdOpen} onClose={() => setCmdOpen(false)} items={ownerCommandItems} />
   </div>;
 }
 

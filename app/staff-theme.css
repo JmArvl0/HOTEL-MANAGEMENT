@@ -402,10 +402,6 @@ html:not(.theme-light) .tt-rays{opacity:1;transform:none}
 .app-shell .room-card header .badge.occupied{background:#3b82f61f;color:#93c5fd}
 .app-shell .room-card header .badge.dirty{background:#f59e0b1f;color:#fff8e6}
 .app-shell .room-card header .badge.maintenance{background:#ef44441f;color:#fff0f1}
-.app-shell .modal-content .settings-theme-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 14px;background:var(--modal-ok-soft);border:1px solid var(--modal-line);border-radius:6px}
-.app-shell .modal-content .settings-theme-row b{display:block;color:var(--modal-ok);font-size:15px}
-.app-shell .modal-content .settings-theme-row small{display:block;color:var(--modal-muted);font-size:15px;margin-top:3px}
-.app-shell .modal-content .settings-body h3{color:var(--modal-ok);font:600 12px var(--font-sans);margin:16px 0 8px}
 .app-shell .modal-content .account-form-grid label{color:var(--modal-muted);font-size:15px;font-weight:800}
 .app-shell .modal-content .account-form-grid input{width:100%;margin-top:6px;padding:10px;border:1px solid var(--modal-line);border-radius:4px;background:var(--modal-paper);color:var(--modal-ink)}
 .app-shell .modal-content .account-form .btn{margin-top:14px}

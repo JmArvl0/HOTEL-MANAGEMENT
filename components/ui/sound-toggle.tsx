@@ -1,13 +1,25 @@
 "use client";
 // Shared notification-sound toggle. Menu-item variant for account-menu
 // popovers; row variant for settings surfaces. Default ON (unmuted).
-import { useState } from "react";
+import { useSyncExternalStore } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 import { isSoundEnabled, setSoundEnabled } from "@/lib/notification-sound";
 
+function subscribe(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener("haven-sound-change", onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener("haven-sound-change", onChange);
+  };
+}
+
 export function useNotificationSound() {
-  const [enabled, setEnabled] = useState<boolean>(() => isSoundEnabled());
-  return [enabled, (next: boolean) => { setEnabled(next); setSoundEnabled(next); }] as const;
+  const enabled = useSyncExternalStore(subscribe, isSoundEnabled, () => true);
+  return [enabled, (next: boolean) => {
+    setSoundEnabled(next);
+    window.dispatchEvent(new Event("haven-sound-change"));
+  }] as const;
 }
 
 export function SoundToggleMenuItem({ onToggle }: { onToggle?: () => void }) {
@@ -32,17 +44,18 @@ export function SoundToggleMenuItem({ onToggle }: { onToggle?: () => void }) {
 export function SoundToggleRow() {
   const [enabled, setEnabled] = useNotificationSound();
   return (
-    <div className="settings-theme-row">
-      <div><b>Notification sound</b><small>Play a tone when a notification arrives.</small></div>
+    <div className="index-preference">
+      <span className="index-symbol">{enabled ? <Volume2 size={20} aria-hidden /> : <VolumeX size={20} aria-hidden />}</span>
+      <div><b>Notification sound</b><small>{enabled ? "On" : "Off"}</small></div>
       <button
         type="button"
+        className="index-switch"
         role="switch"
         aria-checked={enabled}
         aria-label={`Notification sound ${enabled ? "on" : "off"}`}
         onClick={() => setEnabled(!enabled)}
       >
-        {enabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
-        {enabled ? "On" : "Off"}
+        <span />
       </button>
     </div>
   );

@@ -1,5 +1,5 @@
-/* Contact details and holds appear in multiple guest routes, including Requests. */
-.guest-contact, .guest-guide-panel, .guest-holds {
+/* Stay contacts and active booking holds. */
+.guest-contact, .guest-holds {
   min-width: 0;
   padding: clamp(16px, 2.2vw, 26px);
   background: var(--cp-panel);
@@ -8,21 +8,21 @@
   border-radius: 16px;
   overflow-wrap: anywhere;
 }
-:is(.guest-contact, .guest-guide-panel, .guest-holds) :is(h2, h3) {
+:is(.guest-contact, .guest-holds) :is(h2, h3) {
   display: flex;
   align-items: center;
   gap: 9px;
   margin: 0;
   font: 620 17px/1.4 var(--font-sans);
 }
-:is(.guest-contact, .guest-handbook, .guest-holds) svg { flex-shrink: 0; }
-:is(.guest-contact, .guest-guide-panel, .guest-holds) :is(p, li) {
+:is(.guest-contact, .guest-holds) svg { flex-shrink: 0; }
+:is(.guest-contact, .guest-holds) :is(p, li) {
   margin: 6px 0 0;
   color: var(--cp-muted);
   font: 450 14px/1.6 var(--font-sans);
 }
-:is(.guest-contact, .guest-guide-panel, .guest-holds) ul { padding-inline-start: 20px; margin-block: 10px; }
-:is(.guest-contact, .guest-handbook) a, :is(.guest-guide-panel, .guest-holds) summary {
+:is(.guest-contact, .guest-holds) ul { padding-inline-start: 20px; margin-block: 10px; }
+.guest-contact a, .guest-holds summary {
   display: inline-flex;
   align-items: center;
   gap: 9px;
@@ -32,7 +32,7 @@
   width: fit-content;
   max-width: 100%;
 }
-:is(.guest-contact, .guest-handbook, .guest-holds) :is(a,button,summary):focus-visible,
+:is(.guest-contact, .guest-holds) :is(a,button,summary):focus-visible,
 .guest-contact:focus-visible { outline: 2px solid var(--cp-info); outline-offset: 2px; }
 .guest-contact:target { border-color: var(--cp-info); }
 .guest-contact, .guest-contact-actions, .guest-hold-actions {
@@ -58,8 +58,7 @@
   color: var(--btn-primary-fg);
   border-color: transparent;
 }
-.guest-hold-actions button:hover, .guest-contact-actions a + a:hover,
-.guest-help-links a:hover { background: var(--cp-panel-2); }
+.guest-hold-actions button:hover, .guest-contact-actions a + a:hover { background: var(--cp-panel-2); }
 .guest-contact-actions a:first-child:hover, .guest-hold-actions a:hover { background: var(--btn-primary-hover); }
 .my-stay-holds { display: grid; gap: 18px; }
 .my-stay-release {
@@ -88,36 +87,12 @@
 .guest-holds .guest-hold-expiry { display: flex; gap: 7px; align-items: baseline; color: var(--cp-warning); }
 .guest-hold-expiry svg { align-self: flex-start; margin-top: 3px; }
 .guest-holds [role="alert"], .my-stay-holds [role="alert"] { color: var(--cp-danger); }
-.guest-handbook, .guest-guide-grid, .guest-help-links { display: grid; gap: 16px; min-width: 0; }
-.guest-handbook { width: min(100%, 1000px); margin-inline: auto; }
-.guest-handbook .customer-page-title { margin: 0 0 4px; }
-.guest-guide-grid, .guest-help-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.guest-help-links { gap: 10px; }
-.guest-help-links a {
-  color: var(--cp-text);
-  background: var(--cp-panel);
-  border: 1px solid var(--cp-line);
-  border-radius: 12px;
-  width: 100%;
-  padding: 16px;
-}
-.guest-help-links svg:last-child { margin-left: auto; }
-.guest-guide-panel p { margin-top: 10px; }
-.guest-guide-panel strong { color: var(--cp-text); }
-.guest-guide-panel details { margin-top: 10px; border-top: 1px solid var(--cp-line); }
-.guest-guide-panel details + details { margin-top: 0; }
-.guest-guide-panel details p { margin: 0 0 14px; max-width: 72ch; }
-:is(.guest-guide-panel, .guest-holds) summary { list-style: none; cursor: pointer; }
-:is(.guest-guide-panel, .guest-holds) summary::-webkit-details-marker { display: none; }
-.guest-guide-panel summary { padding: 14px 0; color: var(--cp-text); width: 100%; justify-content: space-between; }
-:is(.guest-guide-panel, .guest-holds) details[open] summary svg { transform: rotate(180deg); }
-.guest-guide-arrival { background: #122c48; color: #fff; border-color: transparent; }
-.guest-guide-arrival :is(dt,p) { color: #d0ddeb; }
-.guest-guide-arrival dl { display: flex; flex-wrap: wrap; gap: 16px 30px; margin: 18px 0; }
-.guest-guide-arrival dt { display: flex; align-items: center; gap: 6px; font-size: 13px; }
-.guest-guide-arrival dd { margin: 4px 0 0; font-size: 22px; font-variant-numeric: tabular-nums; }
+.guest-holds summary { list-style: none; cursor: pointer; }
+.guest-holds summary::-webkit-details-marker { display: none; }
+.guest-holds details[open] summary svg { transform: rotate(180deg); }
+.guest-contact-actions a { max-width: 100%; overflow-wrap: anywhere; }
+.guest-contact-actions { max-width: 100%; }
 @media (max-width: 760px) {
-  .guest-guide-grid, .guest-help-links { grid-template-columns: minmax(0, 1fr); }
   .guest-contact-actions, .guest-hold-actions { width: 100%; }
   .guest-contact-actions a, .guest-hold-actions :is(a,button) { flex: 1 1 auto; }
 }

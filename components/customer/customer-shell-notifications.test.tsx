@@ -81,11 +81,12 @@ describe("CustomerShell navigation", () => {
     expect(tabs.getByRole("link", { current: "page" }).textContent).toBe("My Stay");
   });
 
-  it("has no sidebar concierge module — the floating bubble is the single entry", () => {
+  it("links to Stay guide in the sidebar and keeps Concierge in the floating bubble", () => {
     renderShell();
     const nav = document.querySelector("#customer-navigation nav")!;
     const labels = Array.from(nav.querySelectorAll("a span")).map((el) => el.textContent);
     expect(labels).not.toContain("Concierge");
+    expect(nav.querySelector('a[href="/account/stay-guide"]')?.textContent).toContain("Stay guide");
     expect(nav.querySelector('a[href="/account/concierge"]')).toBeNull();
   });
 });

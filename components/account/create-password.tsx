@@ -11,6 +11,7 @@ import { EmailCodeStep, type EmailCode } from "@/components/booking/email-code-s
 import { focusFirstFormError, type FormFieldErrors } from "@/components/ui/form-field-errors";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { userMessage } from "@/lib/errors";
+import { useAccountEdits } from "./account-edits";
 
 /** First password for a guest who signs in with emailed codes. An older sign-in needs a new code first. */
 export function CreatePasswordForm({ email, onCreated, onCancel, guestPage }: {
@@ -22,6 +23,8 @@ export function CreatePasswordForm({ email, onCreated, onCancel, guestPage }: {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState<EmailCode | null>(null);
+  const [dirty, setDirty] = useState(false);
+  useAccountEdits(dirty, busy);
 
   async function sendCode() {
     const result = await requestLoginCode(email);
@@ -64,7 +67,10 @@ export function CreatePasswordForm({ email, onCreated, onCancel, guestPage }: {
   }
 
   return <>
-    <form ref={form} className="account-form" onChange={() => { setFields({}); setError(""); }} onSubmit={submit} hidden={Boolean(code)}>
+    <form ref={form} className="account-form" aria-busy={busy} onChange={event => {
+      setDirty(Array.from(event.currentTarget.querySelectorAll("input")).some(input => input.value.length > 0));
+      setFields({}); setError("");
+    }} onSubmit={submit} hidden={Boolean(code)}>
       <div className="account-form-grid single">
         <NewPasswordFields fields={fields} prefix="create-password" guestPage={guestPage} />
       </div>

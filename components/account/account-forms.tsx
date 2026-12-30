@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, useTransition, type FormEvent } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { Session } from "next-auth";
 import { SessionProvider, signOut, useSession } from "next-auth/react";
 import { Check, CheckCircle2, KeyRound, LockKeyhole, Pencil } from "lucide-react";
@@ -9,8 +11,16 @@ import { ERROR_COPY, userMessage } from "@/lib/errors";
 import { FormFieldError, formFieldProps, focusFirstFormError, type FormFieldErrors } from "@/components/ui/form-field-errors";
 import { MobileNumberField, mobileDraftFromValue } from "@/components/ui/mobile-number-field";
 import { NewPasswordFields, PasswordField } from "./guest-password-fields";
+import { useAccountEdits } from "./account-edits";
 
 type Profile = { name: string; email: string; mobile: string; address: string; nationality: string };
+
+export function RetryProfile() {
+  const router = useRouter();
+  const [retrying, start] = useTransition();
+  return <button type="button" className="btn btn-soft" disabled={retrying}
+    onClick={() => start(() => router.refresh())}>{retrying ? "Loading…" : "Try again"}</button>;
+}
 
 export function ProfileForm({ defaults }: { defaults: Profile }) {
   const { update } = useSession();
@@ -26,6 +36,7 @@ export function ProfileForm({ defaults }: { defaults: Profile }) {
   const dirty = draft.name !== saved.name || draft.address !== saved.address || draft.nationality !== saved.nationality ||
     phone.text !== initialPhone.text || phone.international !== initialPhone.international ||
     (Boolean(phone.text) && phone.countryCode !== initialPhone.countryCode);
+  const onContact = useAccountEdits(dirty, loading, saved.name);
 
   function edited(field: keyof Profile) {
     setMessage("");
@@ -108,13 +119,13 @@ export function ProfileForm({ defaults }: { defaults: Profile }) {
         </label>
         <label>Address
           <textarea name="address" autoComplete="street-address" value={draft.address} onChange={e => edit("address", e.target.value)}
-            maxLength={300} rows={1} {...formFieldProps(fields, "address", "account")} />
+            maxLength={300} rows={2} {...formFieldProps(fields, "address", "account")} />
           <FormFieldError errors={fields} field="address" prefix="account" />
         </label>
       </fieldset>
       <div className="profile-email">
         <LockKeyhole size={18} aria-hidden="true" />
-        <div><strong>{saved.email || "No sign-in email on file"}</strong><small>Contact Front Desk to change your email.</small></div>
+        <div><strong>{saved.email || "No sign-in email on file"}</strong><small><Link href="/account/help#front-desk" onNavigate={onContact}>Contact Front Desk to change your email.</Link></small></div>
       </div>
       {error && <p className="booking-error" role="alert">{error}</p>}
       <div className="profile-actions">
@@ -135,10 +146,12 @@ export function ProfileForm({ defaults }: { defaults: Profile }) {
 
 export function PasswordForm({ guestPage = false }: { guestPage?: boolean }) {
   const [message, setMessage] = useState("");
+  const [dirty, setDirty] = useState(false);
   const [error, setError] = useState("");
   const [fields, setFields] = useState<FormFieldErrors>({});
   const [loading, setLoading] = useState(false);
 
+  useAccountEdits(dirty, loading);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (loading) return;
@@ -172,6 +185,7 @@ export function PasswordForm({ guestPage = false }: { guestPage?: boolean }) {
         return;
       }
       form.reset();
+      setDirty(false);
       setMessage("Password changed. Sign in again to continue.");
       await signOut({ callbackUrl: "/login?reason=password-changed" });
     } catch {
@@ -181,7 +195,10 @@ export function PasswordForm({ guestPage = false }: { guestPage?: boolean }) {
     }
   }
   return (
-    <form className="account-form" onChange={() => { setFields({}); setError(""); }} onSubmit={submit}>
+    <form className="account-form" aria-busy={loading} onChange={event => {
+      setDirty(Array.from(event.currentTarget.querySelectorAll("input")).some(input => input.value.length > 0));
+      setFields({}); setError("");
+    }} onSubmit={submit}>
       {guestPage && <p className="guest-password-note">You’ll sign in again after changing your password.</p>}
       <div className="account-form-grid single">
         <PasswordField name="currentPassword" fields={fields} prefix="account" guestPage={guestPage} />

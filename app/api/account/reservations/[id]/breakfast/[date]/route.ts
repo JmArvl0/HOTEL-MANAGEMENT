@@ -21,7 +21,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const png = await breakfastPassPng({
       code: day.pass_code, date: breakfastDayLabel(date), venue: booking.snapshot.venue,
       hours: `${displayTime(booking.snapshot.start)} – ${displayTime(booking.snapshot.end)} · hotel time`,
-      room: booking.stay.room_number ? `Room ${booking.stay.room_number}` : "Room to be assigned",
+      room: ["checked_in", "checked_out"].includes(booking.stay.status) && booking.stay.room_number
+        ? `Room ${booking.stay.room_number}` : "Room to be assigned",
       reference: booking.stay.confirmation_number ?? booking.stay.id, allowance: day.allowance,
     });
     return new Response(new Uint8Array(png), { headers: { "Content-Type": "image/png", "Content-Disposition": `attachment; filename="haven-breakfast-${date}.png"`, "Cache-Control": "private, no-store" } });

@@ -79,7 +79,9 @@ describe("Manage reservation", () => {
   });
   it.each(["confirmed", "checked_in"])("opens the service sheet for the displayed %s stay", async status => {
     stubFetch();
-    render(<ReservationDetailView data={{ ...data, status }} />);
+    render(<ReservationDetailView data={{ ...data, status, currentOrUpcoming: true }} />);
+    expect(screen.getByRole("link", { name: "Stay guide & directions" }).getAttribute("href"))
+      .toBe("/account/stay-guide?reservation=rsv-1");
     await screen.findByText("Digital Express Pass");
     fireEvent.click(screen.getByRole("tab", { name: "Charges & payments" }));
     expect(screen.getByRole("link", { name: "Submit a guest request" }).getAttribute("href"))
@@ -88,6 +90,7 @@ describe("Manage reservation", () => {
 
   it("offers only the selected stay's request history after checkout", () => {
     render(<ReservationDetailView data={{ ...data, status: "checked_out" }} />);
+    expect(screen.getByRole("link", { name: "Stay guide & directions" }).getAttribute("href")).toBe("/account/stay-guide");
     fireEvent.click(screen.getByRole("tab", { name: "Charges & payments" }));
     expect(screen.getByRole("link", { name: "View guest requests" }).getAttribute("href"))
       .toBe("/account/requests?reservation=rsv-1");
