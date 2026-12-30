@@ -1,4 +1,4 @@
-/* Hotel Operations · day close, fee directory and identity review. */
+/* Hotel Operations · fee directory and identity review. */
 .oc-section, .oc-dialog {
   --oc-paper: var(--st-bg-surface, #fff);
   --oc-soft: var(--st-bg-surface-subtle, #f2f5fa);
@@ -24,15 +24,15 @@ html:not(.theme-light) :is(.oc-section, .oc-dialog) {
   color: var(--oc-ink); font-size: 15px; line-height: 1.48; container: oc / inline-size;
   overflow-wrap: anywhere; width: 100%;
 }
-.oc-section :is(h2,h3,h4,p,ul,dl), .oc-dialog :is(.oc-stack,.oc-report-content) :is(h3,h4,p,ul,dl) { margin: 0; }
+.oc-section :is(h2,h3,h4,p,ul,dl), .oc-dialog .oc-stack :is(h3,h4,p,ul,dl) { margin: 0; }
 .oc-section h2 { font-size: 20px; letter-spacing: -.035em; }
-.oc-section h3, .oc-report-content h3 { font-size: 17px; letter-spacing: -.018em; }
-.oc-section h4, .oc-report-content h4 { font-size: 15px; margin-top: 20px; }
+.oc-section h3 { font-size: 17px; letter-spacing: -.018em; }
+.oc-section h4 { font-size: 15px; margin-top: 20px; }
 .oc-section :is(h2,h3,h4,strong,b), .oc-dialog .oc-stack strong { color: inherit; font-weight: 650; }
-.oc-section small, .oc-dialog .oc-stack small, .oc-report-content small, .oc-subtle {
+.oc-section small, .oc-dialog .oc-stack small, .oc-subtle {
   color: var(--oc-muted); display: block; font-size: 14px; line-height: 1.45; font-weight: 460;
 }
-.oc-dialog .oc-stack small, .oc-report-content small, .oc-dialog .oc-subtle { font-size: 15px; }
+.oc-dialog .oc-stack small, .oc-dialog .oc-subtle { font-size: 15px; }
 .oc-section .oc-card {
   min-width: 0; padding: clamp(15px, 2cqi, 22px); border: 1px solid var(--oc-line);
   background: var(--oc-paper); border-radius: 16px; box-shadow: 0 2px 4px #121f3206;
@@ -66,29 +66,17 @@ html:not(.theme-light) :is(.oc-section, .oc-dialog) {
   padding: 13px 15px; border-radius: 11px; line-height: 1.5; color: var(--oc-blue); background: var(--oc-tint);
 }
 :is(.oc-section,.oc-dialog) [role=alert]:not(.modal-discard *) { color: var(--oc-red); background: color-mix(in srgb, var(--oc-red) 9%, var(--oc-paper)); }
-.oc-section .oc-tag, .oc-icon, .oc-section .ops-close-status, .oc-report-content .ops-close-status {
+.oc-section .oc-tag {
   display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 630;
   padding: 5px 9px; border-radius: 8px; border: 0; color: var(--oc-blue);
   background: color-mix(in srgb, currentColor 9%, var(--oc-paper)); line-height: 1.35;
 }
-.oc-icon { width: 38px; height: 38px; display: grid; place-items: center; padding: 0; border-radius: 11px; }
-.oc-section [data-tone=amber], .oc-report-content [data-tone=amber] { color: var(--oc-amber); }
+.oc-section [data-tone=amber] { color: var(--oc-amber); }
 .oc-section [data-tone=neutral] { color: var(--oc-muted); }
-.oc-section [data-tone=green], :is(.oc-section,.oc-report-content) .ops-close-status[data-blocked=false], .oc-report-content [data-tone=green] { color: var(--oc-green); }
-:is(.oc-section,.oc-report-content) .ops-close-status[data-blocked=true] { color: var(--oc-red); }
+.oc-section [data-tone=green] { color: var(--oc-green); }
 .oc-section .oc-note[data-tone=green] { background: color-mix(in srgb, var(--oc-green) 9%, var(--oc-paper)); }
 .oc-candidates, .oc-lines { list-style: none; margin: 0; padding: 0; }
 .oc-lines > li + li, .oc-section .oc-lines > .oc-row { border-top: 1px solid var(--oc-line); }
-.oc-line { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 12px; padding: 15px 0; }
-.oc-line:last-child { padding-bottom: 2px; }
-.oc-section .oc-carry, .oc-report-content .oc-carry { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--oc-line); }
-.oc-carry h4, .oc-report-content .oc-carry h4 { margin: 0; }
-.oc-audit-grid { display: grid; align-items: start; gap: 16px; grid-template-columns: minmax(0, 1.45fr) minmax(0,1fr); }
-.oc-audit-grid > :only-child { grid-column: 1/-1; }
-.oc-signoff > .oc-row { padding-bottom: 14px; }
-.oc-signoff .oc-primary { width: 100%; min-height: 44px; }
-.oc-signoff p { margin-top: 14px; }
-.oc-signoff .oc-check { margin-block: 17px; }
 .oc-check, .oc-dialog .oc-check { align-items: flex-start; line-height: 1.5; font-weight: 500; cursor: pointer; }
 .oc-check input[type=checkbox] { flex: none; width: 19px; height: 19px; margin: 2px 0; accent-color: #2053ac; cursor: pointer; }
 .oc-details { border-top: 1px solid var(--oc-line); padding: 0; }
@@ -96,20 +84,12 @@ html:not(.theme-light) :is(.oc-section, .oc-dialog) {
 .oc-details summary { font-weight: 610; line-height: 1.5; padding: 14px 0; color: var(--oc-ink); }
 .oc-details summary:hover { color: var(--oc-blue); }
 :is(.oc-section,.oc-dialog) .oc-details > :not(summary) { margin: 0 0 14px; }
-.oc-metrics > div, .oc-details .oc-lines > li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; }
-.oc-metrics dt { color: var(--oc-muted); }
-.oc-metrics dd { margin: 0; text-align: right; font-weight: 620; font-variant-numeric: tabular-nums; }
-.oc-report-content { overflow-wrap: anywhere; }
-.oc-report-content > .oc-details:first-of-type { margin-top: 20px; }
-.oc-section .oc-history, .oc-section .oc-fee {
+.oc-section .oc-fee {
   display: grid; grid-template-columns: auto 1fr minmax(155px,.45fr) auto; gap: 12px; text-align: left;
   font: inherit; color: inherit; border: 0; width: 100%; background: none;
   align-items: center; padding: 15px 5px; border-radius: 9px; font-variant-numeric: tabular-nums;
 }
-.oc-section .oc-history:hover, .oc-section .oc-fee:hover { color: var(--oc-blue); background: var(--oc-tint); }
-.oc-history > span:last-child { display: flex; gap: 7px; font-weight: 600; align-items: center; }
-.oc-section .oc-history, .oc-section .oc-history > span { min-width: 0; }
-.oc-dialog .oc-download { position: relative; }
+.oc-section .oc-fee:hover { color: var(--oc-blue); background: var(--oc-tint); }
 .oc-section .oc-fields { display: grid; grid-template-columns: minmax(0,1fr) minmax(98px,.36fr); gap: 14px; }
 .oc-fields label { display: grid; gap: 6px; min-width: 0; font-weight: 600; }
 .oc-charge .oc-fields :is(input,select) {
@@ -149,19 +129,11 @@ html:not(.theme-light) :is(.oc-section, .oc-dialog) {
   .oc-candidate > div:first-child, .oc-candidate > .oc-actions { grid-column: 1/-1; }
   .oc-candidate > div:first-child { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
   .oc-evidence { margin-top: 0; }
-  .oc-line { grid-template-columns: auto minmax(0,1fr); }
-  .oc-line button { grid-column: 2; justify-self: start; }
 }
-@container oc (max-width: 785px) {
-  .oc-audit-grid { grid-template-columns: minmax(0,1fr); }
-  .oc-section .oc-history { grid-template-columns: auto minmax(0,1fr) auto; }
-  .oc-history > span:last-child { grid-column: 2/-1; }
-}
+
 @container oc (max-width: 600px) {
   .oc-section .oc-button { min-height: 44px; padding: 8px 10px; }
   .oc-section .oc-card { padding: 14px; }
-  .oc-section .oc-history { grid-template-columns: auto minmax(0,1fr); }
-  .oc-history > span:nth-child(3) { grid-column: 2; }
   .oc-tools > :is([role=group],.haven-search-input) { width: 100%; }
   .oc-section .oc-fee { grid-template-columns: 1fr auto auto; gap: 6px 8px; padding-inline: 0; }
   .oc-fee .oc-tag { grid-row: 2; grid-column: 1/-1; }
@@ -183,21 +155,4 @@ html:not(.theme-light) :is(.oc-section, .oc-dialog) {
   .oc-dialog .oc-choice > strong { grid-column: 1/-1; }
   .oc-dialog .oc-choice button { padding: 9px; }
   .oc-dialog .oc-choices { gap: 19px; }
-  .oc-dialog .oc-line { grid-template-columns: auto minmax(0,1fr); }
-}
-@media print {
-  .oc-audit :is(button,.oc-check,.oc-signoff>.oc-subtle,.oc-actions), .ops-hub:has(.oc-audit) > :not(.oc-section) { display: none !important; }
-  .oc-audit .oc-audit-grid { display: block; }
-  .oc-audit .oc-card { box-shadow: none; border: 0; padding: 10px 0; }
-  .oc-audit .oc-details::details-content, .oc-report .oc-details::details-content { content-visibility: visible; }
-  html:has(.oc-report), body:has(.oc-report) { overflow: visible !important; height: auto !important; }
-  body:has(.oc-report) > :not(.haven-modal-portal:has(.oc-report)), .haven-modal-portal:has(.oc-report) :is(.dialog-backdrop,.modal-close,.modal-footer) { display: none !important; }
-  .haven-modal-portal:has(.oc-report), .haven-modal-portal .oc-report, .oc-report :is(.modal-content,.modal-header,.modal-body) {
-    position: static !important; display: block !important; width: auto !important; height: auto !important;
-    max-height: none !important; max-width: none !important; overflow: visible !important; padding: 0 !important;
-    box-shadow: none !important; border: 0 !important; transform: none !important; animation: none !important;
-  }
-  .oc-report *, .oc-audit * { color: #13243a !important; background: #fff !important; }
-  .oc-report :is(.oc-metrics > div,li), .oc-audit :is(.oc-metrics > div,li) { break-inside: avoid; }
-  .oc-report .modal-header { margin-bottom: 18px; }
 }

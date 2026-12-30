@@ -3,7 +3,7 @@
 // The server quote decides the normal time, the fee, who may approve and whether the room is free.
 // This form only shows it, records the guest's answer, and sends the choice back to be checked again.
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, BedDouble, History } from "lucide-react";
 import { Modal, ModalCloseButton } from "@/components/ui/Modal";
 import { ModalNote, ModalRows, ModalTiles } from "@/components/ui/modal-parts";
 import { userMessage } from "@/lib/errors";
@@ -136,9 +136,9 @@ export default function StayTimeDialog({ reservation, kind, onClose, onDone }: {
   const fees = waiving ? rest : total;
   const review = reviewing && usable;
   const when = early ? "check-in" : "checkout";
-  return <Modal isOpen onClose={onClose} title={title}
+  return <Modal isOpen onClose={onClose} title={review ? "Review · " + title : title}
     description={[reservation.guest_name, reservation.confirmation_number, !early && "Same day only"].filter(Boolean).join(" · ")}
-    className="stay-time-dialog" unsaved={step !== "entry"} closeOnEscape={!busy} closeOnOverlayClick={false} showCloseButton={!busy}
+    className="staff-task-dialog stay-time-dialog" unsaved={step !== "entry"} closeOnEscape={!busy} closeOnOverlayClick={false} showCloseButton={!busy}
     footer={<div className="st-time-actions">
       {review
         ? <button className="btn btn-soft" type="button" onClick={() => setStep("edit")} disabled={busy}>Edit</button>
@@ -152,7 +152,7 @@ export default function StayTimeDialog({ reservation, kind, onClose, onDone }: {
       {!base && !error && <p role="status">Checking hotel times…</p>}
       {base && <>
         <div className="st-time-who">
-          <strong>{formatStayDate(base.date)} · {base.roomNumber ? `Room ${base.roomNumber}` : "Room not assigned"}</strong>
+          <strong><BedDouble size={17} aria-hidden/>{formatStayDate(base.date)} · {base.roomNumber ? `Room ${base.roomNumber}` : "Room not assigned"}</strong>
           {!review && <span>Front Desk limit · <b>{base.frontDeskMinutes
             ? `${early ? "From" : "Until"} ${limitClock(kind, base.standardTime, base.frontDeskMinutes)}`
             : "Manager review required"}</b></span>}
@@ -201,10 +201,15 @@ export default function StayTimeDialog({ reservation, kind, onClose, onDone }: {
           </>}
           <label className="modal-field">Reason<textarea rows={2} value={reason} onChange={event => setReason(event.target.value)} placeholder="At least 3 characters" minLength={3} maxLength={500} disabled={busy} required /></label>
         </>)}
-        {!review && base.history.length > 0 && <details className="modal-more"><summary>Earlier requests ({base.history.length})</summary>
+        {!review && base.history.length > 0 && <details className="modal-more"><summary><History size={16} aria-hidden/>Earlier requests ({base.history.length})</summary>
           <ul className="st-time-history">{base.history.map(item => <li key={item.id}>
-            <b>{formatHotelDateTime(item.requestedFor)}</b> · {statusLabel[item.status]}{item.decidedRole ? ` by ${stayTimeRole(item.decidedRole)}` : ""}
-            {item.status !== "declined" && ` · ${feeOutcomeLabel[item.feeOutcome]}`}{item.feeAmount > 0 && ` (${pesoExact(item.feeAmount)}${Number(item.waivedAmount) > 0 ? `, ${pesoExact(item.waivedAmount)} waived` : ""}${item.feeHeld ? ", waiting for a Manager" : item.charged ? ", on the bill" : ""})`}
+            <div><b>{formatHotelDateTime(item.requestedFor)}</b>
+              <strong>{statusLabel[item.status]}{item.decidedRole && " by " + stayTimeRole(item.decidedRole)}</strong></div>
+            {item.status !== "declined" && <span>{feeOutcomeLabel[item.feeOutcome]}</span>}
+            {item.feeAmount > 0 && <span>{pesoExact(item.feeAmount)}
+              {item.waivedAmount > 0 && " · " + pesoExact(item.waivedAmount) + " waived"}
+              {item.feeHeld ? " · Fee on hold for Manager" : item.charged ? " · On bill" : ""}
+            </span>}
           </li>)}</ul></details>}
       </>}
       {error && !quote && <button type="button" className="btn btn-soft" onClick={() => { setError(""); setVersion(value => value + 1); }}>Try again</button>}

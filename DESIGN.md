@@ -8,6 +8,23 @@ This doc and `app/ui-primitives.css` are the current system.
 a check for clean rooms, and a calendar for arrivals and booking. Pair status
 icons with text so staff can read the state without relying on color.
 
+**Past checkout & fees.** Open the compact alert into Desk, with a searchable
+queue beside the selected stay or fee. Clock compares elapsed time on one
+scale. Keep selection and search across switches. On narrow screens open the
+selected item in a sheet. Show arrival impact, the current fee, any hold and
+the remaining guest charge before asking for confirmation.
+
+**Room issues.** Compare shows the recorded occupancy beside the observation.
+Floors groups the same issues by actual floor. Keep the activity trail with
+the issue, including the report and investigation times when available.
+Distinguish resolving a discrepancy from updating its linked follow-up.
+
+**Day close.** Brief separates blocking checks from work that carries forward.
+The interactive net receipts chart links to saved closes. Keep the current
+operating day distinct from a selected historical date. Use Steps for required
+checks, reconciliation, carry-forward work and sign-off. Keep closed records
+and Finance exports behind their existing permissions.
+
 **Concierge, staff AI and search.** Guest Timeline pairs each time with an action.
 Keep Services, Requests and Rides beside the composer for eligible stays. Use the
 same detail and review dialogs on desktop and in the full-screen phone panel.

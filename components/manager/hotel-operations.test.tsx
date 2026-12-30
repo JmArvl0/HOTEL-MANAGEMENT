@@ -138,7 +138,7 @@ describe("hotel operation screens",()=>{
  });
  it("never gives Front Desk a financial close button or financial totals",async()=>{
   vi.stubGlobal("fetch",vi.fn().mockResolvedValue({ok:true,json:async()=>({data:{active:true,businessDate:"2026-11-03",version:1,blockers:[],warnings:[],metrics:null,recentCloses:[]}})}));
-  render(<NightAuditPanel role="front_desk" />);await waitFor(()=>expect(screen.getByText(/2026-11-03/)).toBeTruthy());
+  render(<NightAuditPanel role="front_desk" />);await screen.findByText("Operating day Nov 3, 2026");
   expect(screen.queryByRole("button",{name:"Close operating day"})).toBeNull();expect(screen.queryByText("Net receipts")).toBeNull();
  });
  it("explains a close blocker in plain words and opens the booking that causes it",async()=>{
@@ -146,21 +146,34 @@ describe("hotel operation screens",()=>{
   vi.stubGlobal("fetch",vi.fn().mockResolvedValue(Response.json({data:assessment})));
   const onReservation=vi.fn();
   render(<NightAuditPanel role="manager" onReservation={onReservation} />);
+  fireEvent.click(await screen.findByRole("button",{name:/Departure still open/}));
   await screen.findByText(/A guest due to leave is still checked in. Front Desk checks the guest out/);
-  expect(screen.getByText("new server check")).toBeTruthy();
-  expect(screen.getByText(/closed drawer still needs variance review/)).toBeTruthy();
-  expect(screen.queryByText(/Ask the Owner to assign you/)).toBeNull();
-  expect(screen.getByRole<HTMLButtonElement>("button",{name:"Close operating day"}).disabled).toBe(true);
   fireEvent.click(screen.getByRole("button",{name:"Open booking stay-1"}));
   expect(onReservation).toHaveBeenCalledWith("stay-1");
+  expect(screen.getByText("new server check")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button",{name:/Drawer review pending/}));
+  expect(screen.getByText(/closed drawer still needs variance review/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button",{name:"Back"}));
+  expect(screen.queryByText(/Ask the Owner to assign you/)).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"Review checklist"}));
+  fireEvent.click(screen.getByRole("button",{name:"Sign-off"}));
+  expect(screen.getByRole<HTMLButtonElement>("button",{name:"Close operating day"}).disabled).toBe(true);
  });
 it("lists the room charges a close will post and reports how many were posted",async()=>{
   const assessment={active:true,canManage:true,businessDate:"2027-01-05",version:1,blockers:[],warnings:[],metrics:{roomAccrual:2732},recentCloses:[],
    roomCharges:[{reservationId:"a",guest:"Ana Reyes",room:"508",roomType:"Deluxe King",amount:1232},{reservationId:"b",guest:"Ben Cruz",room:"509",roomType:"Garden Twin",amount:1500}]};
   const request=vi.fn(async(url:string)=>Response.json({data:url.endsWith("/close")?{business_date:"2027-01-05",snapshot:{bookedNights:2}}:assessment}));
   vi.stubGlobal("fetch",request);render(<NightAuditPanel role="manager" />);
+  fireEvent.click(await screen.findByRole("button",{name:/Room charges/}));
   expect(await screen.findByText(/Room charges for this close · 2 rooms · ₱2,732/)).toBeTruthy();
   expect(screen.getByText("Room 508")).toBeTruthy();expect(screen.getByText("Ana Reyes · Deluxe King")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button",{name:"Done"}));
+  fireEvent.click(screen.getByRole("button",{name:"Review and close"}));
+  fireEvent.click(screen.getByRole("button",{name:"Next · Reconcile"}));
+  expect(screen.getByText("Hotel receipts")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button",{name:"Next · Carry forward"}));
+  expect(screen.getByText(/No pending checks/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button",{name:"Next · Sign-off"}));
   fireEvent.click(screen.getByRole("checkbox",{name:/I reviewed the assessment/}));
   fireEvent.click(screen.getByRole("button",{name:"Close operating day"}));
   fireEvent.click(await screen.findByRole("button",{name:"Close Jan 5, 2027"}));
@@ -175,10 +188,13 @@ it("lists the room charges a close will post and reports how many were posted",a
    .mockResolvedValueOnce(Response.json({data:{...assessment,canManage:true}}));
   vi.stubGlobal("fetch",request);
   render(<NightAuditPanel role="manager" />);
-  await screen.findByText(`Operating day ${assessment.businessDate}`);
+  await screen.findByText("Operating day Nov 3, 2026");
   expect(screen.queryByRole("button",{name:"Close operating day"})).toBeNull();
+  expect(screen.queryByRole("button",{name:"Review and close"})).toBeNull();
   expect(screen.getByText(/Ask the Owner to assign you/)).toBeTruthy();
   fireEvent.click(screen.getByRole("button",{name:"Refresh night audit"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Review and close"}));
+  fireEvent.click(screen.getByRole("button",{name:"Sign-off"}));
   const close=await screen.findByRole<HTMLButtonElement>("button",{name:"Close operating day"});
   expect(close.disabled).toBe(true);
   fireEvent.click(screen.getByRole("checkbox",{name:/I reviewed the assessment/}));

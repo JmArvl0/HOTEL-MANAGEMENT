@@ -1,0 +1,181 @@
+/* Hotel Operations lives inside a resizable staff shell. Dialogs portal outside it. */
+.na-app,.na-dialog {
+  --na-surface:var(--modal-paper,var(--st-bg-surface,#fff));
+  --na-text:var(--modal-ink,var(--st-text-primary,#142e2c));
+  --na-muted:var(--modal-muted,var(--st-text-secondary,#536763));
+  --na-border:var(--modal-line,var(--st-border-color,#d9e2df));
+  --na-forest:#104b45; --na-accent:#16665a; --na-amber:#8b4b0c; --na-error:#a63326;
+  --na-pale:color-mix(in srgb,var(--na-accent) 9%,var(--na-surface));
+  --na-soft:color-mix(in srgb,var(--na-accent) 5%,var(--na-surface));
+  --na-gap:clamp(14px,1.7cqi,20px);
+  --na-pad:clamp(16px,2cqi,24px);
+  font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
+}
+html:not(.theme-light) :is(.na-app,.na-dialog) {
+  --na-accent:#86e0cc; --na-amber:#ffcc8c; --na-error:#ffaba7;
+}
+.na-app { container:day-close / inline-size; color:var(--na-text); font-size:14px; line-height:1.5; }
+.na-app,.na-stack,.na-checks,.na-sign,.na-guide {
+  display:grid; grid-template-columns:minmax(0,1fr); align-content:start; gap:var(--na-gap); min-width:0;
+}
+.na-app .na-grid {display:grid;grid-template-columns:minmax(0,1.55fr) minmax(350px,1fr);align-items:start;gap:var(--na-gap)}
+.na-app .na-card {min-width:0;background:var(--na-surface);border:1px solid var(--na-border);border-radius:18px;box-shadow:0 2px 3px #17373105}
+.na-box {padding:var(--na-pad)}
+.na-app h3,.na-dialog .na-stack h3 {margin:0;font:670 19px/1.3 var(--font-display,Georgia,serif);letter-spacing:-.016em;color:inherit}
+.na-app :is(h2,h3,h4,p,ul,dl,dd),.na-dialog :is(.na-history,.na-charges,.na-lines,.na-note p,.na-reportline p) {margin:0}
+:is(.na-app,.na-dialog) :is(.na-day,.na-card,.na-stack,.na-charges,.na-history) small,.na-status,.na-sub,.na-reportline p {
+  color:var(--na-muted);font-size:13px;font-weight:480;line-height:1.45;display:block;
+}
+.na-app :is(b,strong),.na-dialog :is(.na-charges,.na-history) :is(b,strong){font-weight:650}
+.na-actions,.na-between,.na-button,.na-day,.na-day h2,.na-status,.na-link,.na-kicker,.na-note,.na-clear,.na-notice,.na-route button,.na-history button,.na-lines>div,.na-charges li {
+  display:flex;align-items:center;gap:10px;min-width:0;
+}
+.na-actions,.na-between,.na-day,.na-charges li {flex-wrap:wrap}
+.na-between {justify-content:space-between}
+:is(.na-app,.na-dialog) svg {flex:none;display:block}
+.na-app .na-day h2 {font:650 16px/1.4 var(--font-sans,Inter,sans-serif);letter-spacing:-.02em;color:inherit}
+.na-app .na-day small {padding-inline-start:12px;border-inline-start:1px solid var(--na-border)}
+.na-app button,.na-dialog .na-history button,.na-dialog .na-button {
+  min-width:0;padding:0;font:inherit;color:inherit;background:transparent;border:0;cursor:pointer;white-space:normal;
+  transition:background-color .16s ease-out,border-color .16s ease-out,color .16s ease-out;
+}
+:is(.na-app,.na-dialog) button:focus-visible,.na-sign input:focus-visible {outline:3px solid var(--na-accent);outline-offset:2px}
+.na-app button:disabled {opacity:.55;cursor:not-allowed}
+.na-actions {gap:8px}
+.na-app .na-button,.na-dialog .na-button {
+  border:1px solid var(--na-border);border-radius:10px;color:var(--na-text);background:var(--na-surface);
+  font-size:14px;line-height:1.4;font-weight:590;min-height:40px;padding:8px 14px;gap:7px;justify-content:center;
+}
+.na-app .na-button:hover,.na-dialog .na-button:hover {border-color:var(--na-accent);background:var(--na-soft)}
+.na-app .na-button.na-primary {color:white;background:var(--na-forest);border-color:transparent}
+.na-app .na-primary:hover:not(:disabled) {background:#0b3935}
+html:not(.theme-light) .na-app .na-button.na-primary {background:#156b60;border-color:#5ab7a4}
+.na-hero,.na-guide {background:var(--na-forest);color:#fff;padding:clamp(19px,2.5cqi,28px)}
+.na-hero {display:flex;align-items:center;justify-content:space-between;gap:12px;border-radius:17px 17px 0 0;min-height:154px}
+.na-hero .na-art {width:36%;max-width:245px;align-self:flex-end;flex-shrink:1}
+.na-app .na-hero h3,.na-app h3.na-step-title {font-size:clamp(24px,2.85cqi,34px);font-weight:610;line-height:1.16;letter-spacing:-.024em;margin:10px 0 7px}
+.na-app h3.na-step-title {font-size:clamp(22px,2.55cqi,29px);margin-bottom:0}
+.na-app .na-hero p,.na-guide p {color:#e2f1ed}
+.na-kicker {color:var(--na-accent);font-weight:640;font-size:13px;gap:7px}
+.na-hero .na-kicker {color:#ffe1ad}
+.na-checks {gap:0}
+.na-app .na-check {display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:12px;width:100%;padding:16px 8px;text-align:left;border-radius:10px}
+.na-check+.na-check {position:relative}
+.na-check+.na-check::before {content:"";position:absolute;inset:0 0 auto;border-top:1px solid var(--na-border)}
+.na-checks .na-check:first-child {margin-top:-8px}
+.na-checks .na-check:last-child {margin-bottom:-8px}
+.na-between+.na-checks {margin-top:15px}
+.na-icon {display:grid;place-items:center;width:39px;height:39px;border-radius:12px;color:var(--na-accent);background:var(--na-pale)}
+.na-check[data-required=true] .na-icon {color:var(--na-amber);background:color-mix(in srgb,var(--na-amber) 12%,var(--na-surface))}
+.na-check b {display:block;font-size:15px}
+.na-check small {margin-top:2px}
+.na-check>svg:last-child,.na-history svg:last-child,.na-target {color:var(--na-accent)}
+.na-target {font-size:13px;font-weight:580}
+.na-target+svg {margin-inline-start:-7px}
+.na-app :is(.na-check,.na-link,.na-route button,.na-chart button):hover,.na-dialog .na-history button:hover {background:var(--na-soft)}
+.na-clear,.na-notice,.na-note {padding:13px 15px;border-radius:11px;background:var(--na-pale);color:var(--na-accent);font-weight:540}
+.na-note {background:var(--na-soft);color:var(--na-text);font-weight:460;align-items:flex-start;line-height:1.5}
+.na-note svg {margin-top:2px;color:var(--na-accent)}
+.na-app .na-error {background:color-mix(in srgb,var(--na-error) 10%,var(--na-surface));color:var(--na-error)}
+.na-app .na-link {width:100%;min-height:50px;text-align:left;border-top:1px solid var(--na-border);padding:10px 2px;font-weight:590;color:var(--na-accent)}
+.na-link b {margin-inline-start:auto;text-align:right;font-size:13px}
+.na-link svg:last-child {margin-inline-start:auto}
+.na-link b+svg:last-child {margin-inline-start:0}
+.na-sign {margin-top:10px;gap:14px}
+.na-sign label {display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.na-sign input {flex:none;width:19px;height:19px;accent-color:var(--na-accent);margin:1px 0 0}
+.na-sign .na-note {font-size:13px;color:var(--na-muted)}
+.na-app .na-number {display:block;font-size:clamp(26px,3cqi,34px);letter-spacing:-.04em;font-weight:630;margin:6px 0 10px;line-height:1.3}
+.na-app .na-sub {margin-bottom:15px}
+.na-status {display:flex;gap:6px}
+.na-chart {display:flex;gap:2px;margin-bottom:14px}
+.na-chart button {
+  position:relative;flex:1;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;align-content:start;
+  padding:9px 1px 6px;border-radius:9px;font-size:12px;color:var(--na-muted);
+}
+.na-chart button span {position:relative;display:block;width:100%;height:80px}
+.na-chart i {position:absolute;display:block}
+.na-chart .na-bar {width:64%;max-width:52px;left:50%;transform:translateX(-50%);background:color-mix(in srgb,var(--na-accent) 72%,var(--na-surface));border-radius:5px 5px 0 0}
+.na-chart .na-bar[data-negative=true] {border-radius:0 0 5px 5px}
+.na-chart .na-baseline {border-bottom:1px solid var(--na-border);inset-inline:0}
+.na-chart button[aria-pressed=true] {background:var(--na-pale);color:var(--na-accent)}
+.na-chart button[aria-pressed=true] .na-bar {background:var(--na-accent)}
+.na-chart button[aria-pressed=true] b {text-decoration:underline;text-underline-offset:3px}
+.na-route {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:10px;border-bottom:1px solid var(--na-border)}
+.na-route button {padding:12px;gap:9px;border-radius:10px;text-align:left;min-height:60px;font-size:14px;font-weight:600}
+.na-route span {font-size:13px;display:grid;place-items:center;color:var(--na-accent);background:var(--na-pale);border-radius:10px;height:32px;width:32px;flex:none;font-weight:670}
+.na-route button[aria-current] {background:var(--na-pale);color:var(--na-accent)}
+.na-route button[aria-current] span {background:var(--na-forest);color:white}
+.na-stepfoot {border-top:1px solid var(--na-border);padding:15px var(--na-pad)}
+.na-guide {gap:14px;border-radius:14px}
+.na-guide .na-art {width:80%;max-width:245px;justify-self:center;margin:0 auto 6px}
+.na-app .na-guide h3 {font-size:22px}
+.na-app .na-guide .na-link {color:white;border-color:#63958b}
+.na-app .na-guide .na-link:hover {background:#246059}
+.na-app .na-guide .na-link:focus-visible {outline-color:white}
+.na-dialog .staff-task-actions {flex-wrap:wrap}
+.na-dialog .modal-body {overflow-wrap:anywhere}
+:is(.na-app,.na-dialog) .na-lines {margin:0}
+.na-lines>div,.na-charges li,.na-history li,.na-reportline {border-bottom:1px solid var(--na-border);padding:11px 0}
+.na-lines>div:last-child,.na-charges li:last-child,.na-history li,.na-reportline:last-child {border-bottom:none}
+.na-lines dt,.na-reportline p {color:var(--na-muted)}
+.na-lines dd,.na-charges b,.na-history button>span:nth-child(3) {margin:0 0 0 auto;text-align:right;font-weight:620}
+.na-lines>.na-total,.na-lines>.na-total dt {font-weight:660;color:var(--na-accent)}
+.na-dialog :is(.na-charges,.na-history) {list-style:none;padding:0}
+.na-history li {padding:0}
+.na-history li+li {border-top:1px solid var(--na-border)}
+.na-dialog .na-history button {width:100%;border-radius:9px;padding:14px 6px;text-align:left}
+.na-history small {margin-top:3px}
+@container day-close (max-width:870px) {
+  .na-app .na-grid {grid-template-columns:minmax(0,1fr)}
+  .na-guide .na-art {display:none}
+  .na-hero {min-height:auto}
+  .na-hero .na-art {max-width:190px}
+  .na-route button {padding:8px;gap:6px;font-size:13px}
+  .na-check {gap:9px}
+}
+@container day-close (max-width:650px) {
+  .na-app .na-day small {border:0;padding:0}
+  .na-day {gap:6px 12px}
+  .na-day h2 {font-size:15px}
+  .na-actions {gap:6px;width:100%}
+  .na-actions .na-button {font-size:13px;flex:auto;padding:8px 10px;gap:6px}
+  .na-actions button[aria-label="Refresh night audit"] span {display:none}
+  .na-app .na-check {grid-template-columns:auto minmax(0,1fr) auto;gap:9px;padding:14px 0}
+  .na-check .na-target {display:none}
+  .na-hero .na-art {width:27%;align-self:center}
+  .na-icon {width:34px;height:34px}
+  .na-route {grid-template-columns:repeat(2,minmax(0,1fr));padding:6px;gap:4px}
+  .na-route button {min-height:46px;padding:5px}
+  .na-route span {height:26px;width:26px;border-radius:7px}
+  .na-chart button span {height:62px}
+  .na-app .na-stepfoot>.na-button {width:100%}
+}
+@container day-close (max-width:370px) {
+  .na-hero .na-art,.na-actions .na-button:not([aria-label]) svg {display:none}
+  .na-app .na-link {flex-wrap:wrap}
+  .na-route button {font-size:12px}
+  .na-app .na-status {font-size:12px}
+  .na-chart button {font-size:11px}
+}
+@media(max-width:490px) {
+  .na-history button>svg:first-child {display:none}
+  .na-dialog .na-history button {font-size:14px;gap:8px;padding:12px 2px}
+  .na-dialog .na-stack {gap:14px}
+}
+@media(prefers-reduced-motion:reduce) {
+  .na-app button,.na-dialog .na-history button {transition:none}
+}
+@media print {
+  html:has(.na-report),body:has(.na-report) {overflow:visible!important;height:auto!important}
+  body:has(.na-report)>:not(.haven-modal-portal:has(.na-report)),.haven-modal-portal:has(.na-report) :is(.dialog-backdrop,.modal-close,.modal-footer) {display:none!important}
+  .haven-modal-portal:has(.na-report),.haven-modal-portal .na-report,.na-report :is(.modal-content,.modal-header,.modal-body) {
+    position:static!important;display:block!important;width:auto!important;height:auto!important;max-height:none!important;max-width:none!important;
+    overflow:visible!important;padding:0!important;box-shadow:none!important;border:0!important;transform:none!important;animation:none!important;
+  }
+  .na-report * {color:#142e2c!important;background:white!important}
+  .na-report .na-stack {display:block}
+  .na-report h3 {break-after:avoid;margin:16px 0 8px}
+  .na-report :is(.na-lines>div,li,.na-reportline) {break-inside:avoid;page-break-inside:avoid;padding:6px 0}
+  .na-report .modal-header {margin-bottom:18px}
+}

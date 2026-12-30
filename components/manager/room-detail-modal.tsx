@@ -132,7 +132,8 @@ export default function RoomDetailModal({ sheet, room, role, onClose, onViewRese
             {tab === "booking" && <BookingPanel detail={detail} onViewReservation={onViewReservation} shown={shown("booking")} onShowMore={() => setExpanded((state) => ({ ...state, booking: (state.booking ?? 6) + 9 }))} />}
             {tab === "housekeeping" && <HousekeepingPanel detail={detail} shown={shown("housekeeping")} onShowMore={() => setExpanded((state) => ({ ...state, housekeeping: (state.housekeeping ?? 6) + 9 }))} />}
             {tab === "maintenance" && <MaintenancePanel evidence={role==="maintenance" || role==="manager"} detail={detail} shown={shown("maintenance")} onShowMore={() => setExpanded((state) => ({ ...state, maintenance: (state.maintenance ?? 6) + 9 }))} />}
-            {role&&<RoomDiscrepancyReporter roomId={String(room.id)} roomNumber={String(room.number)} taskId={typeof room.sourceTaskId==="string"?room.sourceTaskId:undefined} role={role} />}
+            {role && <RoomDiscrepancyReporter roomId={String(info.id ?? room.id)} roomNumber={String(info.number ?? room.number)}
+              roomStatus={String(info.status ?? "")} taskId={typeof room.sourceTaskId === "string" ? room.sourceTaskId : undefined} role={role} />}
           </>
         )}
       </div>

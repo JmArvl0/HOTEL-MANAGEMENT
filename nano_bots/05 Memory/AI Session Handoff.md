@@ -1,5 +1,15 @@
 # AI Session Handoff
 
+## Past checkout, room issues and day close (2026-12-30)
+
+[[2026-12-30 - Checkout Room Issues and Day Close]] on `codex/checkout-issues-night-audit`
+from `7aaefabd`. Desk and Clock, Compare and Floors with the issue trail,
+and Day close Brief with receipts history and guided sign-off are implemented.
+Typecheck, scoped lint, 5,324 tests, build and offline Edge passed.
+Temporary previews and reviews removed. Authenticated live flows and physical
+devices remain unverified. This checkpoint precedes the requested merge
+and push to main. No database changes or deployment.
+
 ## Room QR and Express kiosk (2026-12-30)
 
 [[2026-12-30 - Room QR and Express Kiosk]] on `codex/qr-placards-express` from

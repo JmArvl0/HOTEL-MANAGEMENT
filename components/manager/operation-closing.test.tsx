@@ -33,7 +33,8 @@ it("retains financial details for supervisors and limits exports to the Owner wo
   vi.stubGlobal("fetch",vi.fn(async()=>reply(audit)));
   for (const role of ["manager","owner"] as const) {
     const view=render(<NightAuditPanel role={role}/>);
-    fireEvent.click(await screen.findByRole("button",{name:/View summary/}));
+    fireEvent.click(await screen.findByRole("button",{name:"Closed days"}));
+    fireEvent.click(within(screen.getByRole("dialog",{name:"Closed days"})).getByRole("button",{name:/Dec 27, 2026/}));
     const card=within(screen.getByRole("dialog",{name:"Saved close"}));
     expect(card.getByText("Refunds")).toBeTruthy();
     const control=card.queryByLabelText("Download closed day 2026-12-27");

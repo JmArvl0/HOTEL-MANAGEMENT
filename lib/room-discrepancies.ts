@@ -24,3 +24,13 @@ export type RoomDiscrepancy={
  handoverId:string;version:number;
 };
 export type RoomDiscrepancyList={assessedAt:string;items:RoomDiscrepancy[]};
+export type RoomDiscrepancyRooms = {
+  rooms: {
+    id: string;
+    number: string;
+    floor: number | null;
+    type: string | null;
+    status: string;
+    administratively_active: boolean;
+  }[];
+};

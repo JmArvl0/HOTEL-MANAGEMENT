@@ -1,6 +1,6 @@
 import {beforeEach,describe,expect,it,vi} from "vitest";
-const boundary=vi.hoisted(()=>({rpc:vi.fn()}));
-vi.mock("@/lib/supabase",()=>({supabase:{rpc:boundary.rpc}}));
+const boundary=vi.hoisted(()=>({rpc:vi.fn(),from:vi.fn()}));
+vi.mock("@/lib/supabase",()=>({supabase:boundary}));
 vi.mock("@/lib/auth",()=>({authOptions:{}}));
 vi.mock("next-auth",()=>({getServerSession:vi.fn()}));
 const{getServerSession}=await import("next-auth");
@@ -9,11 +9,40 @@ const staffClose=await import("@/app/api/staff/night-audit/close/route");
 const coverage=await import("@/app/api/owner/operating-day-coverage/route");
 const day=await import("@/app/api/staff/operational-date/route");
 const handover=await import("@/app/api/staff/handover/route");
+const issues=await import("@/app/api/staff/room-discrepancies/route");
 const quote=await import("@/app/api/front-desk/fees/quote/route");
 const {hotelRpc}=await import("@/lib/hotel-operations-route");
 const request=(body:unknown)=>new Request("http://haven.test/api/hotel",{method:"POST",body:JSON.stringify(body),headers:{"Content-Type":"application/json"}});
 beforeEach(()=>{vi.resetAllMocks();boundary.rpc.mockResolvedValue({data:{},error:null});});
 describe("hotel operation routes keep their server actor and role boundaries",()=>{
+ const queue = "http://haven.test/api/staff/room-discrepancies";
+ it.each(["housekeeping","maintenance","admin","guest"])("does not expose the issue directory to %s",async role=>{
+  vi.mocked(getServerSession).mockResolvedValue({user:{id:"actor",role}} as never);
+  expect((await issues.GET(new Request(queue+"?scope=rooms"))).status).toBe(403);
+  expect(boundary.from).not.toHaveBeenCalled();
+  expect(boundary.rpc).not.toHaveBeenCalled();
+ });
+ it.each(["manager","front_desk","owner"])("loads room locations only on request for %s",async role=>{
+  vi.mocked(getServerSession).mockResolvedValue({user:{id:"actor",role}} as never);
+  expect((await issues.GET(new Request(queue))).status).toBe(200);
+  expect(boundary.rpc).toHaveBeenCalledWith("hotel_room_discrepancy_list",{p_actor:"actor"});
+  expect(boundary.from).not.toHaveBeenCalled();
+  const room={id:"r1",number:"Villa A",floor:2,type:"Suite",status:"occupied",administratively_active:true};
+  const query={
+   select:vi.fn().mockReturnThis(),order:vi.fn().mockReturnThis(),
+   range:vi.fn().mockResolvedValueOnce({data:[room]}).mockResolvedValueOnce({data:[]}),
+  };
+  boundary.from.mockReturnValue(query);
+  const directory=await issues.GET(new Request(queue+"?scope=rooms"));
+  expect(await directory.json()).toEqual({data:{rooms:[room]}});
+  expect(boundary.from).toHaveBeenCalledWith("rooms");
+  expect(query.select).toHaveBeenCalledWith("id,number,floor,type,status,administratively_active");
+  expect(boundary.rpc).toHaveBeenCalledTimes(1);
+  query.range.mockResolvedValueOnce({error:{message:"Private database error"}});
+  const failed=await issues.GET(new Request(queue+"?scope=rooms"));
+  expect(failed.status).toBe(503);
+  expect(await failed.text()).not.toContain("Private database");
+ });
  it("uses a read-only compatibility result only when the requested RPC is missing",async()=>{
   const fallback=vi.fn(async()=>({rows:[{id:"reservation"}],total:1}));
   boundary.rpc.mockResolvedValueOnce({error:{code:"PGRST202",message:"Private schema detail"}});
