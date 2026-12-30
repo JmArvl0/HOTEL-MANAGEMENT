@@ -1,0 +1,174 @@
+/* Both entry points share the same room evidence, including portaled dialogs. */
+.ri-root {
+  --ri-muted:var(--si-muted); --ri-ink:var(--si-fg); --ri-line:var(--si-line);
+  --ri-paper:var(--si-paper); --ri-soft:var(--si-soft); --ri-alert:var(--si-red);
+  --ri-green:var(--si-green); --ri-amber:var(--si-amber);
+  container:room-issues / inline-size;
+  display:grid; grid-template-columns:minmax(0,1fr); min-width:0; gap:16px;
+}
+.ri-dialog {
+  --ri-muted:var(--modal-muted); --ri-ink:var(--modal-ink); --ri-line:var(--modal-line);
+  --ri-paper:var(--modal-paper); --ri-soft:var(--modal-soft); --ri-alert:var(--modal-bad);
+  --ri-green:var(--modal-ok); --ri-amber:var(--modal-warn);
+}
+.ri-root :is(button,svg),.ri-dialog svg {flex-shrink:0}
+.ri-heading,.ri-controls,.ri-tools,.ri-actions,.ri-meta,.ri-impact,.ri-pair,.ri-state,.ri-feedback,.ri-room,.ri-floor h3,
+.ri-item>span,.ri-evidence span,.ri-trail summary {
+  display:flex; align-items:center; gap:8px;
+}
+.ri-heading,.ri-controls,.ri-item>span {justify-content:space-between}
+.ri-heading,.ri-controls,.ri-actions,.ri-feedback {flex-wrap:wrap}
+.ri-root .ri-heading h2 {font-size:22px; font-weight:660; letter-spacing:-.035em}
+.ri-root .ri-filters button:focus-visible,.ri-root .ri-heading button:focus-visible {outline-offset:-3px}
+.ri-tools {min-width:0; margin-inline-start:auto}
+.ri-tools .haven-search-input {width:220px; margin:0; min-width:0}
+.ri-tools .haven-search-input input {font-size:14px}
+.ri-tools .ri-refresh {width:42px; padding:0}
+.ri-root .ri-tools .si-button,.ri-root .ri-actions button {display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:42px}
+.ri-root .si-button.primary {background:#104b45;border-color:#104b45;color:white}
+.ri-root .si-button.primary:hover:not(:disabled) {background:#0b3a35;border-color:#0b3a35}
+html:not(.theme-light) .ri-root .si-button.primary {background:var(--si-green); border-color:var(--si-green); color:#0e2b26}
+html:not(.theme-light) .ri-root .si-button.primary:hover:not(:disabled) {background:#9df2d9; border-color:#9df2d9}
+.ri-root .ri-filters button[aria-pressed=true] b {background:var(--ri-green); color:var(--si-paper)}
+.ri-panel {border-radius:17px; border:1px solid var(--ri-line); background:var(--ri-paper); min-width:0}
+.ri-split {display:grid; grid-template-columns:minmax(345px,38fr) minmax(0,62fr); gap:17px; align-items:start}
+.ri-list>.ri-heading {padding:17px; border-bottom:1px solid var(--ri-line)}
+.ri-list .ri-heading h3,.ri-floor h3 {font-size:16px; font-weight:650}
+.ri-scroll {max-height:clamp(360px,61vh,690px); overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; border-radius:0 0 16px 16px}
+.ri-root :is(.ri-item,.ri-tile) {
+  display:grid; text-align:left; position:relative; min-width:0; width:100%; color:var(--ri-ink); background:none;
+  font:inherit; line-height:1.4; gap:5px; border:0; transition:background-color .15s ease-out,border-color .15s ease-out;
+}
+.ri-root .ri-item {padding:14px 36px 14px 17px}
+.ri-root .ri-item+.ri-item {border-top:1px solid var(--ri-line)}
+.ri-root .ri-item:focus-visible {outline-offset:-3px}
+.ri-root .ri-item[aria-pressed=true] {background:color-mix(in srgb,var(--ri-green) 10%,var(--ri-paper)); box-shadow:inset 4px 0 0 var(--ri-green)}
+.ri-item>svg {position:absolute; right:12px; top:calc(50% - 8px); color:var(--ri-muted)}
+.ri-item strong,.ri-room {font-size:16px; font-weight:660; letter-spacing:-.02em}
+.ri-pair,.ri-time {font-weight:480; color:var(--ri-muted); font-size:13px; gap:5px}
+.ri-time {text-align:right}
+.ri-meta,.ri-dialog .ri-meta {color:var(--ri-muted); gap:6px; font-size:13px; line-height:1.5; overflow-wrap:anywhere; margin:0}
+.ri-meta b {text-transform:capitalize}
+.ri-root [data-state] {--ri-tone:var(--ri-alert)}
+.ri-root [data-state="investigating"] {--ri-tone:var(--ri-amber)}
+.ri-state {
+  font-size:12px; gap:5px; font-weight:630; padding:5px 8px; border-radius:8px; width:fit-content; white-space:nowrap;
+  color:var(--ri-tone); background:color-mix(in srgb,var(--ri-tone) 10%,var(--ri-paper));
+}
+.ri-current {padding:clamp(19px,2.3cqi,29px); display:grid; grid-template-columns:minmax(0,1fr); gap:19px}
+.ri-current .ri-heading h3 {font:610 30px/1.12 var(--font-display, Georgia, serif); letter-spacing:-.03em; margin:0 0 5px}
+.ri-current .ri-state {font-size:13px; padding:6px 11px}
+.ri-evidence {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; container:issue-evidence / inline-size}
+.ri-evidence>div {
+  --ri-tone:var(--ri-green);
+  display:grid; position:relative; gap:10px; border-radius:13px; color:var(--ri-tone);
+  background:color-mix(in srgb,var(--ri-tone) 9%,var(--ri-paper)); padding:19px 17px; overflow:hidden;
+}
+.ri-evidence>div+div {--ri-tone:var(--ri-amber)}
+.ri-evidence span {gap:6px; font-size:13px; font-weight:580}
+.ri-evidence strong {font:610 clamp(22px,3.95cqi,29px)/1.1 var(--font-display, Georgia, serif); letter-spacing:-.03em}
+.ri-sketch {--ri-fill:color-mix(in srgb,var(--ri-tone) 13%,var(--ri-paper)); display:block; width:100%; max-width:95px}
+.ri-evidence .ri-sketch {position:absolute; inset:auto 10px 12px auto; width:30%; opacity:.84}
+@container issue-evidence (max-width:560px) {
+  .ri-evidence .ri-sketch {width:23%; right:6px; bottom:12px}
+  .ri-evidence>div {padding:16px 12px}
+}
+@container issue-evidence (max-width:440px) {
+  .ri-evidence .ri-sketch {display:none}
+  .ri-evidence>div {padding:14px 10px}
+  .ri-evidence span {font-size:12px; gap:4px}
+  .ri-evidence strong {font-size:20px}
+}
+@container issue-evidence (max-width:290px) {
+  .ri-evidence span svg {display:none}
+  .ri-evidence strong {font-size:18px}
+}
+.ri-note {display:grid; gap:8px; overflow-wrap:anywhere}
+.ri-note p,.ri-dialog .ri-note p {font-size:16px; line-height:1.55; letter-spacing:-.01em; white-space:pre-line; margin:0}
+.ri-impact,.ri-dialog .ri-impact {
+  margin:0; padding:12px 14px; background:var(--ri-soft); color:var(--ri-muted); border:1px solid var(--ri-line); border-radius:10px;
+  font-size:13.5px; line-height:1.45;
+}
+.ri-actions {border-top:1px solid var(--ri-line); padding-top:16px; justify-content:flex-end}
+.ri-floors {display:grid; gap:12px}
+.ri-floor {display:grid; grid-template-columns:minmax(104px,12%) 1fr; gap:12px; padding:14px}
+.ri-floor h3 {justify-content:center; background:var(--ri-soft); color:var(--ri-green); padding:12px; border-radius:12px}
+.ri-tiles {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; min-width:0}
+.ri-root .ri-tile {grid-template-columns:70px 1fr auto; column-gap:13px; padding:14px; align-items:center; border-radius:12px; border:1px solid var(--ri-line)}
+.ri-root .ri-tile[aria-current=true] {border-color:var(--ri-green)}
+.ri-tile .ri-meta,.ri-tile .ri-pair {grid-column:2 / -1}
+.ri-art {display:grid; place-items:center; grid-row:span 3; align-self:stretch; border-radius:10px; color:var(--ri-tone); background:color-mix(in srgb,var(--ri-tone) 10%,var(--ri-paper))}
+.ri-room svg:first-child {display:none}
+.ri-root .ri-feedback {font-weight:520; padding:11px 14px; border-radius:10px; background:var(--ri-soft); overflow-wrap:anywhere}
+.ri-empty {display:grid; justify-items:center; text-align:center; padding:54px 14px; gap:12px}
+.ri-empty svg {color:var(--ri-green)}
+.ri-dialog .ri-form {gap:15px; overflow-wrap:anywhere}
+.ri-dialog .ri-form [role=alert] {color:var(--ri-alert)}
+.ri-snapshot {display:grid; grid-template-columns:repeat(auto-fit,minmax(112px,1fr)); gap:12px; margin:0}
+.ri-snapshot dt {font-size:13px; color:var(--ri-muted)}
+.ri-snapshot dd {margin:3px 0 0; font-size:15px; font-weight:620}
+.ri-trail {border-block:1px solid var(--ri-line)}
+.ri-trail summary {cursor:pointer; list-style:none; font-size:14px; font-weight:620; padding:12px 0}
+.ri-trail summary::-webkit-details-marker {display:none}
+.ri-trail summary>svg:last-child {margin-left:auto}
+.ri-trail[open] summary>svg:last-child {transform:rotate(90deg)}
+.ri-trail .modal-timeline {padding-bottom:12px}
+.ri-dialog .modal-chips {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px}
+.ri-dialog .modal-chips button {padding-inline:4px}
+.ri-report {justify-self:start; display:inline-flex; gap:7px; align-items:center}
+@media(hover:hover) {
+  .ri-root .ri-item:not([aria-pressed=true]):hover,.ri-root .ri-tile:hover {background:var(--ri-soft); border-color:var(--ri-green)}
+}
+@media(prefers-reduced-motion:reduce) {
+  .ri-root :is(.ri-item,.ri-tile) {transition:none}
+}
+@container room-issues (max-width:980px) {
+  .ri-root .ri-tile {grid-template-columns:1fr auto; padding:12px; column-gap:6px}
+  .ri-tile .ri-meta,.ri-tile .ri-pair {grid-column:1/-1}
+  .ri-art {display:none}
+  .ri-room svg:first-child {display:block; color:var(--ri-tone)}
+}
+@container room-issues (max-width:810px) {
+  .ri-split {grid-template-columns:minmax(0,1fr)}
+  .ri-current {display:none}
+  .ri-scroll {max-height:none}
+  .ri-tools {width:100%; margin-left:0}
+  .ri-tools .haven-search-input {width:auto; flex:1}
+  .ri-root .ri-filters {width:100%}
+  .ri-root .ri-item[aria-pressed=true] {box-shadow:none; background:transparent}
+  .ri-floor {grid-template-columns:minmax(0,1fr)}
+  .ri-floor h3 {justify-content:start; background:none; padding:0}
+}
+@container room-issues (max-width:590px) {
+  .ri-floor {padding:11px; gap:10px}
+  .ri-tiles {gap:8px}
+  .ri-root .ri-tile {grid-template-columns:minmax(0,1fr); gap:8px; padding:12px 10px}
+  .ri-tile .ri-meta {display:none}
+  .ri-tile .ri-pair {font-size:12px; gap:3px}
+  .ri-room {gap:5px}
+  .ri-room svg:last-child {margin-left:auto}
+  .ri-state {font-size:12px; padding:4px 6px}
+  .ri-tiles .ri-state {order:1}
+  .ri-tools .haven-search-input input {font-size:16px}
+  .ri-root .ri-tools .ri-add {padding-inline:9px; font-size:13px}
+}
+@container room-issues (max-width:425px) {
+  .ri-heading .ri-meta {font-size:12px}
+  .ri-root .ri-filters button {font-size:13px; padding-inline:6px; gap:5px}
+  .ri-root .ri-filters button b {display:none}
+  .ri-root .ri-item {padding:13px 30px 13px 12px}
+  .ri-item>svg {right:8px}
+  .ri-time {font-size:12px}
+  .ri-pair {font-size:12px}
+  .ri-tools .ri-add svg {display:none}
+  .ri-root .ri-heading h2 {font-size:19px}
+}
+@container room-issues (max-width:365px) {
+  .ri-tiles {grid-template-columns:minmax(0,1fr)}
+  .ri-root .ri-filters button {font-size:12px; padding-inline:4px}
+  .ri-tools {flex-wrap:wrap}
+  .ri-tools .haven-search-input {flex-basis:calc(100% - 60px)}
+  .ri-root .ri-tools .ri-add {width:100%}
+  .ri-item>span {flex-wrap:wrap}
+  .ri-list>.ri-heading {padding:12px}
+}

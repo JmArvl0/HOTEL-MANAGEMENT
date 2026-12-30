@@ -10,6 +10,41 @@ import EmergencyOccupancyPanel from "./emergency-occupancy-panel";
 afterEach(()=>{cleanup();vi.unstubAllGlobals()});
 const reply=(data:unknown)=>Response.json({data});
 const failed=()=>Response.json({error:"Unavailable"},{status:503});
+it("round-trips a linked follow-up to the same room, then clears the investigation when the role changes",async()=>{
+ const items=["101","208"].map((number,i)=>({id:"issue"+i,roomNumber:number,roomId:number,handoverId:"h"+i,
+   systemSnapshot:{expectedOccupancy:"vacant"},observedOccupancy:"occupied",status:"open",
+   reportedAt:"2026-12-30T04:00:00Z",reason:"Bags by the door",version:1}));
+ const request=vi.fn(async(url:string)=>reply(url.endsWith("room-discrepancies")?{items}:url.endsWith("assignees")?[]:
+   {items:[],rooms:[],guests:[],reservations:[],tasks:[]}));
+ vi.stubGlobal("fetch",request);
+ const {rerender}=render(<Hub role="front_desk"/>);
+ const click=async(name:string|RegExp)=>fireEvent.click(await screen.findByRole("button",{name}));
+ await click("Room issues");
+ await click("Floors");
+ await click(/Room 208/);
+ await click("Follow-up");
+ await click("Back to room issue");
+ expect((await screen.findByRole("dialog")).textContent).toContain("208");
+ rerender(<Hub role="housekeeping"/>);
+ expect(screen.queryByRole("dialog")).toBeNull();
+ expect(screen.queryByRole("button",{name:"Room issues"})).toBeNull();
+});
+it("returns from carry-forward work to a fresh day assessment and links Owner rules",async()=>{
+ const audit={active:true,businessDate:"2026-12-29",calendarDate:"2026-12-30",canManage:true,
+   blockers:[],warnings:[{code:"OPEN_HANDOVER_WORK"}],metrics:null,recentCloses:[]};
+ const request=vi.fn(async(url:string)=>reply(url.endsWith("night-audit")?audit:url.endsWith("assignees")?[]:
+   {items:[],rooms:[],guests:[],reservations:[],tasks:[]}));
+ vi.stubGlobal("fetch",request);
+ const rules=vi.fn();
+ render(<Hub role="owner" initialTab="audit" onRules={rules}/>);
+ const click=async(name:string|RegExp)=>fireEvent.click(await screen.findByRole("button",{name}));
+ await click(/Open shift follow-ups/);
+ await click("Open follow-ups");
+ await click("Back to day close");
+ await click("Open Rules");
+ expect(rules).toHaveBeenCalledWith("audit");
+ expect(request.mock.calls.filter(([url])=>url.endsWith("night-audit"))).toHaveLength(2);
+});
 it.each(["maintenance","housekeeping"] as const)("limits %s to follow-up data",async role=>{
  const request=vi.fn(async(url:string)=>reply(url.endsWith("assignees")?[]:{items:[],rooms:[],reservations:[]}));
  vi.stubGlobal("fetch",request);
@@ -35,7 +70,8 @@ it("opens the required checks from the brief and distinguishes advisories",async
  expect(screen.getByRole("button",{name:/Dec 20.*Open/})).toBeTruthy();
  fireEvent.click(screen.getByRole("button",{name:"Review day close"}));
  await screen.findByText("1 close blocker");
- expect(screen.getByText("1 advisory check")).toBeTruthy();
+ expect(screen.getByText("Can carry forward")).toBeTruthy();
+ expect(screen.getByText("Check folio totals")).toBeTruthy();
  expect(screen.queryByText("Ready for close review")).toBeNull();
 });
 it("reorders active follow-ups without fetching them again",async()=>{
@@ -60,6 +96,8 @@ it("locks close on assessment failure even after acknowledgement",async()=>{
  const request=vi.fn().mockResolvedValueOnce(reply(audit)).mockResolvedValueOnce(failed());
  vi.stubGlobal("fetch",request);
  render(<NightAuditPanel role="manager"/>);
+ fireEvent.click(await screen.findByRole("button",{name:"Review and close"}));
+ fireEvent.click(screen.getByRole("button",{name:"Sign-off"}));
  fireEvent.click(await screen.findByRole("checkbox"));
  fireEvent.click(screen.getByRole("button",{name:"Refresh night audit"}));
  await screen.findByText(/Assessment unavailable/);
@@ -67,7 +105,9 @@ it("locks close on assessment failure even after acknowledgement",async()=>{
  expect(request).toHaveBeenCalledTimes(2);
 });
 it("requires a trimmed note and confirmation before resolution",async()=>{
- const request=vi.fn(async()=>reply({items:[{id:"case",roomNumber:"301",systemSnapshot:{},status:"investigating",version:3}]}));
+ const request=vi.fn<(url:string,init?:RequestInit)=>Promise<Response>>(async url=>reply(url.endsWith("?scope=rooms")
+   ? {rooms:[{id:"r301",number:"301",floor:3,status:"available",type:"Queen",administratively_active:true}]}
+   : {items:[{id:"case",roomId:"r301",roomNumber:"301",systemSnapshot:{},status:"investigating",version:3}]}));
  vi.stubGlobal("fetch",request);
  render(<RoomDiscrepancyPanel role="front_desk"/>);
  fireEvent.click(await screen.findByRole("button",{name:"Review findings"}));
@@ -78,7 +118,8 @@ it("requires a trimmed note and confirmation before resolution",async()=>{
  fireEvent.change(screen.getByRole("textbox"),{target:{value:"Room verified"}});
  fireEvent.click(action);
  expect(await screen.findByRole("button",{name:"Confirm resolution"})).toBeTruthy();
- expect(request).toHaveBeenCalledTimes(1);
+ expect(request.mock.calls.map(([url])=>url).sort()).toEqual(["/api/staff/room-discrepancies","/api/staff/room-discrepancies?scope=rooms"]);
+ expect(request.mock.calls.every(([,init])=>!init?.method||init.method==="GET")).toBe(true);
 });
 it("emergency mode restores every stay and expands names",async()=>{
  const items=[true,false].map((registerComplete,i)=>({registerComplete,reservationId:String(i),roomNumber:String(i),declaredCount:2,registeredCount:1,occupants:[{name:"Name "+i}]}));
@@ -96,10 +137,14 @@ it("routes blocking drawer work and advisory folio checks to the correct workspa
  vi.stubGlobal("fetch",vi.fn(async()=>reply({active:true,canManage:true,businessDate:"2026-12-20",calendarDate:"2026-12-21",
    blockers:[{code:"OPEN_CASH_SHIFT"}],warnings:[{code:"FOLIO_TOTAL_REVIEW"}],recentCloses:[]})));
  render(<NightAuditPanel role="manager" onCash={onCash} onFolios={onFolios}/>);
+ fireEvent.click(await screen.findByRole("button",{name:/Cash drawer left open/}));
  fireEvent.click(await screen.findByRole("button",{name:"View Cash & Shifts"}));
+ fireEvent.click(screen.getByRole("button",{name:/Check folio totals/}));
  fireEvent.click(screen.getByRole("button",{name:"View guest folios"}));
  expect(onCash).toHaveBeenCalledTimes(1);
  expect(onFolios).toHaveBeenCalledTimes(1);
+ fireEvent.click(screen.getByRole("button",{name:"Review checklist"}));
+ fireEvent.click(screen.getByRole("button",{name:"Sign-off"}));
  expect(screen.getByRole<HTMLButtonElement>("button",{name:"Close operating day"}).disabled).toBe(true);
 });
 

@@ -46,7 +46,8 @@ describe("PastCheckoutPanel", () => {
     await expand();
     expect(screen.getByText("Change pending")).toBeTruthy();
     expect(screen.getByText("Ben Reyes needs this room today.")).toBeTruthy();
-    expect(screen.getByText(/1 hr 15 min past Dec 21, 12:00 PM/)).toBeTruthy();
+    expect(screen.getByText("Checkout due").nextElementSibling?.textContent).toBe("Dec 21, 12:00 PM");
+    expect(screen.getByText("Overdue").nextElementSibling?.textContent).toBe("1 hr 15 min");
     expect(screen.queryByRole("button", { name: /Decide/ })).toBeNull();
     expect(screen.queryByText(/Carla Lim/)).toBeNull();
     expect(screen.queryByRole("button", { name: /Waive fee|Keep the fee/ })).toBeNull();
@@ -74,6 +75,84 @@ describe("PastCheckoutPanel", () => {
     expect(posts[1]).toEqual(posts[0]);
     expect(posts[0]).toMatchObject({ type: "overstay", reservationId: "RSV-1", dueAt: overstay.dueAt, action: "check_again", note: "Guest is packing" });
     expect(await screen.findByText(/Decision saved/)).toBeTruthy();
+  });
+
+  it("keeps the selected stay or fee and its search across Desk and Clock", async () => {
+    serve({ overstays: [overstay], fees: [{ ...fee, reservationId: "RSV-1" }] });
+    const booking = vi.fn();
+    render(<PastCheckoutPanel role="manager" onOpen={booking} />);
+    await expand();
+    expect(button("Desk").getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(button(/Carla Lim/));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(button("Waive fee")).toBeTruthy();
+    const search = screen.getByRole("searchbox");
+    fireEvent.change(search, { target: { value: " HVN-2 " } });
+    expect(screen.queryByText("Ana Cruz")).toBeNull();
+    fireEvent.keyDown(button("Desk"), { key: "ArrowRight" });
+    expect(button("Clock").getAttribute("aria-pressed")).toBe("true");
+    expect((screen.getByRole("searchbox") as HTMLInputElement).value).toBe(" HVN-2 ");
+    fireEvent.click(button(/Carla Lim/));
+    const feeDetail = within(screen.getByRole("dialog"));
+    expect(feeDetail.getByText("Fee details")).toBeTruthy();
+    fireEvent.click(feeDetail.getByRole("button", { name: /View booking/ }));
+    expect(booking).toHaveBeenCalledWith("RSV-1");
+    fireEvent.change(search, { target: { value: "wrong room" } });
+    fireEvent.click(button("Clear search"));
+    expect(document.activeElement).toBe(search);
+    fireEvent.click(button("Desk"));
+    expect(button(/Carla Lim.*Fee on hold/).getAttribute("aria-current")).toBe("true");
+  });
+
+  it("scales Clock to the server's time even across midnight and keeps a refreshed case distinct", async () => {
+    const other = { ...overstay, reservationId: "RSV-3", guestName: "Lee Yu", dueAt: "2026-12-22T03:00:00Z", minutes: 60 };
+    const data = { overstays: [{ ...overstay, minutes: 1440 }, other], fees: [] };
+    serve(data);
+    const { rerender } = render(<PastCheckoutPanel role="front_desk" refreshKey={1} />);
+    await expand();
+    fireEvent.click(button("Clock"));
+    expect(screen.getByText("As of Dec 22, 12:00 PM")).toBeTruthy();
+    fireEvent.click(button(/Ana Cruz/));
+    expect(within(screen.getByRole("dialog")).getByText("Ana Cruz")).toBeTruthy();
+    data.overstays = [other];
+    rerender(<PastCheckoutPanel role="front_desk" refreshKey={2} />);
+    const detail = within(screen.getByRole("dialog"));
+    expect(await detail.findByText("This case is no longer open.")).toBeTruthy();
+    expect(detail.queryByText("Lee Yu")).toBeNull();
+  });
+
+  it("lets a compact Desk review a case and blocks a decision when the stay changes", async () => {
+    const data = { overstays: [overstay], fees: [] };
+    const posts = serve(data);
+    const { rerender, container } = render(<PastCheckoutPanel role="manager" refreshKey={1} />);
+    await expand();
+    container.querySelector<HTMLElement>(".pc-inspect")!.style.display = "none";
+    fireEvent.click(button(/Ana Cruz.*Manager needed/));
+    const detail = within(screen.getByRole("dialog"));
+    fireEvent.click(detail.getByRole("button", { name: /Decide/ }));
+    fireEvent.click(screen.getByLabelText("Guest has left"));
+    fireEvent.change(screen.getByLabelText("Note"), { target: { value: "Guest returned the key" } });
+    fireEvent.click(button("Review"));
+    data.overstays = [{ ...overstay, dueAt: "2026-12-21T05:00:00Z" }];
+    rerender(<PastCheckoutPanel role="manager" refreshKey={2} />);
+    expect((await screen.findByRole("alert")).textContent).toContain("record changed");
+    expect(screen.queryByRole("button", { name: "Save decision" })).toBeNull();
+    expect(posts).toHaveLength(0);
+  });
+
+  it("drops waiver drafts and rechecks limits when the viewing role changes", async () => {
+    const data = { overstays: [], fees: [fee] };
+    const posts = serve(data);
+    const { rerender } = render(<PastCheckoutPanel role="owner" />);
+    await expand();
+    fireEvent.click(button("Waive fee"));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    data.fees = [{...fee, waiveLimit: 0}];
+    rerender(<PastCheckoutPanel role="manager" />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await expand();
+    expect(screen.queryByRole("button", {name:"Waive fee"})).toBeNull();
+    expect(posts).toHaveLength(0);
   });
 
   it("waives part of a held fee with an amount, a cause and a reason", async () => {
@@ -172,10 +251,17 @@ describe("PastCheckoutPanel", () => {
 
 describe("EarlyDelay", () => {
   it("asks only when the approved time has passed, and records the reason", async () => {
-    const posts = serve({ history: [{ canReportDelay: true, requestedFor: "2026-12-21T05:00:00+00:00" }] });
+    const posts = serve({ history: [{ canReportDelay: true, requestedFor: "2026-12-21T05:00:00+00:00", feeAmount: 700, waivedAmount: 250 }] });
     render(<EarlyDelay reservationId="RSV-2" />);
-    fireEvent.change(await screen.findByLabelText("What delayed the room?"), { target: { value: "Still being cleaned" } });
-    fireEvent.click(button("Room was not ready"));
+    fireEvent.click(await screen.findByRole("button", { name: "Room was not ready" }));
+    expect(screen.getByText("₱450.00")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("What delayed the room?"), { target: { value: "Still being cleaned" } });
+    fireEvent.click(button("Review"));
+    expect(posts).toHaveLength(0);
+    fireEvent.click(button("Edit"));
+    expect((screen.getByLabelText("What delayed the room?") as HTMLTextAreaElement).value).toBe("Still being cleaned");
+    fireEvent.click(button("Review"));
+    fireEvent.click(button("Record delay"));
     expect(await screen.findByText(/until a Manager decides/)).toBeTruthy();
     expect(posts[0]).toEqual({ type: "delay", reservationId: "RSV-2", note: "Still being cleaned" });
   });

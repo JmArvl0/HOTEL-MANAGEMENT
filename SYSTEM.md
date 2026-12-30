@@ -2469,7 +2469,8 @@ check-in (`front_desk_stay_time_delay`) and the fee stays off the bill until a M
 
 **Past checkout:** `stay_time_overstays` lists checked-in guests after their checkout or approved later time, as Past checkout,
 Escalated, then Manager needed. `GET /api/stay-time` feeds one panel on Haven Today, Bookings, Room Rack, Approvals and the Owner
-dashboard, refreshed each minute while the page is open. A Manager records a decision with a note; it grants nothing by itself.
+dashboard, refreshed each minute while the page is open. Desk and Clock share the same records, selection and search.
+A Manager or Owner records a decision with a note. The decision grants nothing by itself.
 No fee, task or guest message is created. Once a room can no longer be cleaned before check-in, `stay_time_room_claims` also
 lists it for tonight, so it comes off sale until checkout. This stops new sales only: a guest who already booked or is paying
 keeps the booking, and the alert shows the conflict.
@@ -3865,7 +3866,10 @@ staff walkthrough that preceded it.
   posting dates; previously posted history remains NULL/pre-cutover. Corrections use
   existing authorized ledger workflows on the current open day, with no backdating
   or editing an immutable closed snapshot.
-- **Night audit.** Front Desk resolves operational blockers. **Local change 2026-12-09
+- **Night audit.** Front Desk resolves operational blockers. Day close opens on Brief.
+  Manager and Owner see the net receipts chart from the preview and recent closes.
+  Historical selections open saved records. Only an authorized closer can enter
+  guided review and confirm the open day. **Local change 2026-12-09
   (migration `20261209020000`):** the Owner may also start tracking and close
   the day; a closed drawer awaiting reconciliation is a warning (`UNRECONCILED_CASH_SHIFT`), not a
   blocker; `OPEN_CASH_SHIFT` blocks only drawers opened on or before the business date being
@@ -3978,7 +3982,12 @@ schema as deployed until release is complete.
   enforcement is active. Manual and Express QR arrivals share the database gate
   and readiness uses the same rule. Front Desk can replace stale evidence after
   confirming official ID in person. Party and audit views omit DOB and exact age.
-- **Room discrepancies:** Housekeeping records the observed occupancy and system snapshot; the
+- **Room discrepancies:** Housekeeping and Front Desk can report observed occupancy. The
+  database records the system snapshot. Compare and Floors share the open issues.
+  `GET /api/staff/room-discrepancies?scope=rooms` returns room identifiers, numbers,
+  configured floors, types, status and active flags only to Front Desk, Manager and
+  Owner. The directory is requested on opening Room issues, separate from the
+  overview queue. Each issue has a trail of report and investigation times. The
   database opens a linked Front Desk handover. Front Desk investigates and resolves against a
   fresh room snapshot. An unresolved mismatch blocks a new arrival or assignment and never
   silently checks out a guest or changes room cleanliness.

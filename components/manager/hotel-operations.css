@@ -17,9 +17,16 @@
 @media(max-width:680px){.hotel-ops{padding:16px 0}.hotel-ops-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.hotel-ops-fields>label{flex-basis:100%}.hotel-ops input:not([type=checkbox]),.hotel-ops select,.hotel-ops .btn{min-height:44px}}
 @media(max-width:360px){.hotel-ops-metrics{grid-template-columns:1fr}}
 
-.stay-time-settings,.stay-time-fee{display:grid;gap:14px;min-width:0;margin:0;padding:16px;border:1px solid var(--dl,var(--tail-border));border-radius:8px}
-.stay-time-settings legend,.stay-time-fee legend{padding-inline:6px;font-weight:600}
+.stay-time-settings{display:grid;gap:14px;min-width:0;margin:0;padding:16px;border:1px solid var(--dl,var(--tail-border));border-radius:8px}
+.stay-time-settings legend{padding-inline:6px;font-weight:600}
 .stay-time-settings .hotel-ops-fields{align-items:start}.stay-time-settings [type=checkbox]{flex:none;width:18px;height:18px}
-.modal-stack>.modal-field{margin:0}.stay-time-fee [type=radio],.stay-time-fee [type=checkbox]{flex:none;width:18px;height:18px;margin:0;accent-color:var(--modal-ink)}.stay-time-fee p{margin:0 0 6px;line-height:1.5}
-.stay-time-fee>label:not(.arrival-field,.modal-field){display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.modal-stack>.modal-field{margin:0}
 .stay-time-history{margin:0;padding-left:18px;font-size:13px;line-height:1.7}
+@media screen and (max-width:490px) {
+  .haven-modal-portal .dialog[role="dialog"]:is(.ri-dialog,.na-dialog,.stay-time-dialog,.pc-dialog) .modal-title {
+    font-size:clamp(19px,5.5vw,22px);
+    line-height:1.22;
+    letter-spacing:-.028em;
+    text-wrap:balance;
+  }
+}
