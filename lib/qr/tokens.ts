@@ -3,9 +3,9 @@ import QRCode from "qrcode";
 import { supabase } from "@/lib/supabase";
 
 /**
- * QR token infrastructure. QR codes carry ONLY an opaque 256-bit random token
- * — never guest data. The database stores the SHA-256 hash, so a database
- * leak cannot forge scannable codes. Resolve always re-checks the current
+ * Printed codes contain an opaque token, never guest data. The QR registry
+ * stores a hash. The protected room and reservation mirrors permit reprints.
+ * Resolve always re-checks the current
  * resource state and the scanner's session; the token is a lookup key, not a
  * credential. Every resolution attempt with a known token is audit-logged to
  * qr_scan_events.
@@ -28,7 +28,22 @@ export interface QrTokenRow {
 export const generateQrToken = () => randomBytes(32).toString("base64url");
 export const hashQrToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
-export const qrDataUrl = (token: string) => QRCode.toDataURL(token, { margin: 1, width: 320 });
+// Keep four clear modules around the symbol, including on a printed placard.
+export const qrDataUrl = (value: string) => QRCode.toDataURL(value, { margin: 4, scale: 12, errorCorrectionLevel: "Q" });
+
+/** Only the configured hotel origin goes into print. A phone camera can
+ * open a new placard. No host configured? The in-app scanner still works. */
+export function roomQrDataUrl(token: string) {
+  const base = process.env.NEXTAUTH_URL;
+  if (base) {
+    const url = new URL("/scan", base);
+    if (url.protocol === "https:" || (url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname))) {
+      url.hash = "room=" + token;
+      return qrDataUrl(url.href);
+    }
+  }
+  return qrDataUrl(token);
+}
 
 export async function findQrToken(token: string): Promise<QrTokenRow | null> {
   if (!supabase) return null;
@@ -128,7 +143,8 @@ export async function ensureRoomQrToken(roomId: string, createdBy: string | null
   const { data: room } = await supabase.from("rooms").select("qr_code").eq("id", roomId).maybeSingle();
   if (room?.qr_code) {
     const existing = await findQrToken(room.qr_code);
-    if (existing && !existing.revoked_at) return room.qr_code;
+    if (existing && !existing.revoked_at && existing.resource_type === "room" && existing.resource_id === roomId
+      && existing.purpose === "room_operations" && (!existing.expires_at || Date.parse(existing.expires_at) > Date.now())) return room.qr_code;
   }
   return rotateRoomQrToken(roomId, createdBy);
 }

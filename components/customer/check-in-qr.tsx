@@ -81,16 +81,15 @@ function PassCode({ reservationId, confirmationNumber, checkedIn = false, inDial
           <h3><QrCode size={16} aria-hidden="true" /> Digital Express Pass</h3>
           <p className="customer-checkin-qr-hotel">HAVEN Hotel &amp; Residences</p>
         </div>}
-        <p className="customer-checkin-qr-scan">{checkedIn ? "Show at the front desk" : "Scan at front desk or kiosk"}</p>
+        <p className="customer-checkin-qr-scan">Show this QR at the front desk</p>
         <p className="customer-checkin-qr-note">{checkedIn ? "Your pass stays active until checkout or closure." : <>
-          {validIdRequired == null ? "See your reservation for check-in requirements. " : validIdRequired ? "Front Desk must verify your ID first. " : ""}
+          {validIdRequired == null ? "See your reservation for check-in requirements. " : validIdRequired ? "Bring a valid ID. " : ""}
           Any balance must be settled before check-in.
         </>}</p>
       </div>
       <div className="customer-checkin-qr-action">
         <p className="customer-checkin-qr-status"><CheckCircle2 size={16} aria-hidden="true" /> {checkedIn ? "Stay in progress" : "Pass active"}</p>
         <DownloadMenu label="Download QR" actions={[{ value: "png", label: "PNG image", run: download }]} />
-        {!checkedIn && <a className="btn btn-soft" href="/checkin/kiosk">Use Express kiosk</a>}
       </div>
     </div>
   );

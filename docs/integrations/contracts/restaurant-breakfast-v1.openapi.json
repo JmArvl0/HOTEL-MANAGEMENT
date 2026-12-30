@@ -1,0 +1,173 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Haven restaurant breakfast",
+    "version": "1.0.0",
+    "description": "Server-to-server breakfast service for one configured outlet. Use the agreed HTTPS origin. Scan once per diner and keep the pending request across retries."
+  },
+  "servers": [{ "url": "https://haven-sandbox.invalid", "description": "Replace with the approved sandbox origin" }],
+  "paths": {
+    "/api/integrations/restaurant/breakfast/v1": {
+      "post": {
+        "operationId": "serveBreakfast",
+        "summary": "Record a covered breakfast or check the remaining allowance",
+        "description": "Send redeem directly with quantity 1 and a new persisted requestId for each deliberate diner scan. Suppress duplicate scanner events. On an unknown outcome retry the unchanged request at the same outlet. Verify is optional and read-only.",
+        "security": [{ "outletBearer": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  { "$ref": "#/components/schemas/Redeem" },
+                  { "$ref": "#/components/schemas/Verify" }
+                ],
+                "discriminator": {
+                  "propertyName": "action",
+                  "mapping": { "redeem": "#/components/schemas/Redeem", "verify": "#/components/schemas/Verify" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Recorded confirms a redemption. Valid is a balance check only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    { "$ref": "#/components/schemas/Recorded" },
+                    { "$ref": "#/components/schemas/Valid" }
+                  ]
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Invalid" },
+          "401": {
+            "description": "Missing or invalid outlet credentials.",
+            "content": { "application/json": { "schema": { "type": "object", "required": ["status"], "properties": { "status": { "type": "string", "enum": ["unauthorized"] } } } } }
+          },
+          "403": {
+            "description": "Breakfast service access denied.",
+            "content": { "application/json": { "schema": { "type": "object", "required": ["status"], "properties": { "status": { "type": "string", "enum": ["forbidden"] } } } } }
+          },
+          "404": { "$ref": "#/components/responses/Invalid" },
+          "409": {
+            "description": "Rejected. Review status before initiating another service.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    { "$ref": "#/components/schemas/AllowanceRejected" },
+                    { "$ref": "#/components/schemas/OutsideService" },
+                    { "$ref": "#/components/schemas/Rejected" }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Disabled or temporarily unavailable. Keep any pending redemption and retry the same payload and UUID.",
+            "content": { "application/json": { "schema": { "type": "object", "required": ["status"], "properties": { "status": { "type": "string", "enum": ["unavailable"] } } } } }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "outletBearer": { "type": "http", "scheme": "bearer", "description": "Dedicated POS server credential. Haven infers the outlet." }
+    },
+    "responses": {
+      "Invalid": {
+        "description": "Malformed request (400) or unknown pass (404).",
+        "content": { "application/json": { "schema": { "type": "object", "required": ["status"], "properties": { "status": { "type": "string", "enum": ["invalid"] } } } } }
+      }
+    },
+    "schemas": {
+      "PassCode": {
+        "type": "string",
+        "pattern": "^HBF1\\.[0-9a-f]{64}$",
+        "description": "Exact dated breakfast QR payload. Do not log."
+      },
+      "Redeem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["action", "passCode", "quantity", "requestId"],
+        "properties": {
+          "action": { "type": "string", "enum": ["redeem"] },
+          "passCode": { "$ref": "#/components/schemas/PassCode" },
+          "quantity": { "type": "integer", "minimum": 1, "maximum": 8, "description": "Send 1 per deliberate scan." },
+          "requestId": { "type": "string", "format": "uuid", "description": "Persist before sending. Reuse only for this operation at this outlet." }
+        }
+      },
+      "Verify": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["action", "passCode"],
+        "properties": {
+          "action": { "type": "string", "enum": ["verify"] },
+          "passCode": { "$ref": "#/components/schemas/PassCode" }
+        }
+      },
+      "Balance": {
+        "type": "object",
+        "required": ["serviceDate", "allowance", "used", "remaining"],
+        "properties": {
+          "serviceDate": { "type": "string", "format": "date", "description": "Hotel-local service date." },
+          "allowance": { "type": "integer", "minimum": 1, "maximum": 8 },
+          "used": { "type": "integer", "minimum": 0, "maximum": 8 },
+          "remaining": { "type": "integer", "minimum": 0, "maximum": 8 }
+        }
+      },
+      "RoomBalance": {
+        "allOf": [
+          { "$ref": "#/components/schemas/Balance" },
+          { "type": "object", "required": ["roomNumber"], "properties": { "roomNumber": { "type": "string", "nullable": true } } }
+        ]
+      },
+      "Valid": {
+        "allOf": [
+          { "$ref": "#/components/schemas/RoomBalance" },
+          { "type": "object", "required": ["status"], "properties": { "status": { "type": "string", "enum": ["valid"] } } }
+        ]
+      },
+      "Recorded": {
+        "description": "Counts reflect the original recording. A replay consumes no further allowance.",
+        "allOf": [
+          { "$ref": "#/components/schemas/Balance" },
+          {
+            "type": "object",
+            "required": ["status", "redemptionId", "replayed"],
+            "properties": {
+              "status": { "type": "string", "enum": ["recorded"] },
+              "redemptionId": { "type": "string", "format": "uuid" },
+              "replayed": { "type": "boolean" }
+            }
+          }
+        ]
+      },
+      "AllowanceRejected": {
+        "allOf": [
+          { "$ref": "#/components/schemas/RoomBalance" },
+          { "type": "object", "required": ["status"], "properties": { "status": { "type": "string", "enum": ["used", "insufficient"] } } }
+        ]
+      },
+      "OutsideService": {
+        "type": "object",
+        "required": ["status", "serviceDate"],
+        "properties": {
+          "status": { "type": "string", "enum": ["outside_service"] },
+          "serviceDate": { "type": "string", "format": "date" }
+        }
+      },
+      "Rejected": {
+        "type": "object",
+        "required": ["status"],
+        "properties": { "status": { "type": "string", "enum": ["ineligible", "conflict"] } }
+      }
+    }
+  }
+}

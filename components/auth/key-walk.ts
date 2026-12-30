@@ -7,7 +7,7 @@ export function enterAccount(router: Navigation, callbackUrl: string) {
   const destination = authDestination(callbackUrl);
   const path = destination.split(/[?#]/, 1)[0];
   // A plain site-home callback is a normal sign-in. Preserve specific return
-  // links (booking details, kiosk and other workflows) without a portal wait.
+  // links (booking details, room scans and other workflows) without a portal wait.
   const href = path === "/" ? "/auth/continue" : destination;
   if (["/", "/auth/continue", "/account", "/manager_dashboard"].includes(path)) {
     beginWalk();

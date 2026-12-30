@@ -197,13 +197,13 @@ async function resolveRoom(record: QrTokenRow, userId: string, role: string, aud
 
   if (role === "guest") {
     // A guest may only use a room QR for a room they are currently assigned to.
-    const { count } = await supabase!.from("reservations")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", userId).eq("room_id", room.id).eq("status", "checked_in");
-    if ((count ?? 0) > 0) {
+    const { data: assigned, error } = await supabase!.from("reservations").select("id")
+      .eq("user_id", userId).eq("room_id", room.id).eq("status", "checked_in").limit(1).maybeSingle();
+    if (error) return fail(503, "unavailable", "Couldn’t check your room. Please try again.");
+    if (assigned) {
       await auditor("authorized", "guest_request");
       return publicJson({
-        result: "authorized", resourceType: "room", action: "guest_request",
+        result: "authorized", resourceType: "room", action: "guest_request", reservationId: assigned.id,
         room: { number: room.number },
         message: `Room ${room.number} — open Guest Requests to ask for anything you need.`
       });

@@ -257,9 +257,9 @@ describe("Digital Express Pass layout (Scenario A)", () => {
     await waitFor(() => expect(container.querySelector(".customer-checkin-qr-figure img")).toBeTruthy());
     expect(screen.getByText("Digital Express Pass")).toBeTruthy();
     expect(screen.getByText("HAVEN Hotel & Residences")).toBeTruthy();
-    expect(screen.getByText("Scan at front desk or kiosk")).toBeTruthy();
+    expect(screen.getByText("Show this QR at the front desk")).toBeTruthy();
     expect(screen.getByText("Pass active")).toBeTruthy();
-    expect(screen.getByText(/must verify your ID first/)).toBeTruthy();
+    expect(screen.getByText(/Bring a valid ID/)).toBeTruthy();
     expect(screen.getByRole("button", { name: /Download QR/ })).toBeTruthy();
     const img = container.querySelector(".customer-checkin-qr-figure img") as HTMLImageElement;
     expect(img.getAttribute("width")).toBe("160");
@@ -270,7 +270,7 @@ describe("Digital Express Pass layout (Scenario A)", () => {
     stubFetch();
     render(<ReservationDetailView data={{ ...data, validIdRequired: false }} />);
     expect(await screen.findByText(/Any balance must be settled/)).toBeTruthy();
-    expect(screen.queryByText(/must verify your ID first/)).toBeNull();
+    expect(screen.queryByText(/Bring a valid ID/)).toBeNull();
   });
 
   it("keeps the folio summary strip directly after the pass strip", () => {
@@ -288,12 +288,14 @@ describe("Digital Express Pass layout (Scenario A)", () => {
     expect(screen.queryByText("Digital Express Pass")).toBeNull();
   });
 
-  it("links the pass to the express kiosk for self check-in", async () => {
+  it("keeps the guest pass for Front Desk scanning and download only", async () => {
     stubFetch();
     const { container } = render(<ReservationDetailView data={data} />);
     await screen.findByText("Digital Express Pass");
-    const kiosk = screen.getByRole("link", { name: /Express kiosk/ });
-    expect(kiosk.getAttribute("href")).toBe("/checkin/kiosk");
-    expect(container.querySelector(".customer-checkin-qr-action")!.contains(kiosk)).toBe(true);
+    const pass = container.querySelector(".customer-checkin-qr-strip")!;
+    expect(pass.textContent).toContain("Show this QR at the front desk");
+    expect(pass.textContent).not.toMatch(/kiosk|digital key|self.check.in/i);
+    expect(pass.querySelector('a[href*="/checkin/kiosk"]')).toBeNull();
+    expect(within(pass as HTMLElement).getByRole("button", { name: /Download QR/ })).toBeTruthy();
   });
 });

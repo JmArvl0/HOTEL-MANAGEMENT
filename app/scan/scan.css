@@ -1,0 +1,19 @@
+.haven-scan-page {
+  min-height: 100dvh;
+  background: #eff4f3;
+  color: #102e39;
+  padding: 0 clamp(14px, 4vw, 44px) max(28px, env(safe-area-inset-bottom));
+  font: 450 1rem/1.55 var(--font-sans), sans-serif;
+}
+.haven-scan-page nav, .haven-scan-page nav a, .scan-signin a { display: flex; align-items: center; gap: 8px; }
+.haven-scan-page nav { justify-content: space-between; max-width: 1040px; margin: auto; padding: 16px 0; }
+.haven-scan-page nav a { min-height: 44px; color: inherit; text-decoration: none; font-size: .925rem; }
+.haven-scan-page nav a:first-child { font: 600 1.2rem var(--font-display), serif; letter-spacing: .06em; }
+.haven-scan-page a:focus-visible { outline: 3px solid #1668b1; outline-offset: 3px; }
+.haven-scan-page > [role="status"], .scan-signin { margin: 9vh auto 0; text-align: center; }
+.scan-signin { max-width: 410px; padding: 34px; border-radius: 20px; background: #fff; border: 1px solid #d5e2df; }
+.scan-signin > svg { color: #116357; margin: auto; }
+.scan-signin h1 { font: 600 2rem/1.22 var(--font-display), serif; margin: 16px 0; }
+.scan-signin p { color: #425c66; margin: 0 0 24px; }
+.scan-signin a { justify-content: center; min-height: 48px; color: white; font-weight: 600; background: #116357; text-decoration: none; border-radius: 10px; }
+.scan-signin a:hover { background: #0b483f; }

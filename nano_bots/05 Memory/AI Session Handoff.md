@@ -1,5 +1,16 @@
 # AI Session Handoff
 
+## Room QR and Express kiosk (2026-12-30)
+
+[[2026-12-30 - Room QR and Express Kiosk]] on `codex/qr-placards-express` from
+`5bf10506`. The user chose Front Desk check-in only. Guests present their QR.
+No guest kiosk or key issuance. Old bookmarks return to My Stay. Room placards
+and guest requests remain available. Restaurant POS gets the breakfast handoff.
+Typecheck, scoped lint, 5,300 tests, build, local HTTP and offline Edge passed.
+Temporary prototypes and reviews removed. Physical-device testing and restaurant
+onboarding remain open. This checkpoint precedes the requested merge and push.
+Keep deployment separate.
+
 ## Guest Timeline, staff AI and search (2026-12-30)
 
 [[2026-12-30 - Guest Timeline Staff AI and Command Palette]] on
