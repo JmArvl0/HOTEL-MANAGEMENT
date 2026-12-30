@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
-import { ArrowUp, Check, ChevronRight, Mic, Sparkles, Square, X } from "lucide-react";
+import { ArrowUp, ChartColumn, Check, ChevronRight, ClipboardList, History, ListChecks, Mic, Sparkles, Square, X } from "lucide-react";
 import { AI_SAVED_EVENT } from "@/lib/client-errors";
 import { askHaven, type Answer } from "@/components/haven-ai/use-haven-ai";
 import { timeOf } from "@/components/haven-ai/figure-dialog";
@@ -17,7 +17,13 @@ import { ActionButtons, ReportCard } from "./confirm-action";
 import { BookingCard, newBooking, type BookingState } from "./booking-card";
 import { GraphCard } from "./graph-card";
 import { StayCard, type OpenStay } from "./stay-card";
+import { SlidingRail } from "@/components/ui/sliding-rail";
+import { roleName } from "@/lib/access";
+import { Pulse, TaskGuide, WorkIcon } from "./ask-bar-views";
 import "./ask-bar.css";
+
+const views = { Brief: ClipboardList, Guide: ListChecks, Pulse: ChartColumn } as const;
+type View = keyof typeof views;
 
 const SUGGESTIONS: Record<AttentionRole, string[]> = {
   owner: ["What is the plan for this week?", "How is revenue this month?", "How accurate are the forecasts?"],
@@ -40,32 +46,41 @@ type Entry = { id: number } & ({ kind: "item"; item: AttentionItem } | { kind: "
 type NewEntry = Entry extends infer One ? One extends Entry ? Omit<One, "id"> : never : never;
 const DESK_BOOKS = "Only Front Desk can make a booking. Please ask them to book this guest.";
 
-const hello = () => {
-  const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila", hour: "numeric", hourCycle: "h23" }).format(new Date()));
-  return hour < 5 || hour >= 18 ? "Good evening." : hour < 12 ? "Good morning." : "Good afternoon.";
-};
 const heading = (count: number) => count === 1 ? "1 thing needs you today" : `${count} things need you today`;
 const asTurn = ({ fact, context, next, at }: AttentionItem): Answer => ({ question: `Tell me about this: ${fact}`, text: `${fact}. ${context}. ${next}`.slice(0, ASK_ANSWER_MAX), read: [], failed: [], at });
 
-/** What HAVEN AI says, on the left with its mark. Buttons go under the bubble, like quick replies. */
+/** Keep every reply, its source and the corresponding actions in a single card. */
 function Says({ children, below, note, ai }: { children: ReactNode; below?: ReactNode; note?: string; ai?: boolean }) {
-  return <div className="ab-says"><span className="ab-mark" aria-hidden="true"><Sparkles size={14} /></span>
+  return <div className="ab-says">
     <div><div className="ab-bubble">{children}</div>{below}{(ai || note) && <small>{ai && <span className="ab-ai" title="Written by AI">AI</span>}{note}</small>}</div></div>;
 }
 
 /** The first message: what needs the person, most urgent first. It is fixed text with live records, so it is instant and exact. */
-function FirstMessage({ data, items, all, isOpened, onPick, onMore, onRetry }: { data: Attention | null | undefined; items: AttentionItem[]; all: boolean; isOpened: (item: AttentionItem) => boolean; onPick: (item: AttentionItem) => void; onMore: () => void; onRetry: () => void }) {
+function FirstMessage({ data, items, all, isOpened, onPick, onMore, onRetry, activity }: { data: Attention | null | undefined; items: AttentionItem[]; all: boolean; isOpened: (item: AttentionItem) => boolean; onPick: (item: AttentionItem) => void; onMore: () => void; onRetry: () => void; activity?: ReturnType<typeof useAttention> }) {
   const missed = data?.missed ?? [], shown = all ? items : items.slice(0, FIRST_ITEMS), rest = items.length - shown.length;
-  const below = items.length > 0 && <ul className="ab-list">{shown.map(item => {
+  const list = items.length > 0 && <ul className="ab-list">{shown.map((item, index) => {
     const opened = isOpened(item);
-    return <li key={item.id}><button type="button" data-tone={item.tone} data-opened={opened || undefined} onClick={() => onPick(item)}>
-      <i aria-hidden="true" /><span><b>{item.fact}</b><span>{item.context}</span>{!opened && <span className="sr-only"> (new)</span>}</span><em>{item.verb}</em><ChevronRight size={18} aria-hidden="true" /></button></li>;
+    const lead = index === 0 && !activity;
+    return <li key={item.id}><button type="button" className={lead ? "ab-lead" : "ab-row"} data-tone={item.tone} data-opened={opened || undefined} onClick={() => onPick(item)}>
+      <WorkIcon item={item} large={lead} />
+      <span className="ab-copy"><b>{item.fact}</b><span>{activity && (opened ? "Opened · " : "New · ")}{item.context}</span>{!activity && !opened && <span className="sr-only"> (new)</span>}</span>
+      <em>{item.verb}<ChevronRight size={16} aria-hidden="true" /></em></button></li>;
   })}{rest > 0 && <li><button type="button" className="ab-more" onClick={onMore}>See {rest} more</button></li>}</ul>;
   const retry = <button type="button" className="ab-text" onClick={onRetry}>Try again</button>;
-  return <Says below={below}><p>{hello()}</p>
+  return <div className="ab-brief">
+    <div className="ab-meta"><span>{activity ? "Shift activity" : "Shift brief"}</span>{data && <small>{timeOf(data.at)}</small>}</div>
     <h2>{data === undefined ? "Checking what needs you" : data === null ? "Your list could not be checked" : items.length ? heading(items.length) : missed.length ? "Nothing found in the records that were read" : "Nothing needs you right now"}</h2>
     {data === null && <p>HAVEN could not read the records. This does not mean all is clear. {retry}</p>}
-    {missed.length > 0 && <p role="note"><b>Could not check: {missed.join(", ")}.</b> Open those pages yourself. {retry}</p>}</Says>;
+    {missed.length > 0 && <p role="note"><b>Could not check: {missed.join(", ")}.</b> {retry}</p>}
+    {list}
+    {activity && data?.items.map(item => {
+      const until = activity.laterUntil(item);
+      return until && <div className="ab-reminder" key={item.id}>
+        <div><b>{item.fact}</b><small>Hidden until {timeOf(new Date(until).toISOString())}</small></div>
+        <button type="button" className="ab-text" aria-label={"Restore " + item.fact} onClick={() => activity.undoLater(item)}>Restore</button>
+      </div>;
+    })}
+  </div>;
 }
 
 function AskForm({ field, value, busy, placeholder, onType, onSend, className }: { field: RefObject<Field | null>; value: string; busy: boolean; placeholder: string; onType: (value: string) => void; onSend: () => void; className: string }) {
@@ -105,6 +120,8 @@ function Composer({ field, value, busy, voiceNote, onType, onSend }: { field: Re
  */
 export default function AskBar({ role, userId, login, page, pageName, onOpen, onOpenStay, onSaved }: { role: AttentionRole; userId: string; login: string; /** The page on screen. */ page: string; pageName: (place: Place) => string | undefined; onOpen: (place: Place) => void; /** Opens one guest's booking, check-in, checkout or payment. */ onOpenStay?: OpenStay; /** After a step was confirmed here. */ onSaved?: () => void }) {
   const attention = useAttention(userId, page);
+  const [view, setView] = useState<View>("Brief");
+  const [activity, setActivity] = useState(false);
   const [open, setOpen] = useState(false), [greeting, setGreeting] = useState(false), [compact, setCompact] = useState(false), [all, setAll] = useState(false);
   const [log, setLog] = useState<Entry[]>([]), [pending, setPending] = useState(""), [text, setText] = useState("");
   const root = useRef<HTMLDivElement>(null), field = useRef<Field>(null), opener = useRef<HTMLButtonElement>(null), last = useRef<HTMLElement>(null), talk = useRef<HTMLDivElement>(null), nextId = useRef(0);
@@ -140,7 +157,7 @@ export default function AskBar({ role, userId, login, page, pageName, onOpen, on
     if (!open && !greeting) return;
     const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) { setOpen(false); setGreeting(false); } };
     const escape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || event.defaultPrevented || document.querySelector('[aria-modal="true"], dialog[open]')) return;
       setOpen(false); setGreeting(false);
       if (root.current?.contains(document.activeElement)) (opener.current ?? field.current)?.focus();
     };
@@ -165,9 +182,20 @@ export default function AskBar({ role, userId, login, page, pageName, onOpen, on
 
   function show() {
     if (open) return;
-    setGreeting(false); setOpen(true); attention.notice(); attention.refresh();
+    setView("Brief"); setActivity(false); setGreeting(false); setOpen(true); attention.notice(); attention.refresh();
   }
-  function close() { setOpen(false); setGreeting(false); }
+  function close() {
+    if (open && root.current?.contains(document.activeElement)) opener.current?.focus({ preventScroll: true });
+    setOpen(false); setGreeting(false);
+  }
+  function switchView(next: View) {
+    setView(next); setActivity(false);
+    if (talk.current) talk.current.scrollTop = 0;
+  }
+  function draft(prompt: string) {
+    if (!text.trim()) setText(prompt);
+    field.current?.focus({ preventScroll: true });
+  }
   const add = (entry: NewEntry) => {
     const id = nextId.current++;
     setLog(list => [...list, { ...entry, id } as Entry]);
@@ -235,7 +263,7 @@ export default function AskBar({ role, userId, login, page, pageName, onOpen, on
   const newest = log.at(-1), next = newest?.kind === "answer" ? followUps(role, newest.answer.read) : [];
   // After an item, its own buttons are the next step.
   const suggestions = pending || newest?.kind === "item" || (newest?.kind === "booking" && !["done", "closed"].includes(newest.state.step)) ? [] : [...new Set([...next, ...SUGGESTIONS[role]])].filter(question => !asked.has(question)).slice(0, MAX_SUGGESTIONS);
-  const first = (onMore: () => void) => <FirstMessage data={data} items={items} all={all} isOpened={attention.isOpened} onPick={pick} onMore={onMore} onRetry={attention.refresh} />;
+  const first = (onMore: () => void) => <FirstMessage data={data} items={items} all={all || (open && activity)} isOpened={attention.isOpened} onPick={pick} onMore={onMore} onRetry={attention.refresh} activity={open && activity ? attention : undefined} />;
   const mark = <span className="ab-mark" data-new={(hasNew && !open) || undefined}><Sparkles size={18} aria-hidden="true" /></span>;
   const label = open ? "Close HAVEN AI" : hasNew ? `Open HAVEN AI. ${heading(waiting)}` : "Open HAVEN AI";
 
@@ -246,8 +274,8 @@ export default function AskBar({ role, userId, login, page, pageName, onOpen, on
       ? <button ref={opener} type="button" className="ab-icon" aria-label={label} aria-expanded={open} onClick={() => open ? close() : show()}>{open ? <X size={22} aria-hidden="true" /> : mark}</button>
       : <div className="ab-bar" onFocus={event => { if (event.target === field.current && text) show(); }} onClick={event => { if (event.target === field.current) show(); }}>
         <button ref={opener} type="button" className="ab-icon" aria-label={label} aria-expanded={open} onClick={() => open ? close() : show()}>{mark}</button>
-        {open ? <p className="ab-title">HAVEN AI<button type="button" className="ab-close" aria-label="Close" onClick={close}><X size={18} aria-hidden="true" /></button></p>
-          : <AskForm className="ab-form" field={field} value={text} busy={Boolean(pending)} placeholder="How can I help you?" onType={value => { setText(value); show(); }} onSend={() => void ask(text)} />}</div>}
+        {open ? <p className="ab-title">HAVEN AI<small>{roleName(role)}</small><button type="button" className="ab-close" aria-label="Close" onClick={close}><X size={18} aria-hidden="true" /></button></p>
+          : <AskForm className="ab-form" field={field} value={text} busy={Boolean(pending)} placeholder="Ask HAVEN AI" onType={value => { setText(value); show(); }} onSend={() => void ask(text)} />}</div>}
     {greeting && !open && waiting > 0 && (compact ? <div className="ab-strip" role="status">
       <button type="button" onClick={show}><b>{heading(waiting)}</b><span>See list</span><ChevronRight size={18} aria-hidden="true" /></button>
       <button type="button" className="ab-close" aria-label="Dismiss" onClick={() => setGreeting(false)}><X size={18} aria-hidden="true" /></button></div>
@@ -255,14 +283,35 @@ export default function AskBar({ role, userId, login, page, pageName, onOpen, on
       {first(() => { setAll(true); show(); })}
       <button type="button" className="ab-close" aria-label="Dismiss" onClick={() => setGreeting(false)}><X size={18} aria-hidden="true" /></button></section>)}
     {open && <section className="ab-panel ab-talk" aria-label="HAVEN AI">
+      <div className="ab-toolbar">
+        <SlidingRail role="group" aria-label="HAVEN AI views" active={view} className="ab-switch">
+          {(Object.keys(views) as View[]).map(name => {
+            const Icon = views[name];
+            return <button type="button" key={name} aria-pressed={name === view} onClick={() => switchView(name)}>
+              <Icon size={16} aria-hidden="true" />{name}
+            </button>;
+          })}
+        </SlidingRail>
+        <button type="button" className="ab-history" aria-pressed={activity} aria-label="Shift activity" title="Shift activity" onClick={() => { switchView("Brief"); setActivity(!activity); }}>
+          <History size={18} aria-hidden="true" />
+        </button>
+      </div>
       <div ref={talk} className="ab-log" aria-live="polite" tabIndex={0} role="group" aria-label="Conversation">
-        {first(() => setAll(true))}
+        {view === "Brief" ? first(() => setAll(true)) : <>
+          {view === "Guide"
+            ? <TaskGuide role={role} items={items} pick={pick} ask={ask} draft={draft} busy={!!pending} openButton={openButton} pageName={pageName} />
+            : <Pulse role={role} openButton={openButton} />}
+          {(waiting > 0 || data?.missed.length || !data) ? <button type="button" className="ab-back" onClick={() => switchView("Brief")}>
+            <ClipboardList size={17} aria-hidden="true" /><strong>{waiting ? waiting + " to review" : "Shift brief"}</strong>
+            <span>{items[0]?.fact ?? "Check records"}</span><ChevronRight size={17} aria-hidden="true" />
+          </button> : null}
+        </>}
         {log.map((entry, index) => <article key={entry.id} ref={!pending && index === log.length - 1 ? last : undefined}>
           <p className="ab-question">{entry.kind === "item" ? `Help me with this: ${entry.item.fact}` : entry.kind === "answer" ? entry.answer.question : entry.question}</p>
           {entry.kind === "item" ? itemEntry(entry) : entry.kind === "answer" ? answerEntry(entry) : entry.kind === "booking" ? bookingEntry(entry) : entry.kind === "note" ? <Says><p>{entry.text}</p></Says>
             : <Says below={<div className="ab-actions"><button type="button" disabled={Boolean(pending)} onClick={() => void ask(entry.question)}>Ask again</button></div>}><p role="alert">{entry.problem} Your list and all hotel pages still work.</p></Says>}</article>)}
         {pending && <article ref={last}><p className="ab-question">{pending}</p><Says><p className="ab-wait"><i /><i /><i /><span className="sr-only">Checking HAVEN&apos;s records</span></p></Says></article>}
-        {suggestions.length > 0 && <div className="ab-suggest">{suggestions.map(question => <button key={question} type="button" onClick={() => void ask(question)}>{question}</button>)}</div>}</div>
+        {suggestions.length > 0 && (view === "Brief" || log.length > 0) && <div className="ab-suggest">{suggestions.map(question => <button key={question} type="button" onClick={() => void ask(question)}>{question}</button>)}</div>}</div>
       <Composer field={field} value={text} busy={Boolean(pending)} voiceNote={role === "front_desk" ? "Your browser may send your voice to Google or Apple. Never say card details." : "Your browser turns your voice into text, so do not say guest names or card details."} onType={setText} onSend={() => void ask(text)} /></section>}
     </div>
   </div>;

@@ -94,7 +94,12 @@ it("opens the real screen for check-in, checkout and payment, and saves nothing"
 it("shows the cleaning checklist before a room is finished, and keeps one key for an inspection", async () => {
   render(<ActionButtons actions={[{ kind: "task-finish", id: "t1", label: "Finish cleaning room 203", effect: "Confirm only if all of these are done." }]} />);
   fireEvent.click(button("Finish cleaning room 203"));
-  for (const text of ["Bed made with clean linen", "Bathroom clean", "Trash removed", "Towels and amenities restocked", "No damage found"]) expect(screen.getByText(text)).toBeTruthy();
+  for (const text of ["Bed made with clean linen", "Bathroom clean", "Trash removed", "Towels and amenities restocked", "No damage found"]) {
+    expect(button("Confirm").hasAttribute("disabled")).toBe(true);
+    fireEvent.click(screen.getByRole("checkbox", { name: text }));
+  }
+  expect(sent).toHaveLength(0);
+  expect(button("Confirm").hasAttribute("disabled")).toBe(false);
   fireEvent.click(button("Confirm"));
   await screen.findByText(/Cleaning is finished/);
   expect(sent[0]).toEqual({ url: "/api/housekeeping/tasks/t1/complete", body: { checklist: { bed_and_linen: true, bathroom: true, trash: true, amenities: true, damage_found: false } } });
@@ -115,8 +120,11 @@ it("reads out every value of a graph", () => {
   render(<GraphCard graph={graph} />);
   expect(button("Sat, Dec: 60% booked, 85% expected").getAttribute("aria-pressed")).toBe("true");
   fireEvent.click(button("Fri, Dec: 40% booked, 50% expected"));
-  expect(screen.getByText("40% booked, 50% expected")).toBeTruthy();
+  expect(screen.getByRole("status").textContent).toContain("40% booked, 50% expected");
+  fireEvent.keyDown(button("Fri, Dec: 40% booked, 50% expected"), { key: "End" });
+  expect(screen.getByRole("status").textContent).toContain("60% booked, 85% expected");
   cleanup();
   render(<GraphCard graph={{ title: "Room income", kind: "rows", series: ["Income"], points: [{ label: "This month so far", name: "This month so far", values: [252000], marks: ["₱252,000"], text: "₱252,000" }] }} />);
+  fireEvent.click(screen.getByText("View all figures"));
   expect(screen.getByRole("table", { name: "Room income" }).textContent).toContain("₱252,000");
 });

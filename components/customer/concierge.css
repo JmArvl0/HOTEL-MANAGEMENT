@@ -1,155 +1,109 @@
-/* Guest concierge. Uses the guest portal's --cp-* palette and its serif for the hotel's own voice. */
-.customer-shell .concierge-desk { position: fixed; z-index: 45; right: 0; bottom: 0; top: 65px; width: 404px; display: flex; flex-direction: column; background: var(--cp-panel); color: var(--cp-text); border-left: 1px solid var(--cp-line); font: 400 15px/1.5 var(--font-sans); letter-spacing: 0; text-transform: none; outline: none; animation: concierge-desk-in .2s ease-out; }
-@keyframes concierge-desk-in { from { opacity: 0; transform: translateX(14px); } }
-.concierge-desk :where(p, h2, ul, ol, fieldset) { margin: 0; padding: 0; border: 0; list-style: none; min-width: 0; }
-.concierge-desk :where(button, input, textarea) { font: inherit; color: inherit; letter-spacing: 0; text-transform: none; }
-.concierge-desk button { cursor: pointer; }
-.concierge-desk button:disabled { cursor: default; opacity: .5; }
-.concierge-desk svg { flex: none; }
-.concierge-desk small { display: block; font-size: 15px; line-height: 1.4; color: var(--cp-muted); }
-.concierge-desk strong { font-weight: 620; }
-.concierge-desk :is(button, a, input, textarea):focus-visible { outline: 2px solid var(--cp-gold); outline-offset: 2px; }
-.concierge-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-
-.concierge-top { display: flex; align-items: center; gap: 8px; padding: 12px 12px 12px 20px; border-bottom: 1px solid var(--cp-line-soft); }
-.concierge-top > div { flex: 1; min-width: 0; }
-.customer-shell .concierge-top h2 { font: 500 21px/1.25 var(--font-display); color: var(--cp-text); }
-.concierge-top p { font-size: 15px; color: var(--cp-muted); }
-.concierge-person { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid var(--cp-line); border-radius: 8px; background: var(--cp-panel); font-size: 16px !important; font-weight: 600 !important; white-space: nowrap; }
-.concierge-person[aria-expanded=true] { background: var(--cp-panel-2); }
-.concierge-close { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: none; }
-.concierge-person-box { padding: 14px 20px 16px; border-bottom: 1px solid var(--cp-line-soft); background: var(--cp-panel-2); }
-.concierge-person-box > p { margin-bottom: 8px; font-weight: 620; }
-.concierge-ways { display: grid; border: 1px solid var(--cp-line); border-radius: 10px; background: var(--cp-panel); overflow: hidden; }
-.concierge-ways :is(a, button) { display: flex; align-items: center; gap: 13px; min-height: 58px; padding: 8px 14px; border: 0; background: none; color: var(--cp-text); text-align: start; text-decoration: none; }
-.concierge-ways > * + * { border-top: 1px solid var(--cp-line-soft) !important; }
-.concierge-ways svg { color: var(--cp-gold); }
-.concierge-ways :is(strong, small) { display: block; font-size: 16px; overflow-wrap: anywhere; }
-.concierge-ways :is(a, button):focus-visible { outline-offset: -3px; }
-.concierge-ways :is(a, button):hover, .concierge-needs button:hover:not(:disabled), .concierge-stay:hover { background: var(--cp-panel-2); }
-
-.concierge-sent { border-bottom: 1px solid var(--cp-line-soft); background: var(--st-pos-bg); }
-.concierge-sent > button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 20px; border: 0; background: none; text-align: start; }
-.concierge-sent > button > span { flex: 1; min-width: 0; }
-.concierge-sent > button > svg:first-child { color: var(--st-pos-fg); }
-.concierge-sent :is(strong) { display: block; font-size: 16px; line-height: 1.4; }
-.concierge-sent small { color: var(--cp-text); }
-.concierge-sent [aria-expanded=true] > svg:last-child { transform: rotate(180deg); }
-.concierge-sent li { display: flex; align-items: center; gap: 12px; padding: 6px 14px 6px 49px; border-top: 1px solid var(--cp-line-soft); }
-.concierge-sent li > span { flex: 1; min-width: 0; }
-.concierge-sent li button { min-height: 44px; padding: 0 8px; border: 0; background: none; font-size: 16px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
-
-.concierge-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px; scrollbar-width: thin; }
-.concierge-hello { font: 500 25px/1.25 var(--font-display); letter-spacing: -.01em; margin-bottom: 16px !important; }
-.concierge-stay { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; padding: 13px 16px; border: 1px solid var(--cp-line); border-radius: 10px; background: none; text-align: start; }
-.concierge-stay strong { display: block; margin-top: 2px; font-size: 22px; line-height: 1.2; letter-spacing: -.02em; }
-.concierge-nights { text-align: end; }
-.concierge-nights i { display: flex; justify-content: flex-end; gap: 4px; margin-top: 7px; }
-.concierge-nights b { width: 20px; height: 5px; border-radius: 3px; background: var(--cp-line); }
-.concierge-nights b[data-on] { background: var(--cp-gold); }
-.concierge-needs { display: grid; grid-template-columns: 1fr 1fr; margin-top: 12px; border: 1px solid var(--cp-line); border-radius: 10px; overflow: hidden; }
-.concierge-needs button { display: flex; align-items: center; gap: 12px; min-height: 70px; padding: 10px 12px 10px 15px; border: 0; background: none; text-align: start; }
-.concierge-needs button:nth-child(even) { border-left: 1px solid var(--cp-line-soft); }
-.concierge-needs button:nth-child(n+3) { border-top: 1px solid var(--cp-line-soft); }
-.concierge-needs button:focus-visible { outline-offset: -3px; }
-.concierge-needs svg { color: var(--cp-gold); }
-.concierge-needs strong { display: block; font-size: 16px; line-height: 1.35; }
-
-.concierge-turns { display: grid; gap: 14px; }
-.concierge-turns:not(:empty) { margin-top: 24px; }
-.concierge-turn { display: grid; gap: 9px; min-width: 0; animation: concierge-turn-in .2s ease-out; }
-@keyframes concierge-turn-in { from { opacity: 0; transform: translateY(6px); } }
-.concierge-turn[data-from=guest] > p { justify-self: end; max-width: 86%; padding: 9px 14px; border-radius: 14px 14px 4px 14px; background: var(--cp-panel-2); overflow-wrap: anywhere; }
-.concierge-turn[data-from=guest] { margin-top: 6px; }
-.concierge-turn[data-from=guest]:last-child, .concierge-turn[data-from=guest]:nth-last-child(2) { scroll-margin-top: 12px; }
-.concierge-desk .concierge-source { display: inline-flex; align-items: center; gap: 5px; }
-.concierge-answer { overflow-wrap: anywhere; }
-.concierge-answer :where(h3, h4) { margin: 0 0 4px; font: 620 15px/1.4 var(--font-sans); }
-.concierge-answer :is(ul, ol) { padding-left: 20px; list-style: disc; }
-.concierge-answer ol { list-style: decimal; }
-.concierge-answer > * + * { margin-top: 8px; }
-.concierge-link { padding: 0; border: 0; background: none; font-weight: 600 !important; text-decoration: underline; text-underline-offset: 3px; }
-.concierge-sent > .concierge-alert { padding: 0 20px 8px; }
-.concierge-busy { color: var(--cp-muted); }
-.concierge-info { padding: 15px 16px; border: 1px solid var(--cp-line); border-radius: 12px; }
-.concierge-info:has(.concierge-ways), .concierge-info:has(.concierge-places) { padding: 0; }
-.concierge-info .concierge-ways { border: 0; }
-.concierge-big { font: 500 27px/1.2 var(--font-display); margin-bottom: 6px !important; }
-.concierge-do { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 13px; padding: 0 15px; border: 1px solid var(--cp-line); border-radius: 8px; background: none; color: var(--cp-text) !important; font-size: 16px !important; font-weight: 600 !important; text-decoration: none; }
-.concierge-do:hover { background: var(--cp-panel-2); }
-.concierge-info ol { counter-reset: step; display: grid; gap: 11px; }
-.concierge-info ol li { counter-increment: step; position: relative; padding-left: 36px; }
-.concierge-info ol li::before { content: counter(step); position: absolute; left: 0; top: -1px; display: grid; place-items: center; width: 25px; height: 25px; border: 1px solid var(--cp-line); border-radius: 50%; font-size: 15px; font-weight: 600; color: var(--cp-gold); }
-.concierge-places li { display: flex; align-items: center; gap: 12px; padding: 11px 15px; }
-.concierge-places li + li { border-top: 1px solid var(--cp-line-soft); }
-.concierge-places svg { color: var(--cp-gold); }
-.concierge-places span { flex: 1; min-width: 0; }
-.concierge-places strong { display: block; font-size: 16px; line-height: 1.35; }
-.concierge-places b { font-size: 15px; font-weight: 500; white-space: nowrap; }
-
-/* The ticket: a stub on top, details below the fold. */
-.concierge-ticket { border: 1px solid var(--cp-line); border-radius: 12px; background: var(--cp-panel); }
-.concierge-ticket header { display: flex; align-items: center; gap: 12px; padding: 13px 14px; }
-.concierge-ticket header > span { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 9px; color: var(--cp-gold); background: var(--cp-panel-2); }
-.concierge-ticket header > div:not(.concierge-count) { flex: 1; min-width: 0; }
-.concierge-ticket header strong { display: block; font-size: 16px; line-height: 1.35; }
-.concierge-ticket-body { position: relative; display: grid; gap: 13px; padding: 14px; border-top: 1.5px dashed var(--cp-line); }
-.concierge-ticket-body::before, .concierge-ticket-body::after { content: ""; position: absolute; top: -8px; width: 14px; height: 14px; border: 1px solid var(--cp-line); border-radius: 50%; background: var(--cp-panel); clip-path: inset(-1px -1px -1px 7px); left: -8px; }
-.concierge-ticket-body::after { left: auto; right: -8px; clip-path: inset(-1px 7px -1px -1px); }
-.concierge-ticket[data-status] { background: var(--st-pos-bg); border-color: var(--st-pos-bd); }
-.concierge-ticket[data-status] header > span { color: var(--st-pos-fg); background: var(--cp-panel); }
-.concierge-ticket[data-status] small { color: var(--cp-text); }
-.concierge-ticket[data-status] > p { padding: 0 14px 13px 64px; font-size: 16px; }
-.concierge-ticket[data-status=withdrawn] { background: var(--cp-panel-2); border-color: var(--cp-line); }
-.concierge-ticket[data-status=withdrawn] header > span { color: var(--cp-muted); }
-.concierge-count { display: flex; align-items: center; border: 1px solid var(--cp-line); border-radius: 9px; }
-.concierge-count button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 9px; background: none; }
-.concierge-count output { min-width: 20px; text-align: center; font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums; }
-.concierge-ticket :is(legend, label) { padding: 0; font-size: 16px; font-weight: 600; color: var(--cp-text); }
-.concierge-ticket fieldset > div { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 7px; }
-.concierge-ticket fieldset button { flex: 1 1 auto; min-height: 44px; padding: 0 12px; border: 1px solid var(--cp-line); border-radius: 8px; background: none; font-size: 16px; font-weight: 550; }
-.concierge-ticket fieldset button[aria-pressed=true] { border-color: var(--cp-text); box-shadow: inset 0 0 0 1px var(--cp-text); background: var(--cp-panel-2); }
-.concierge-ticket label { display: grid; gap: 7px; }
-.customer-shell .concierge-ticket :is(textarea, input) { width: 100%; min-width: 0; min-height: 44px; margin: 0; padding: 10px 12px; border: 1px solid var(--cp-line); border-radius: 8px; background: var(--cp-panel); color: var(--cp-text); font: 400 15px/1.45 var(--font-sans); resize: vertical; }
-.concierge-ticket fieldset input { margin-top: 8px !important; }
-.concierge-alert { font-size: 16px; color: var(--cp-danger); }
-.concierge-send { min-height: 48px; border: 0; border-radius: 8px; background: var(--cp-text); color: var(--cp-panel) !important; font-weight: 620 !important; }
-
-.concierge-bottom { padding: 12px 20px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--cp-line-soft); background: var(--cp-panel); }
-.concierge-bottom form { display: flex; gap: 6px; padding: 4px; border: 1px solid var(--cp-line); border-radius: 12px; background: var(--cp-panel); }
-.concierge-bottom form:focus-within { border-color: var(--cp-text); }
-.customer-shell .concierge-bottom input { flex: 1; width: 0; min-width: 0; min-height: 44px; margin: 0; padding: 0 10px; border: 0; background: none; color: var(--cp-text); font: 400 15px/1.4 var(--font-sans); outline: none !important; box-shadow: none !important; }
-.concierge-bottom input::placeholder { color: var(--cp-muted); opacity: 1; }
-.concierge-bottom button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 9px; background: var(--cp-text); color: var(--cp-panel) !important; }
-.concierge-bottom button:disabled { background: var(--cp-panel-2); color: var(--cp-muted) !important; opacity: 1; }
-.concierge-bottom > p { margin-top: 8px; font-size: 15px; line-height: 1.4; color: var(--cp-muted); }
-
-/* Wide screens: the page makes room, so the stay stays readable beside the conversation. */
-@media (min-width: 1200px) { .customer-shell:has(.concierge-desk) .customer-content { padding-right: 432px; } }
-@media (max-width: 1199px) { .customer-shell .concierge-desk { box-shadow: 0 18px 50px rgb(12 26 43 / .28); } }
-@media (max-width: 680px) {
-  .customer-shell.customer-booking-flow .concierge-desk { display: none; }
-  .customer-shell .concierge-desk { z-index: 200; top: var(--cg-top, 0); bottom: auto; width: 100%; height: var(--cg-height, 100dvh); border: 0; animation-name: concierge-turn-in; }
-  .customer-shell .concierge-desk :is(input, textarea) { font-size: 16px; }
-  .concierge-scroll { padding: 18px 16px; }
-  .concierge-top { padding: 8px 6px 8px 16px; }
-  .concierge-person { padding: 0 12px; }
-  .concierge-sent > button, .concierge-person-box { padding-inline: 16px; }
-  .concierge-bottom { padding-inline: 12px; }
+/* Concierge stays in the guest shell. Its dialogs inherit the same portal tokens. */
+.concierge-desk, .cg-detail {
+  --cg-soft: color-mix(in srgb,var(--cp-green) 10%,var(--cp-panel));
+  --cg-edge: color-mix(in srgb,var(--cp-line) 83%,var(--cp-panel));
+  color:var(--cp-text); font:450 14px/1.5 var(--font-sans); font-variant-numeric:tabular-nums;
+  text-transform:none; letter-spacing:0; overflow-wrap:anywhere;
 }
-@media (max-width: 350px) { .concierge-needs button { flex-direction: column; align-items: flex-start; gap: 5px; } .concierge-ticket header { flex-wrap: wrap; } .concierge-count { width: 100%; justify-content: space-between; } }
-@media (prefers-reduced-motion: reduce) { .concierge-desk, .concierge-turn { animation: none !important; } }
-@media print { .customer-shell .concierge-desk { display: none; } }
-
-/* Easier to read inside a dialog: DESIGN.md section 6. */
-.haven-modal-portal .modal-content :is(
-  .concierge-bottom > p,
-  .concierge-desk small,
-  .concierge-top p
-) { font-size: 15px; }
-.haven-modal-portal .modal-content :is(
-  .concierge-needs strong,
-  .concierge-person,
-  .concierge-ticket :is(legend, label),
-  .concierge-ticket fieldset button
-) { font-size: 16px; }
+.customer-shell .concierge-desk {
+  position:fixed; z-index:70; top:78px; right:20px; width:min(454px,calc(100vw - 40px));
+  height:min(800px,calc(100dvh - 98px)); overflow:hidden; display:flex; flex-direction:column;
+  background:var(--cp-panel); border:1px solid var(--cp-line); border-radius:24px;
+  box-shadow:0 18px 60px #091c3433,0 3px 16px #0e22300e; outline:none; animation:cg-in .18s ease-out;
+}
+@keyframes cg-in { from { opacity:0; transform:translateY(8px); } }
+:is(.concierge-desk,.cg-detail) :where(p,h2,h3,dl,dd,ol,fieldset) {margin:0;padding:0;border:0;list-style:none;min-width:0}
+:is(.concierge-desk,.cg-detail) :where(button:not(.btn),input,textarea,a) {font:inherit;color:inherit;letter-spacing:normal;text-transform:none}
+:is(.concierge-desk,.cg-detail) :where(button:not(.btn),a){cursor:pointer;border:0;padding:0;background:none;text-decoration:none}
+:is(.concierge-desk,.cg-detail) button:disabled {cursor:default;opacity:.6}
+:is(.concierge-desk,.cg-detail) svg {flex:none}
+:is(.concierge-desk,.cg-detail) :is(button,a,input,textarea):focus-visible {outline:2px solid var(--cp-green);outline-offset:2px}
+.cg-header,.cg-header button,.cg-logo,.cg-date,.cg-card,.cg-shortcuts,.cg-shortcuts button,.cg-bottom form,.cg-bottom form button,.cg-row,.cg-label,.cg-count,.cg-edit fieldset div,.cg-link,.cg-count button {display:flex;align-items:center;gap:8px}
+.cg-header {padding:13px 12px 13px 19px;gap:10px;border-bottom:1px solid var(--cg-edge);flex:none}
+.cg-header .cg-logo {color:#ffda99;background:#102e42;flex:none;justify-content:center;border-radius:15px;width:44px;height:44px}
+.cg-header>div {margin-right:auto}
+.customer-shell .cg-header h2 {font:660 18px/1.3 var(--font-sans);color:var(--cp-text);letter-spacing:-.035em;margin:0}
+.cg-header>div button {color:var(--cp-muted);min-height:26px;gap:3px;font-size:13px;text-align:left}
+.cg-header .cg-desk,.cg-shortcuts button,.cg-count button,.cg-edit fieldset button {border:1px solid var(--cp-line);border-radius:11px;padding:7px 12px;font-weight:590;font-size:13px;min-height:42px;justify-content:center}
+.cg-header .cg-close,.cg-bottom form button {width:40px;height:40px;flex:none;justify-content:center;border-radius:50%}
+.cg-scroll {overflow:auto;min-height:0;flex:1;scrollbar-width:thin;overscroll-behavior:contain;padding:18px 20px}
+.cg-date {justify-content:space-between;color:var(--cp-muted);padding-bottom:15px}
+.customer-shell .cg-date h3,.customer-shell .cg-plan h3,.cg-detail h3 {font:550 28px/1.2 var(--font-display);letter-spacing:-.035em;color:var(--cp-text);margin:0}
+.cg-scroll .cg-track {list-style:none;margin:0;padding:0}
+.cg-track li {position:relative;margin:0;padding:0;list-style:none}
+.cg-track li+li {margin-top:8px}
+.cg-track li:not(:last-child)::before,.cg-track li:not(:first-child)::after {content:"";position:absolute;left:calc(5.2em + 14px);width:1px;background:var(--cp-line);height:calc(50% + 5px);pointer-events:none}
+.cg-track li:not(:last-child)::before {top:50%}
+.cg-track li:not(:first-child)::after {bottom:50%}
+.cg-track .cg-event {display:grid;grid-template-columns:5.2em 9px minmax(0,1fr);gap:10px;align-items:center;text-align:left;width:100%}
+.cg-event>span:first-child {font-size:13px;font-weight:600;color:var(--cp-muted);text-align:right}
+.cg-event>i {width:9px;height:9px;border-radius:50%;border:1px solid var(--cp-muted);background:var(--cp-panel);position:relative;z-index:1}
+.cg-event .cg-card {border:1px solid var(--cg-edge);min-height:69px;padding:9px 10px;border-radius:14px;transition:background .14s ease-out,border-color .14s ease-out}
+.cg-card img {width:46px;height:46px;flex:none;object-fit:cover;border-radius:10px}
+.cg-card span,.cg-row span {flex:1;min-width:0}
+.cg-card strong {font-size:14px;font-weight:630}
+.cg-card small,.cg-row small {display:block;font:450 13px/1.45 var(--font-sans);color:var(--cp-muted);margin-top:2px}
+.cg-track li:first-child .cg-event>i {background:var(--cp-green);border-color:var(--cp-green);box-shadow:inset 0 0 0 2px var(--cp-panel)}
+.cg-track li:first-child .cg-event>span {color:var(--cp-green)}
+.cg-track li:first-child .cg-card,.cg-edit fieldset button[aria-pressed=true] {background:var(--cg-soft);border-color:transparent;color:var(--cp-green)}
+.cg-bottom {padding:10px 18px 14px;flex:none}
+.cg-shortcuts {margin-bottom:13px}
+.cg-shortcuts button {flex:1;padding:8px;gap:6px}
+.cg-bottom form {background:var(--cp-panel);border:1px solid color-mix(in srgb,var(--cp-muted) 65%,var(--cp-panel));border-radius:18px;padding:6px;gap:4px}
+.cg-bottom form:focus-within {outline:2px solid var(--cp-green);outline-offset:1px}
+.cg-bottom form input {padding:0 5px;background:none;border:none;box-shadow:none;outline:none!important;flex:1;min-width:0;height:40px;font-size:15px}
+.cg-bottom form input::placeholder {opacity:1;color:var(--cp-muted)}
+.cg-bottom form button[type=submit],.cg-detail .cg-primary,.cg-plan .cg-primary {color:white;background:#106554}
+.cg-bottom form button[type=submit]:disabled {opacity:1;background:var(--cp-panel-2);color:var(--cp-muted)}
+.cg-bottom p {color:var(--cp-muted);font-size:12px;text-align:center;margin:9px 0 0}
+.cg-history article,.cg-history>p {margin-top:14px;max-width:95%;border-radius:16px;background:var(--cp-panel-2);padding:13px 14px}
+.cg-history article[data-from=guest] {background:#102e42;color:white;max-width:88%;width:fit-content;margin-left:auto;border-bottom-right-radius:4px}
+.cg-history article[data-from=guest] p {color:white}
+.cg-label {color:var(--cp-green);font-weight:600;font-size:13px;margin-bottom:6px}
+.cg-detail,.cg-edit,.cg-plan {display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+:is(.cg-detail,.concierge-desk) .cg-row {justify-content:space-between;width:100%;gap:11px;min-height:49px;border-radius:12px;border:1px solid var(--cp-line);font-weight:580;padding:10px 13px;text-align:left;background:var(--cp-panel)}
+.cg-row>svg:first-child,.cg-detail .cg-link {color:var(--cp-green)}
+.cg-row>svg:last-child:not(:first-child) {margin-left:auto}
+.cg-history .cg-row:not(:first-child) {margin-top:9px}
+.cg-detail .cg-link {width:fit-content;min-height:35px;font-weight:600}
+.cg-detail dl>div {display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:12px 0;border-bottom:1px solid var(--cg-edge)}
+.cg-detail dt {color:var(--cp-muted)}
+.cg-detail dd {text-align:right;font-weight:590}
+.cg-count strong {flex:1}
+.cg-count output {text-align:center;min-width:29px;font-weight:600}
+.cg-edit fieldset div {flex-wrap:wrap}
+.cg-edit label {display:grid;gap:7px;min-width:0}
+.cg-edit legend,.cg-edit label {font-weight:580}
+.cg-edit legend {margin-bottom:8px}
+.cg-edit :is(input,textarea) {width:100%;min-width:0;border-radius:11px;background:var(--cp-panel);border:1px solid var(--cp-line);font-size:16px;font-weight:430;min-height:44px;padding:9px 12px;resize:vertical}
+.cg-edit input[type=time] {margin-top:10px}
+.cg-alert {color:var(--cp-danger)}
+.cg-detail .cg-primary,.cg-plan .cg-primary {font-weight:600;padding:12px 16px;border-radius:12px;min-height:45px;text-align:center}
+@media(hover:hover) {
+  .cg-close:hover,.cg-desk:hover,.cg-shortcuts button:hover,.cg-count button:hover,.cg-edit fieldset button:hover,:is(.concierge-desk,.cg-detail) .cg-row:hover,.cg-track .cg-event:hover .cg-card {background:var(--cg-soft);border-color:var(--cp-green)}
+  .cg-primary:hover {filter:brightness(.91)}
+}
+@media(max-width:680px) {
+  .customer-shell .concierge-desk {z-index:200;inset:var(--cg-top,0) 0 auto;width:100%;height:var(--cg-height,100dvh);border:none;border-radius:0}
+  .cg-scroll {padding:16px}
+  .cg-header {padding:10px 8px 10px 14px;gap:8px}
+  .cg-bottom {padding:8px 14px max(10px,env(safe-area-inset-bottom))}
+  .cg-bottom form input {font-size:16px}
+}
+@media(max-width:390px) {
+  .cg-shortcuts button {padding-inline:5px;font-size:12px;gap:4px}
+  .cg-header .cg-desk {padding-inline:8px;gap:4px}
+  .cg-track .cg-event {grid-template-columns:4.6em 9px minmax(0,1fr);gap:7px}
+  .cg-track li:not(:last-child)::before,.cg-track li:not(:first-child)::after {left:calc(4.6em + 11px)}
+  .cg-event .cg-card {padding:8px;gap:6px}
+  .cg-card img {width:40px;height:40px}
+}
+@media(max-width:355px) {
+  .cg-header .cg-logo {display:none}
+  .cg-scroll {padding-inline:10px}
+  .cg-shortcuts button svg {display:none}
+}
+@media(max-height:515px) {.cg-bottom p{margin-top:4px}.cg-header,.cg-bottom {padding-block:5px}.cg-shortcuts {margin-bottom:6px}}
+@media(max-height:355px) {.cg-shortcuts {display:none}}
+@media(prefers-reduced-motion:reduce){.concierge-desk,.cg-card {transition:none;animation:none!important}}
+@media print {.customer-shell .concierge-desk{display:none}}

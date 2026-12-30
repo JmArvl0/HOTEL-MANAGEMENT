@@ -24,7 +24,7 @@ import { HavenNotificationBell } from "@/components/ui";
 import { CustomerToastProvider } from "@/components/customer/customer-toast";
 import { SessionExpiryGuard } from "@/components/auth/session-expiry-guard";
 import ConciergeFloat from "@/components/customer/concierge-float";
-import { CommandPalette, type CommandItem } from "@/components/ui/command-palette";
+import { CommandPalette, commandShortcut, type CommandItem } from "@/components/ui/command-palette";
 import { leaveBooking } from "@/lib/booking-leave";
 
 const stayLink = { href: "/account", label: "My Stay", icon: Home, exact: true };
@@ -119,7 +119,14 @@ export function CustomerShell({ user, notifications, initialUnreadCount, session
     onOpenItem: (item: CustomerNotification) => { void markHistoryRead([item.id]); setHistoryOpen(false); },
   };
 
-  useEffect(() => { const onKeyDown = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setMobile(false); setCmdOpen((v) => !v) } }; window.addEventListener("keydown", onKeyDown); return () => window.removeEventListener("keydown", onKeyDown) }, []);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!commandShortcut(event)) return;
+      setMobile(false); setBellPinned(false); setAccountOpen(false); setCmdOpen(v => !v);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
   useEffect(() => { if (!bellPinned) return; const outside = (event: Event) => { if (bell.current && !bell.current.contains(event.target as Node)) setBellPinned(false) }; const escape = (event: KeyboardEvent) => { if (event.key === "Escape") { setBellPinned(false); bellBtn.current?.focus(); } }; document.addEventListener("pointerdown", outside); document.addEventListener("keydown", escape); return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape) } }, [bellPinned]);
   useEffect(() => { if (!accountOpen) return; const outside = (event: Event) => { if (account.current && !account.current.contains(event.target as Node)) setAccountOpen(false) }; const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setAccountOpen(false) }; document.addEventListener("pointerdown", outside); document.addEventListener("keydown", escape); return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape) } }, [accountOpen]);
   // An open ride page announces a Fleet update; pull the matching notice into the bell.
@@ -151,7 +158,7 @@ export function CustomerShell({ user, notifications, initialUnreadCount, session
       { id: "rewards", label: "HAVEN Rewards", category: "Navigation", hint: "Points and membership tier", icon: Award, onSelect: () => navigate("/account/loyalty") },
       { id: "profile", label: "My Profile", category: "Navigation", hint: "Personal details and contact", icon: UserRound, onSelect: () => navigate("/account/profile") },
       { id: "stay-guide", label: "Stay guide", category: "Navigation", hint: "Breakfast, facilities and directions", icon: MapPinned, onSelect: () => navigate(GUIDE.href) },
-      { id: "help", label: "Help & Support", category: "Navigation", hint: "FAQs and concierge support", icon: CircleHelp, onSelect: () => navigate("/account/help") },
+      { id: "help", label: "Help & Support", category: "Navigation", hint: "Hotel questions and Front Desk contact", icon: CircleHelp, onSelect: () => navigate("/account/help") },
       { id: "security", label: "Settings", category: "Navigation", hint: "Profile photo, password and sound", icon: Settings, onSelect: () => navigate("/account/settings") },
       { id: "notifications", label: "View Notifications", category: "Actions", hint: "Open notification inbox", icon: Bell, onSelect: openHistory },
       { id: "signout", label: "Sign Out", category: "Actions", hint: "Sign out of your Haven account", icon: LogOut, onSelect: () => leaveBooking(() => void signOut({ callbackUrl: "/" })) },
@@ -227,7 +234,7 @@ export function CustomerShell({ user, notifications, initialUnreadCount, session
           </nav>
         )}
         <HavenNotificationModal {...history} open={historyOpen} onClose={() => setHistoryOpen(false)} returnFocusRef={bellBtn} density="customer" />
-        <CommandPalette isOpen={cmdOpen} onClose={() => setCmdOpen(false)} items={commandItems} />
+        <CommandPalette pinScope={user.id ? `guest:${user.id}` : undefined} isOpen={cmdOpen} onClose={() => setCmdOpen(false)} items={commandItems} />
       </main>
     </div>
     </ProfilePhotoProvider>

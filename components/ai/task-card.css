@@ -1,0 +1,58 @@
+/* Shared by Guide, chat and the shift brief. Keep actions inside their own record. */
+.ab .ab-confirm {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:14px; width:100%;
+  container: ai-task / inline-size; overflow-wrap:anywhere;
+  padding:16px; background:var(--ab-card); border:1px solid var(--ab-line); border-radius:16px;
+}
+.ab .ab-says > div > .ab-confirm:only-child { border:0; padding:0; background:transparent; }
+.ab .ab-confirm > b, .ab .ab-done, .ab .ab-priority {
+  display:flex; align-items:flex-start; gap:9px; font-size:16px; line-height:1.4; font-weight:625;
+}
+.ab .ab-confirm > b svg,.ab .ab-done svg {color:var(--ab-teal); flex:none; margin-block-start:2px}
+.ab .ab-confirm small { display:block; margin-top:3px; font-weight:450; overflow-wrap:anywhere; }
+.ab .ab-confirm :is(label,legend) { font-size:14px; font-weight:550; }
+.ab .ab-confirm > label,.ab .ab-fields label {display:grid; gap:6px}
+.ab .ab-fields {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px}
+.ab .ab-fields [data-wide] {grid-column:1/-1}
+.ab .ab-confirm :is(input:not([type=radio],[type=checkbox]),textarea) {
+  width:100%; min-height:44px; padding:10px 12px; background:var(--ab-card);
+  border:1px solid color-mix(in srgb,var(--ab-mute) 76%,var(--ab-line)); border-radius:11px;
+  color:var(--ab-ink); font:400 16px/1.4 var(--font-sans); resize:vertical; color-scheme:dark;
+}
+.theme-light .ab .ab-confirm input {color-scheme:light}
+.ab .ab-confirm fieldset {display:flex; flex-wrap:wrap; gap:7px; border:0; margin:0; padding:0}
+.ab .ab-confirm fieldset:is(.ab-guests,.ab-checks) {display:grid; grid-template-columns:minmax(0,1fr)}
+.ab .ab-confirm fieldset legend {padding:0; margin:0 0 8px}
+.ab .ab-confirm fieldset label {
+  display:flex; align-items:center; gap:10px; padding:10px 12px; min-height:44px;
+  border-radius:11px; border:1px solid var(--ab-line); cursor:pointer;
+}
+.ab .ab-confirm fieldset label:has(:checked) {background:var(--ab-soft); border-color:var(--ab-teal)}
+.ab .ab-confirm input:is([type=radio],[type=checkbox]) {margin:0; width:19px; height:19px; flex:none; accent-color:var(--ab-teal)}
+.ab .ab-stay-guest {padding:12px 15px; background:var(--ab-soft); border-radius:12px}
+.ab .ab-confirm dl > div,.app-shell .app-header .ab .ab-total {display:flex; align-items:baseline; justify-content:space-between; gap:12px}
+.ab .ab-confirm dl > div {padding:10px 0; border-top:1px solid var(--ab-line)}
+.ab .ab-confirm dl > div:last-child {border-bottom:1px solid var(--ab-line)}
+.ab .ab-confirm dt {color:var(--ab-mute); max-width:50%; flex:none}
+.ab .ab-confirm dd {text-align:right; font-weight:550}
+.ab .ab-total {padding:10px 14px; background:var(--ab-soft); border-radius:10px}
+.ab .ab-total strong {font-size:18px; font-weight:650; font-variant-numeric:tabular-nums}
+.ab .ab-priority {padding:12px; font-size:14px; font-weight:450; background:var(--ab-soft); border-radius:12px}
+.ab .ab-priority strong {display:block; font-weight:620}
+.ab .ab-priority svg {flex:none; margin-top:1px}
+.ab .ab-priority[data-priority=high] {color:var(--ab-warn); background:var(--ab-warn-bg)}
+.ab .ab-priority:is([data-priority=critical],[data-priority=urgent]),
+.app-shell .app-header .ab .ab-confirm [role=alert] {color:var(--ab-bad); background:var(--ab-bad-bg); padding:12px; border-radius:10px}
+.ab .ab-confirm [role=alert] .ab-text {color:inherit; text-decoration:underline}
+.ab .ab-confirm .ab-booking-progress {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); list-style:none; gap:6px; padding:0}
+.ab .ab-booking-progress li {display:flex; gap:4px; padding-block:7px 0; align-items:center; border-top:4px solid var(--ab-line); color:var(--ab-mute); font-size:13px; font-weight:560}
+.ab .ab-booking-progress li:is([data-complete],[aria-current]) {border-color:var(--ab-teal); color:var(--ab-teal)}
+.ab .ab-booking-progress li[aria-current] {font-weight:700}
+.ab .ab-confirm .ab-actions button {min-height:44px; white-space:normal}
+@container ai-task (max-width:365px){
+  .ab-fields label:has(input[type=date]) {grid-column:1/-1}
+  .ab-confirm .ab-actions .ab-main {flex-basis:100%}
+  .ab-confirm .ab-actions button:not(.ab-main) {flex:auto}
+  .ab .ab-confirm .ab-booking-progress li {font-size:12px; gap:2px}
+}
+@media (max-width:510px){.ab .ab-confirm{padding:12px}}

@@ -1,10 +1,11 @@
 "use client";
 
 import { assess } from "@/lib/repair-priority";
-import { Check, Wrench } from "lucide-react";
+import { Check, ClipboardCheck, ShieldAlert, Wrench } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { actionRequest, checksOf, doneText, needsReason, REASON_MIN, REPORT_MAX, reportRequest, type HavenAction, type ProblemReport } from "@/lib/ai/actions";
 import { AI_SAVED_EVENT, fetchPublic, readResponse } from "@/lib/client-errors";
+import "./task-card.css";
 
 /** Two at a time, so the first record comes first. The next one appears when a step is done. */
 const SHOWN = 2;
@@ -36,17 +37,34 @@ export function useSend() {
 
 const Done = ({ children }: { children: ReactNode }) => <p className="ab-done" role="status"><Check size={18} aria-hidden="true" />{children}</p>;
 
+export function PriorityNote({ priority, reason, holdsRoom = false }: { priority: string; reason: string; holdsRoom?: boolean }) {
+  return <div className="ab-priority" data-priority={priority} aria-live="polite" aria-atomic="true">
+    <ShieldAlert size={18} aria-hidden="true" />
+    <div><strong>Automatic priority · {priority}</strong> <span>{reason}</span>
+      {holdsRoom && <strong>Haven blocks the room pending review.</strong>}
+    </div>
+  </div>;
+}
+
 function ConfirmCard({ action, onDone, onCancel }: { action: HavenAction; onDone: () => void; onCancel: () => void }) {
   const { busy, problem, unsure, run } = useSend(), [reason, setReason] = useState("");
   const title = useRef<HTMLElement>(null), id = useId(), asks = needsReason(action), checks = checksOf(action), [key] = useState(() => crypto.randomUUID());
+  const [verified, setVerified] = useState<string[]>([]);
   useEffect(() => { title.current?.focus(); }, []);
   return <div className="ab-confirm" role="group" aria-labelledby={id}>
-    <b id={id} ref={title} tabIndex={-1}>{nameOf(action)}?</b><p>{action.effect}</p>
-    {checks.length > 0 && <ul className="ab-checks">{checks.map(check => <li key={check}><Check size={16} aria-hidden="true" />{check}</li>)}</ul>}
+    <b id={id} ref={title} tabIndex={-1}><ClipboardCheck size={18} aria-hidden />{nameOf(action)}?</b><p>{action.effect}</p>
+    {checks.length > 0 && <fieldset className="ab-checks" disabled={busy || unsure}>
+      <legend>Room checklist</legend>
+      {checks.map(check => <label key={check}>
+        <input type="checkbox" checked={verified.includes(check)} onChange={event => setVerified(event.target.checked
+          ? [...verified, check] : verified.filter(value => value !== check))} />
+        {check}
+      </label>)}
+    </fieldset>}
     {asks && <label>Reason<input value={reason} maxLength={500} disabled={busy} onChange={event => setReason(event.target.value)} /></label>}
     {problem && <p role="alert">{problem}</p>}
     <div className="ab-actions">
-      {!unsure && <button type="button" className="ab-main" disabled={busy || (asks && reason.trim().length < REASON_MIN)} onClick={() => void run(actionRequest(action, reason, key), onDone)}>{busy ? "Saving" : "Confirm"}</button>}
+      {!unsure && <button type="button" className="ab-main" disabled={busy || verified.length !== checks.length || (asks && reason.trim().length < REASON_MIN)} onClick={() => void run(actionRequest(action, reason, key), onDone)}>{busy ? "Saving" : "Confirm"}</button>}
       <button type="button" disabled={busy} onClick={onCancel}>{unsure ? "Close" : "Cancel"}</button></div></div>;
 }
 
@@ -69,8 +87,8 @@ export function ReportCard({ report }: { report: ProblemReport }) {
   return <div className="ab-confirm" role="group" aria-labelledby={id}>
     <b id={id}><Wrench size={18} aria-hidden="true" />Report a problem in room {report.room}</b>
     <label>What is wrong<textarea rows={3} value={draft.problem} maxLength={REPORT_MAX} disabled={busy} onChange={event => setDraft({ ...draft, problem: event.target.value })} /></label>
-    {draft.problem.trim().length >= REASON_MIN && <p aria-live="polite">Automatic priority · {rating.priority}. {rating.reason}
-      {["high", "urgent", "critical"].includes(rating.priority) && " Haven blocks the room pending review."}</p>}
+    {draft.problem.trim().length >= REASON_MIN && <PriorityNote priority={rating.priority} reason={rating.reason}
+      holdsRoom={["high", "urgent", "critical"].includes(rating.priority)} />}
     {problem && <p role="alert">{problem}</p>}
     {/* The same key goes with every try, so a second press never makes a second report. */}
     <div className="ab-actions"><button type="button" className="ab-main" disabled={busy || draft.problem.trim().length < REASON_MIN} onClick={() => void run(reportRequest({ ...draft, priority: rating.priority }, key), () => setState("sent"))}>{busy ? "Sending" : unsure ? "Check and send again" : "Send report"}</button>

@@ -22,8 +22,9 @@ it("asks before a page change would throw away unsaved website edits", async () 
   const go = (name: string) => {
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     const palette = screen.getByRole("dialog");
-    fireEvent.change(within(palette).getByRole("textbox"), { target: { value: name } });
+    fireEvent.change(within(palette).getByRole("combobox", { name: "Search workspace" }), { target: { value: name } });
     fireEvent.click(within(palette).getAllByRole("option")[0]);
+    fireEvent.click(within(palette).getByRole("button", { name: "Open page" }));
   };
   go("Website Content");
   const headline = () => screen.findByRole("textbox", { name: "Hero headline" }) as Promise<HTMLInputElement>;
@@ -31,6 +32,9 @@ it("asks before a page change would throw away unsaved website edits", async () 
   expect(hasUnsavedChanges()).toBe(true);
 
   go("Dashboard");
+  await screen.findByRole("button", { name: "Keep editing" });
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+  expect(screen.queryByRole("combobox", { name: "Search workspace" })).toBeNull();
   fireEvent.click(await screen.findByRole("button", { name: "Keep editing" }));
   expect((await headline()).value).toBe("Not saved yet");
 

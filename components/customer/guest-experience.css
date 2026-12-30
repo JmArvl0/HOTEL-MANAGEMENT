@@ -65,14 +65,9 @@
 
 /* Guest dialog portals carry the customer-shell class, including nested pickup forms. */
 @media screen {
-  .haven-modal-portal.customer-shell .dialog-backdrop,
-  body:has(.customer-main) .saas-cmd-overlay {
+  .haven-modal-portal.customer-shell .dialog-backdrop {
     background: rgb(30 48 70 / 38%);
     backdrop-filter: blur(2px);
-  }
-  body:has(.customer-main) .saas-cmd-dialog {
-    border-radius: 16px;
-    box-shadow: 0 22px 70px rgb(16 32 52 / 20%);
   }
   .customer-shell .dialog .modal-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   .haven-modal-portal.customer-shell .dialog .modal-body :is(label, legend, textarea) {

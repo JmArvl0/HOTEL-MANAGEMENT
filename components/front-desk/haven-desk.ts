@@ -1,7 +1,7 @@
 import { BedDouble, Coffee, Footprints, Plus } from "lucide-react";
 import type { CommandItem } from "@/components/ui/command-palette";
 import { formatStayRange, friendlyStatus } from "@/lib/customer";
-import { formatPeso } from "@/lib/format";
+import { formatPeso, formatStayDate } from "@/lib/format";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import type { FrontDeskToday } from "@/lib/front-desk-today";
 import type { DashboardData } from "@/lib/types";
@@ -31,9 +31,12 @@ type StayResult = Omit<CommandItem, "onSelect"> & { stayId: string };
 export function deskCommands(today: FrontDeskToday | undefined, recent: DashboardData["recentReservations"],
   create: () => void, walkIn: () => void, breakfast: () => void) {
   const items: (CommandItem | StayResult)[] = [
-    { id: "desk-new", category: "Actions", label: "New booking", keywords: ["reservation"], icon: Plus, onSelect: create },
-    { id: "desk-walk-in", category: "Actions", label: "Walk-in", keywords: ["walk in"], icon: Footprints, onSelect: walkIn },
-    { id: "desk-breakfast", category: "Actions", label: "Breakfast service", icon: Coffee, onSelect: breakfast },
+    { id: "desk-walk-in", category: "Actions", label: "Walk-in", keywords: ["walk in", "tonight"], icon: Footprints,
+      hint: "Find a room for tonight", details: { rows: [["Check-in", today ? formatStayDate(today.today) : "Today"], ["Source", "Walk-in"]] }, onSelect: walkIn },
+    { id: "desk-new", category: "Actions", label: "New booking", keywords: ["reservation"], icon: Plus,
+      hint: "Compare rooms and rates", details: { rows: [["Check-in", "Choose dates"], ["Source", "Front Desk"]] }, onSelect: create },
+    { id: "desk-breakfast", category: "Actions", label: "Breakfast service", icon: Coffee,
+      hint: "Check a dated pass", keywords: ["meal", "redeem"], details: { rows: [["Check by", "Code or pass image"], ["Servings", "Confirm before recording"]] }, onSelect: breakfast },
   ];
   const seen = new Set<string>();
   const owes = (balance: number | null): [string, string][] => balance == null ? [] : [["Balance due", formatPeso(Math.max(0, balance))]];

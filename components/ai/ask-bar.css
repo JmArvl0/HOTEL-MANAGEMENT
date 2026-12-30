@@ -32,21 +32,21 @@
 .ab .ab-send:not(:disabled){color:var(--ab-teal)}.ab .ab-send:disabled{cursor:default;opacity:.5}
 
 /* The shade and the phone panel hang from the page header. The wide panel hangs from the bar. */
-.ab-shade{position:absolute;top:100%;left:0;width:100%;height:calc(100dvh - 100%);background:var(--st-bg-page);opacity:.65}
-.ab-panel{position:absolute;top:calc(100% + 8px);background:var(--ab-card);border:1px solid var(--ab-line);border-radius:28px;box-shadow:0 24px 64px #0000002e,0 2px 8px #0000000f;transform-origin:50% 0;animation:ab-drop .22s cubic-bezier(.2,.8,.2,1)}
+.ab-shade{position:absolute;top:100%;left:0;width:100%;height:calc(100dvh - 100%);background:var(--st-bg-page);opacity:.58}
+.ab-panel{position:absolute;top:calc(100% + 8px);background:var(--ab-card);border:1px solid var(--ab-line);border-radius:22px;box-shadow:0 24px 64px #0000002e,0 2px 8px #0000000f;transform-origin:50% 0;animation:ab-drop .22s cubic-bezier(.2,.8,.2,1)}
 .ab:not([data-compact]) .ab-hang{position:relative}
 /* A narrow bar still gets a conversation that is wide enough to read. */
-.ab:not([data-compact]) .ab-panel{--ab-w:max(100%,460px);width:var(--ab-w);left:calc((100% - var(--ab-w))/2);top:calc(100% + 16px)}
+.ab:not([data-compact]) .ab-panel{--ab-w:min(max(100%,560px), calc(100vw - 40px));width:var(--ab-w);left:calc((100% - var(--ab-w))/2);top:calc(100% + 16px)}
 @keyframes ab-drop{from{transform:translateY(-8px) scale(.985);opacity:0}}
-.ab-greeting{padding:20px}
-.ab-greeting .ab-bubble>p:first-child{padding-right:40px}
+.ab-greeting{padding:18px 20px 6px;max-height:calc(100dvh - 96px);overflow:auto;scrollbar-width:none}
+.ab-greeting .ab-meta{padding-right:46px}
 .ab-greeting>.ab-close{position:absolute;top:10px;right:10px}
 .app-shell .app-header .ab h2{font-size:18px;font-weight:600;line-height:1.35;color:var(--ab-ink)}
 
 
-.ab-talk{display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden;max-height:calc(100dvh - 96px)}
-.ab-log{overflow:auto;overscroll-behavior:contain;scrollbar-width:none;display:flex;flex-direction:column;gap:24px;padding:22px 20px 16px}
-.ab-foot{display:grid;gap:6px;padding:4px 16px 12px}
+.ab-talk{display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;max-height:calc(100dvh - 96px)}
+.ab-log{overflow:auto;overscroll-behavior:contain;scrollbar-width:none;display:flex;flex-direction:column;gap:18px;padding:12px 14px 16px;background:var(--ab-soft)}
+.ab-foot{display:grid;gap:6px;padding:12px 16px;border-top:1px solid var(--ab-line)}
 /* The box grows with its text, up to five lines. The text box lies on a copy of its text that sets the height. */
 .ab .ab-type{position:relative;margin:0;padding:3px 56px 3px 0;border:1px solid var(--ab-line);border-radius:27px;background:var(--ab-card);box-shadow:0 6px 22px #00000014}
 .ab .ab-type[data-mic]{padding-right:100px}
@@ -63,7 +63,7 @@
 .ab-grow>div>span{color:var(--ab-mute);opacity:.8}
 /* The circle fills once there is something to send. */
 .ab-type>.ab-send{position:absolute;bottom:4px;right:4px;border:3px solid transparent;background:var(--ab-soft) padding-box;opacity:1}
-.ab .ab-foot .ab-send:not(:disabled){color:var(--ab-btn-ink);background:var(--ab-btn) padding-box}
+.ab .ab-foot .ab-send:not(:disabled){background:var(--ab-brand) padding-box;color:white}
 .ab .ab-foot .ab-send:disabled{opacity:1;color:var(--ab-mute)}
 .app-shell .app-header .ab .ab-foot small{font-size:12px;text-align:center}
 /* The mic sits beside the send button. While it listens, it turns red and the row above shows the language. */
@@ -78,100 +78,92 @@
 .app-shell .app-header .ab .ab-foot>[role=alert]{padding:0 20px;color:var(--ab-bad);font-size:14px}
 .ab-log::-webkit-scrollbar{display:none}
 .ab-log>*{flex:none}
-/* No scrollbar, so a fade shows that there is more above or below. */
-@supports (animation-timeline:scroll()){
-  .ab-log{--ab-t:0px;--ab-b:0px;-webkit-mask-image:linear-gradient(transparent,#000 var(--ab-t),#000 calc(100% - var(--ab-b)),transparent);mask-image:linear-gradient(transparent,#000 var(--ab-t),#000 calc(100% - var(--ab-b)),transparent);animation:ab-fade linear;animation-timeline:scroll(self)}
-}
-@property --ab-t{syntax:"<length>";inherits:false;initial-value:0px}
-@property --ab-b{syntax:"<length>";inherits:false;initial-value:0px}
-@keyframes ab-fade{0%{--ab-t:0px;--ab-b:32px}8%{--ab-t:24px;--ab-b:32px}92%{--ab-t:24px;--ab-b:32px}100%{--ab-t:24px;--ab-b:0px}}
-/* HAVEN AI answers in a card on the left, with its details and buttons inside. The person has a dark bubble on the right. */
-.ab-says{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;align-items:start}
-.ab-says>.ab-mark{width:28px;height:28px}
-.ab-says>div{display:grid;gap:14px;justify-items:start}
-.ab-bubble{display:grid;gap:10px;width:100%;padding-top:3px;overflow-wrap:anywhere}
-.app-shell .app-header .ab .ab-bubble :is(h2,h3,h4){font-size:15px;font-weight:600;line-height:1.5}
-.app-shell .app-header .ab .ab-bubble>p:has(+h2){color:var(--ab-mute)}
-.app-shell .app-header .ab .ab-bubble>h2{margin-top:-8px;font-size:21px;line-height:1.3;letter-spacing:-.015em}
-/* What needs the person: one group of equal rows. The dot and the action show how urgent each one is. */
-.app-shell .app-header .ab .ab-list{list-style:none;width:100%;padding:0;border-radius:20px;background:var(--ab-soft);overflow:hidden}
+
+.ab{--ab-brand:#106554;--ab-wash:color-mix(in srgb,var(--ab-teal) 11%,var(--ab-card));--ab-one:#57c6a6;--ab-two:#90beee}
+.theme-light .ab{--ab-one:#106554;--ab-two:#477db3}
+.ab svg{flex:none}
+.ab button:disabled{opacity:.58;cursor:default}
+.ab-title>small{padding-left:12px;border-left:1px solid var(--ab-line);margin-left:12px;font-weight:480}
+.ab-toolbar,.ab-meta,.ab-brief .ab-list button,.ab .ab-back,.ab-choices button,.ab-loading,.ab-instructions ol,.ab-instructions li,.ab-actions,.ab-suggest{display:flex;align-items:center;gap:8px}
+.ab-toolbar{background:var(--ab-card);padding:10px 15px;border-bottom:1px solid var(--ab-line);justify-content:space-between}
+.ab .ab-switch{--rail-active:var(--ab-teal);--rail-focus:var(--ab-teal);--rail-base:var(--ab-card);--rail-tray:var(--ab-soft);--rail-hover:var(--ab-wash);--rail-ink:var(--ab-mute)}
+.ab .ab-switch button{font:600 14px/1.2 var(--font-sans);min-height:38px;color:var(--ab-mute)}
+.ab .ab-switch button[aria-pressed=true]{color:var(--ab-teal)}
+.ab .ab-history,.ab-stamp,.ab-illustration,.ab-instructions li span{display:grid;place-items:center;flex:none;color:var(--ab-teal);border:0;background:var(--ab-wash);padding:0;width:38px;height:38px;border-radius:12px}
+.ab .ab-history{width:42px;height:42px;color:var(--ab-mute);background:transparent}
+.ab .ab-history:hover,.ab .ab-history[aria-pressed=true]{background:var(--ab-wash);color:var(--ab-teal)}
+.ab-reminder{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--ab-line)}
+.ab-reminder>div{display:grid;gap:3px}
+.ab-meta{justify-content:space-between;color:var(--ab-teal);font-size:14px;font-weight:640;min-height:24px}
+.ab-meta small{font-weight:480}
+.ab-brief,.ab-guide,.ab-pulse,.ab-says>div{overflow-wrap:anywhere;border-radius:17px;background:var(--ab-card);padding:16px;border:1px solid var(--ab-line)}
+.ab-greeting .ab-brief{padding:0;border:0}
+.app-shell .app-header .ab .ab-brief h2{font-size:15px;line-height:1.4;font-weight:520;margin:4px 0;color:var(--ab-mute)}
+.app-shell .app-header .ab .ab-brief>p{color:var(--ab-warn);font-size:14px}
+.app-shell .app-header .ab .ab-list{list-style:none;padding:0}
 .ab-list li+li{border-top:1px solid var(--ab-line)}
-.ab .ab-list button{--ab-tone:var(--ab-bad);display:grid;grid-template-columns:8px minmax(0,1fr) auto 18px;align-items:center;gap:12px;width:100%;min-height:62px;padding:11px 12px 11px 18px;border:0;background:none;text-align:left}
-.ab .ab-list [data-tone=warn]{--ab-tone:var(--ab-warn)}.ab .ab-list [data-tone=watch]{--ab-tone:var(--ab-watch)}
-.ab-list i{width:8px;height:8px;border-radius:50%;background:var(--ab-tone)}
-.ab-list b{display:block;font-size:15px;font-weight:600;line-height:1.35}
-.ab-list b+span{display:block;color:var(--ab-mute);font-size:14px;line-height:1.4}
-.ab-list em{color:var(--ab-tone);font-style:normal;font-size:14px;font-weight:600}
-.ab-list svg{color:var(--ab-mute)}
-/* Opened items turn quiet but stay. */
-.ab-list [data-opened] :is(b,em){color:var(--ab-mute);font-weight:500}.ab-list [data-opened] i{opacity:.35}
-.ab .ab-list .ab-more{display:block;min-height:48px;color:var(--ab-teal);font-size:14px;font-weight:600;text-align:center;padding:10px 18px}
-.ab .ab-list button:focus-visible{outline-offset:-3px;border-radius:20px}
-/* The login pop-up is already a card, so only the conversation adds one. */
-.ab-log .ab-says>div{padding:13px 16px 16px;border-radius:6px 22px 22px 22px;background:var(--ab-soft)}
-.app-shell .app-header .ab .ab-log :is(.ab-list,.ab-bubble dl,.ab-confirm){background:var(--ab-card);border-radius:16px}
-.ab .ab-log .ab-actions button:not(.ab-main){background:var(--ab-card)}
-.ab .ab-log .ab-confirm .ab-actions button:not(.ab-main){background:var(--ab-soft)}
+.ab .ab-list button,.ab .ab-back,.ab-choices button{border:0;width:100%;text-align:left;color:var(--ab-ink);background:none;min-height:52px;padding:12px 2px;border-radius:10px}
+.ab .ab-list button[data-tone=bad]{--tone:var(--ab-bad);--tone-bg:var(--ab-bad-bg)}
+.ab .ab-list button[data-tone=warn]{--tone:var(--ab-warn);--tone-bg:var(--ab-warn-bg)}
+.ab .ab-list button[data-tone=watch]{--tone:var(--ab-watch);--tone-bg:var(--ab-watch-bg)}
+.ab .ab-brief .ab-lead{display:grid;grid-template-columns:1fr min(26%,132px);gap:14px 16px;padding:12px 0 20px}
+.ab-illustration{grid-row:1/3;grid-column:2;width:100%;height:100%;min-height:112px;color:var(--tone);background:var(--tone-bg);border-radius:16px}
+.ab-list .ab-stamp{background:var(--tone-bg);color:var(--tone)}
+.ab-copy{display:grid;gap:3px;flex:1}
+.ab-copy>b{font-size:15px;font-weight:610;line-height:1.35}
+.ab-lead .ab-copy>b{font-size:clamp(21px,2vw,26px);letter-spacing:-.035em;line-height:1.2;font-weight:670}
+.ab-copy>span:not(.sr-only){font-size:14px;color:var(--ab-mute);line-height:1.46}
+.ab-list em,.ab .ab-actions button,.ab .ab-suggest button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:8px 14px;border-radius:11px;font-size:14px;font-style:normal;font-weight:610;line-height:1.34;text-align:center}
+.ab-list .ab-lead em,.ab .ab-actions .ab-main{background:var(--ab-brand);color:white;border-color:var(--ab-brand);justify-self:start}
+.ab-list .ab-row{gap:12px}
+.ab-list .ab-row em{color:var(--tone);padding:0;min-height:auto}
+.ab-list [data-opened] .ab-copy>b{color:var(--ab-mute);font-weight:520}
+.ab .ab-brief .ab-more{justify-content:center;font-size:14px;font-weight:610;color:var(--ab-teal);min-height:44px;padding:10px}
+.ab .ab-back{border:1px solid var(--ab-line);background:var(--ab-card);border-radius:13px;padding:12px 14px;font-size:14px}
+.ab-back>span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ab-mute)}
+.ab .ab-list button:focus-visible{outline-offset:1px}
+.ab .ab-guide{display:grid;gap:16px;grid-template-columns:minmax(124px,33%) minmax(0,1fr)}
+.ab-choices{display:flex;flex-direction:column;gap:4px}
+.ab .ab-choices button{justify-content:space-between;padding:10px;min-height:44px;font-size:14px;font-weight:560}
+.ab .ab-choices [aria-pressed=true]{color:var(--ab-teal);background:var(--ab-wash)}
+.ab-instructions{display:grid;gap:15px;align-content:start;border-radius:14px;padding:18px;background:var(--ab-soft)}
+.ab-instructions .ab-stamp{background:var(--ab-card)}
+.app-shell .app-header .ab .ab-instructions h2{letter-spacing:-.03em;font-size:21px}
+.app-shell .app-header .ab .ab-instructions ol{list-style:none;padding:0;font-size:13px;font-weight:500;flex-wrap:wrap}
+.ab-instructions li{gap:6px}
+.ab-instructions li span{height:20px;width:20px;background:var(--ab-card);font-size:12px;font-weight:650}
+.ab-pulse{display:grid;gap:15px;grid-template-columns:minmax(0,1fr)}
+.ab-loading{padding:18px 0}
+.ab-says>div,.ab-bubble{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);justify-items:start}
+.ab-says>div{border-top-left-radius:5px}
+.ab-bubble{width:100%;overflow-wrap:anywhere}
+.app-shell .app-header .ab .ab-bubble :is(h2,h3,h4){font-size:16px;font-weight:630;line-height:1.5}
 .ab-log .ab-says:has(.ab-wait)>div{width:max-content;padding:10px 18px}
 .ab-says>div>:is(.ab-confirm,.ab-done){width:100%}
+.app-shell .app-header .ab .ab-bubble dl{width:100%;padding:4px 14px;border-radius:14px;background:var(--ab-soft)}
+.ab-bubble dl>div{display:flex;justify-content:space-between;gap:12px;padding:10px 0}
+.ab-bubble dl>div+div{border-top:1px solid var(--ab-line)}
+.ab-bubble dt{color:var(--ab-mute);max-width:48%}
+.ab-bubble dd{text-align:right;font-weight:560;overflow-wrap:anywhere}
+.ab-actions,.ab-suggest{flex-wrap:wrap}
+.ab .ab-actions button,.ab .ab-suggest button{background:var(--ab-card);border:1px solid var(--ab-line)}
+.ab .ab-suggest button{border-radius:24px;min-height:38px;font-size:13px;font-weight:550;text-align:left}
+.ab .ab-text{display:inline-flex;align-items:center;min-height:44px;padding:0 4px;border:0;background:none;color:var(--ab-teal);font-weight:600}
+.app-shell .app-header .ab .ab-done{display:flex;gap:8px;font-weight:520}.ab-done svg{margin-top:2px;color:var(--ab-teal)}
+@media(hover:hover){
+ .ab :is(.ab-suggest,.ab-actions) button:hover{border-color:var(--ab-teal)}
+ .ab-close:hover,.ab .ab-mic:not([aria-pressed=true]):hover,.ab-bar>.ab-form>.ab-send:hover{color:var(--ab-ink)}
+ .ab .ab-row:hover,.ab .ab-choices button:hover,.ab .ab-back:hover,.ab .ab-more:hover{background:var(--ab-wash)}
+ .ab .ab-lead:hover em,.ab .ab-actions .ab-main:hover{filter:brightness(.9)}
+}
 .ab-ai{margin-right:7px;padding:1px 6px;border:1px solid var(--ab-line);border-radius:6px;font-size:12px;font-weight:600}
 .ab-log article{display:grid;gap:20px;scroll-margin-top:24px}
 .ab-log article>*{animation:ab-rise .28s cubic-bezier(.2,.8,.2,1) backwards}
 .ab-log article>.ab-says{animation-delay:.06s}
 @keyframes ab-rise{from{transform:translateY(8px);opacity:0}}
-.app-shell .app-header .ab .ab-question{justify-self:end;max-width:88%;background:var(--ab-btn);color:var(--ab-btn-ink);padding:10px 17px;border-radius:22px 22px 6px 22px;overflow-wrap:anywhere}
+.app-shell .app-header .ab .ab-question{justify-self:end;max-width:88%;background:#102e42;color:white;padding:10px 17px;border-radius:22px 22px 6px 22px;overflow-wrap:anywhere}
 .app-shell .app-header .ab .ab-bubble :is(ul,ol){padding-left:20px;display:grid;gap:4px}
 .app-shell .app-header .ab .ab-bubble ul{list-style:disc}.app-shell .app-header .ab .ab-bubble ol{list-style:decimal}
-.ab-confirm dl{margin:0;border-top:1px solid var(--ab-line);border-bottom:1px solid var(--ab-line)}
-.app-shell .app-header .ab .ab-bubble dl{padding:4px 16px;border-radius:18px;background:var(--ab-soft)}
-.ab-bubble dl>div,.ab-confirm dl>div{display:flex;justify-content:space-between;gap:16px;padding:10px 0}
-.ab-bubble dl>div+div,.ab-confirm dl>div+div{border-top:1px solid var(--ab-line)}
-.ab-bubble dt,.ab-confirm dt{color:var(--ab-mute);flex:0 1 auto;max-width:50%;min-width:88px}.ab-bubble dd,.ab-confirm dd{text-align:right;font-weight:500;overflow-wrap:anywhere}
-.ab-actions,.ab-suggest{display:flex;flex-wrap:wrap;gap:8px}
-.ab :is(.ab-actions,.ab-suggest) button{min-height:44px;padding:8px 16px;border:1px solid transparent;border-radius:22px;background:var(--ab-soft);font-size:14px;font-weight:500}
-.ab .ab-actions .ab-main{background:var(--ab-btn);color:var(--ab-btn-ink);border-color:var(--ab-btn)}
-/* What the person confirms, and the report they check before it is sent. */
-.ab-suggest{justify-content:flex-end}
-.ab .ab-suggest button{border-color:var(--ab-line);background:none}
-.ab-confirm{display:grid;gap:12px;padding:18px;border-radius:20px;background:var(--ab-soft)}
-.ab .ab-confirm .ab-actions button:not(.ab-main){background:var(--ab-card)}
-.ab-confirm>b{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600;line-height:1.35;outline:none}
-.ab-confirm>b svg{flex:none;color:var(--ab-mute)}
-.ab-confirm>label{display:grid;gap:6px;font-size:14px;font-weight:500}
-.ab .ab-confirm :is(input:not([type=radio]),textarea){width:100%;min-height:44px;padding:10px 14px;border:1px solid var(--ab-line);border-radius:12px;background:var(--ab-card);font-size:16px;font-weight:400;line-height:1.45;resize:vertical}
-.ab-confirm fieldset{display:flex;flex-wrap:wrap;gap:0 18px;margin:0;padding:0;border:0}
-/* A graph from HAVEN's own records. The two colors were checked for color blindness on both card colors. */
-.ab{--ab-one:#2f9a7c;--ab-two:#c77f1a}.theme-light .ab{--ab-one:#00866a;--ab-two:#cf7d10}
-.ab-graph{display:grid;gap:14px;width:100%;margin:0;padding:18px;border-radius:16px;background:var(--ab-card)}
-.ab-graph figcaption{display:grid;gap:6px;color:var(--ab-ink)}.ab-graph figcaption>b{font-size:16px;font-weight:600;line-height:1.35}
-.ab-graph figcaption>span{display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--ab-mute);font-size:14px}.ab-graph figcaption>span>span{display:inline-flex;align-items:center;gap:6px}
-.ab-graph figcaption i{width:10px;height:10px;border-radius:3px}
-.ab-graph i{display:block;background:var(--ab-one)}.ab-graph i[data-series="1"]{background:var(--ab-two)}
-.ab-columns{display:flex;gap:2px}
-.ab .ab-columns button{flex:1 1 0;display:grid;gap:6px;justify-items:center;padding:4px 0;border:0;border-radius:10px;background:none;color:var(--ab-mute);font-size:13px}
-.ab .ab-columns button[aria-pressed=true]{background:var(--ab-soft);color:var(--ab-ink);font-weight:600}
-/* A bar is a share of the height left after its number and the gaps, so its length is never squeezed. */
-.ab-column{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;width:100%;height:150px;border-bottom:1px solid var(--ab-line)}
-.ab-column i{width:min(24px,60%);flex:none;min-height:2px}.ab-column small+i{border-radius:4px 4px 0 0}
-.app-shell .app-header .ab .ab-graph small{color:var(--ab-ink);font-size:13px;font-weight:600;line-height:1.2}
-.app-shell .app-header .ab .ab-graph p{font-size:15px}.app-shell .app-header .ab .ab-graph p>small{color:var(--ab-mute);font-weight:400;font-size:14px;line-height:1.4}
-.ab-rows{display:grid;gap:14px}.ab-rows>div{display:grid;gap:4px}.ab-rows>div>span{font-size:14px;overflow-wrap:anywhere}
-.ab-rows>div>div{display:flex;align-items:center;gap:8px}.ab-rows i{height:14px;min-width:2px;border-radius:0 4px 4px 0}.ab-rows small{white-space:nowrap}
-.ab-checks{display:grid;gap:8px;margin:0;padding:0;list-style:none}.ab-checks li{display:flex;gap:8px;align-items:center;font-size:15px}.ab-checks svg{flex:none;color:var(--ab-teal)}
-/* A booking from the chat. */
-.ab-confirm small{display:block;color:var(--ab-mute);font-size:14px;font-weight:400;line-height:1.4;overflow-wrap:anywhere}
-.ab-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}.ab-fields label{display:grid;gap:6px;min-width:0;font-size:14px;font-weight:500}.ab-fields [data-wide]{grid-column:1/-1}
-.ab .ab-confirm .ab-fields input{min-width:0;padding-inline:12px}
-.ab-confirm .ab-guests{display:grid;gap:4px}.ab-confirm .ab-guests label{align-items:flex-start;padding:10px 0}.ab-confirm .ab-guests span{min-width:0}
-.app-shell .app-header .ab .ab-total{display:flex;justify-content:space-between;align-items:baseline;gap:16px}.ab-total strong{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
-.ab-confirm legend{padding:0;font-size:14px;font-weight:500}
-.ab-confirm fieldset label{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px}
-.ab-confirm input[type=radio]{width:20px;height:20px;margin:0;accent-color:var(--ab-teal)}
-.app-shell .app-header .ab .ab-confirm [role=alert]{color:var(--ab-bad)}
-.ab .ab-actions button:disabled{opacity:.55;cursor:default}
-.app-shell .app-header .ab .ab-done{display:flex;gap:8px;font-weight:500}.ab-done svg{flex:none;margin-top:2px;color:var(--ab-teal)}
-.ab .ab-text{display:inline-flex;align-items:center;min-height:44px;padding:0 4px;border:0;background:none;color:var(--ab-teal);font-weight:600}
-@media(hover:hover){.ab :is(.ab-suggest,.ab-actions) button:hover{border-color:var(--ab-teal)}.ab-close:hover,.ab .ab-mic:not([aria-pressed=true]):hover,.ab-bar>.ab-form>.ab-send:hover{color:var(--ab-ink)}.ab .ab-list button:hover{background:var(--st-bg-page)}}
 .app-shell .app-header .ab .ab-wait{display:flex;align-items:center;gap:5px;height:24px}
 .ab-wait i{width:6px;height:6px;border-radius:50%;background:var(--ab-teal);animation:ab-dot 1s infinite ease-in-out}.ab-wait i:nth-child(2){animation-delay:.15s}.ab-wait i:nth-child(3){animation-delay:.3s}
 @keyframes ab-dot{0%,60%,100%{opacity:.3}30%{opacity:1}}
@@ -190,7 +182,63 @@
 @media(max-width:1240px){.front-desk-shell .app-header .profile-menu-btn>:is(span,svg){display:none}}
 @media(max-width:767px){.app-shell.housekeeping-shell .app-header:has(> .ab)>.menu-btn+div>small{display:none}}
 .ab[data-compact] .ab-foot{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
-/* On a phone the arrow is enough, so the text keeps its room. */
-@media(max-width:480px){.ab .ab-list button{grid-template-columns:8px minmax(0,1fr) 18px;padding-left:16px}.ab-list em{display:none}.ab-log .ab-says{gap:8px}.ab-log .ab-says>div{padding:12px 12px 14px}.ab-log .ab-says .ab-actions button{flex:1 1 100%}.ab-log .ab-says .ab-confirm .ab-actions button{flex:1 1 0}.ab-log .ab-says .ab-confirm .ab-actions .ab-main{flex-basis:100%}.ab-fields label:has(input[type=date]){grid-column:1/-1}.app-shell .app-header .ab .ab-bubble>h2{font-size:20px}}
+.ab .ab-graph{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);width:100%;margin:0;overflow-wrap:anywhere}
+.ab-graph figcaption{display:grid;gap:7px}
+.ab-graph figcaption>b{font-size:21px;line-height:1.2;font-weight:650;letter-spacing:-.025em}
+.ab-graph figcaption>span{display:flex;flex-wrap:wrap;gap:5px 12px;color:var(--ab-mute);font-size:14px}
+.ab-graph figcaption>span>span{display:inline-flex;align-items:center;gap:6px}
+.ab-graph figcaption i{width:11px;height:11px;border-radius:3px}
+.ab-graph i{display:block;background:var(--ab-one)}
+.ab-graph i[data-series="1"]{background:var(--ab-two)}
+.ab-columns{display:flex;gap:3px;overflow-x:auto;padding:3px}
+.ab .ab-graph button{border:0;border-radius:11px;background:none;color:var(--ab-mute);display:grid;gap:5px;padding:6px 2px;font-size:13px;line-height:1.35}
+.ab .ab-columns button{flex:1;min-width:39px;justify-items:center}
+.ab .ab-graph button[aria-pressed=true]{background:var(--ab-wash);color:var(--ab-teal);font-weight:620}
+.ab-column{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;width:100%;height:140px;border-bottom:1px solid var(--ab-line)}
+.ab-column i{width:min(30px,64%);flex:none;min-height:2px}
+.ab-column small+i{border-radius:4px 4px 0 0}
+.app-shell .app-header .ab .ab-graph button small{color:var(--ab-ink);font-size:13px;font-weight:580}
+.ab .ab-graph .ab-rows button{grid-template-columns:minmax(0,1fr) auto;width:100%;gap:5px 12px;align-items:center;padding:8px 10px;text-align:left}
+.ab-rows button>strong{grid-column:1/-1;font-weight:580;font-size:14px}
+.ab-rows button>span{display:contents}
+.ab-rows i{height:12px;border-radius:0 3px 3px 0}
+.ab-rows small{text-align:right}
+.app-shell .app-header .ab p.ab-exact{padding:10px 0 0;border-top:1px solid var(--ab-line);font-size:14px}
+.ab-exact b{margin-right:8px}
+.ab-graph summary{cursor:pointer;color:var(--ab-teal);font-size:14px;font-weight:620;line-height:32px}
+.ab-graph table{width:100%;font-size:14px;text-align:left}
+.ab-graph :is(th,td){padding:8px 4px;white-space:normal;background:none;color:var(--ab-ink);text-transform:none;letter-spacing:normal;border-bottom:1px solid var(--ab-line)}
+.ab-graph td{text-align:right}
+.ab-panel{container:haven-ai / inline-size}
+@container haven-ai (max-width:510px){
+ .ab .ab-guide{grid-template-columns:minmax(0,1fr);gap:10px}
+ .ab .ab-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .ab .ab-choices button{justify-content:center;text-align:center;padding:7px 5px;line-height:1.35;border:1px solid var(--ab-line)}
+ .ab .ab-choices button:last-child:nth-child(odd){grid-column:1/-1}
+ .ab .ab-instructions{padding:14px;gap:12px}
+ .ab .ab-instructions li{flex-wrap:nowrap}
+ .ab .ab-choices svg{display:none}
+ .ab .ab-toolbar{padding:7px 10px}
+ .ab .ab-switch button{font-size:13px;padding:6px 10px}
+ .ab-log{padding:10px;gap:12px}
+ .ab-log :is(.ab-brief,.ab-says>div,.ab-guide,.ab-pulse){padding:13px}
+ .ab-list .ab-row{gap:8px}
+ .ab-list .ab-row em{font-size:13px}
+ .ab .ab-list .ab-lead{grid-template-columns:1fr 26%;gap:12px}
+ .ab-illustration svg{width:38px}
+ .ab-type>.ab-send{right:3px}
+ .ab .ab-columns button{min-width:32px;font-size:12px}
+ .ab .ab-column{height:120px}
+ .ab-column small{white-space:nowrap}
+ .ab .ab-suggest button{min-height:44px}
+}
+@container haven-ai (max-width:375px){
+ .ab .ab-switch button>svg{display:none}
+ .ab .ab-list .ab-lead{grid-template-columns:minmax(0,1fr)}
+ .ab-illustration{display:none}
+ .ab-list .ab-row em{font-size:0;gap:0}
+ .ab .ab-graph .ab-columns{gap:1px}
+ .ab .ab-columns button{min-width:29px;padding-inline:0}
+}
 @media(prefers-reduced-motion:reduce){.ab-panel,.ab-wait i,.ab-listen i,.ab-log article>*{animation:none}}
 @media print{.ab{display:none}}

@@ -284,12 +284,12 @@ html .app-shell.housekeeping-shell .sidebar nav button.active svg { color: var(-
 .app-shell.housekeeping-shell :is(.empty, .nh-empty-state) { color: var(--hk-muted); background: var(--hk-surface); border-radius: var(--hk-round); }
 .app-shell.housekeeping-shell :is(.rack-error, .hms-alert, .form-error, .field-error, .prompt-error) { color: var(--hk-urgent-text); }
 
-.app-shell.housekeeping-shell :is(.modal-content, .modal-body, .modal-footer, .haven-notification-popover, .profile-popover, .saas-cmd) {
+.app-shell.housekeeping-shell :is(.modal-content, .modal-body, .modal-footer, .haven-notification-popover, .profile-popover) {
   color: var(--hk-text);
   background: var(--hk-surface);
   border-color: var(--hk-border);
 }
-.app-shell.housekeeping-shell :is(.modal-content, .haven-notification-popover, .profile-popover, .saas-cmd) { border-radius: var(--hk-round); }
+.app-shell.housekeeping-shell :is(.modal-content, .haven-notification-popover, .profile-popover) { border-radius: var(--hk-round); }
 .app-shell.housekeeping-shell .modal-content {
   --cp-panel: var(--hk-surface);
   --cp-panel-2: var(--hk-surface-soft);
@@ -308,7 +308,7 @@ html .app-shell.housekeeping-shell .sidebar nav button.active svg { color: var(-
   min-height: 44px;
 }
 .app-shell.housekeeping-shell :is(.checkbox-option, .checklist-item) span { color: var(--hk-text); }
-.app-shell.housekeeping-shell :is(.haven-notification-row, .profile-popover-item, .saas-cmd-item):hover { background: var(--hk-surface-soft); }
+.app-shell.housekeeping-shell :is(.haven-notification-row, .profile-popover-item):hover { background: var(--hk-surface-soft); }
 .app-shell.housekeeping-shell .modal-close { min-width: 44px; min-height: 44px; border-radius: var(--hk-control); }
 .app-shell.housekeeping-shell :is(.hk-mobile-more, .hk-bottom-nav, .hk-mobile-wordmark) { display: none; }
 .app-shell.housekeeping-shell .room-photo-fallback {

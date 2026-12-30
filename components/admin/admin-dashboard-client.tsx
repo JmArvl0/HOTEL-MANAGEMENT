@@ -19,7 +19,7 @@ import ForecastEvaluationPanel from "@/components/manager/forecast-evaluation-pa
 import { AccountButton } from "@/components/ui/account-button";
 import { ProfilePopover } from "@/components/ui/ProfilePopover";
 import { useNotificationSound } from "@/components/ui/sound-toggle";
-import { CommandPalette, type CommandItem } from "@/components/ui/command-palette";
+import { CommandPalette, commandShortcut, type CommandItem } from "@/components/ui/command-palette";
 import { HavenActivity } from "@/components/activity/haven-activity";
 import "./system-health.css";
 import RoomRosterPanel from "@/components/manager/room-roster-panel";
@@ -97,9 +97,8 @@ export default function AdminDashboardClient({ user, sessionExpiresAt, signedInA
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") setMenu(false);
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setCmdOpen(v => !v);
+      if (commandShortcut(e)) {
+        setMenu(false); setCmdOpen(v => !v);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -111,7 +110,7 @@ export default function AdminDashboardClient({ user, sessionExpiresAt, signedInA
       id: `nav-${key}`,
       label: text,
       category: "Navigation",
-      hint: menuPlace(MENU_FAMILIES, key, nameOf) ? `In ${menuPlace(MENU_FAMILIES, key, nameOf)}` : `Navigate to ${text}`,
+      hint: menuPlace(MENU_FAMILIES, key, nameOf) ? `In ${menuPlace(MENU_FAMILIES, key, nameOf)}` : undefined,
       icon: Icon,
       onSelect: () => {
         setSection(key);
@@ -131,7 +130,7 @@ export default function AdminDashboardClient({ user, sessionExpiresAt, signedInA
         id: "action-settings",
         label: "Settings & Preferences",
         category: "Actions",
-        hint: "Configure preferences & sound",
+        hint: "Photo, password and preferences",
         icon: Settings,
         onSelect: () => setSettingsOpen(true)
       },
@@ -162,7 +161,7 @@ export default function AdminDashboardClient({ user, sessionExpiresAt, signedInA
         : <HavenGovernance actorId={user.id} openDirectory={openDirectory}
           openAccount={(account, action) => setSection("users", () => setAccessStart({
             filters: { q: account.email }, account: { id: account.id, action },
-          }))} />}</div></main>{settingsOpen && <SettingsDialog user={user} isOpen onClose={() => setSettingsOpen(false)} />}{dialogs.view}<CommandPalette isOpen={cmdOpen} onClose={() => setCmdOpen(false)} items={adminCommandItems} /></div>
+          }))} />}</div></main>{settingsOpen && <SettingsDialog user={user} isOpen onClose={() => setSettingsOpen(false)} />}{dialogs.view}<CommandPalette pinScope={`${user.role}:${user.id}`} isOpen={cmdOpen} onClose={() => setCmdOpen(false)} items={adminCommandItems} /></div>
 }
 export { RoomsView } from "./spaces-directory";
 

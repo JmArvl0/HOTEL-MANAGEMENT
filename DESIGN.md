@@ -8,6 +8,17 @@ This doc and `app/ui-primitives.css` are the current system.
 a check for clean rooms, and a calendar for arrivals and booking. Pair status
 icons with text so staff can read the state without relying on color.
 
+**Concierge, staff AI and search.** Guest Timeline pairs each time with an action.
+Keep Services, Requests and Rides beside the composer for eligible stays. Use the
+same detail and review dialogs on desktop and in the full-screen phone panel.
+Staff Brief puts the first decision ahead of the queue. Guide keeps all task choices
+visible on small screens. Pulse pairs selectable chart points with exact figures
+and a table. Preserve the conversation across views.
+
+Search uses Split on desktop and Quick through 700px. Select to preview on desktop,
+tap to open on a phone, or use arrows and Enter. Keep Edit pins beside the filters.
+Show private booking matches only for a query. Keep sign-out behind confirmation.
+
 **Maintenance.** Dispatch opens with the work queue and one selected repair.
 Keep the place, issue and urgency scannable. Show the next action, room hold and
 arrival impact with the selected order. Floors and Route share the same selection

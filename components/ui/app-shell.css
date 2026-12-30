@@ -501,13 +501,6 @@
   .haven-filter-badge,
   .haven-clear-filters,
   .haven-search-clear,
-  .haven-cmd-overlay,
-  .saas-cmd-dialog,
-  .saas-cmd-item,
-  .saas-cmd-item-icon,
-  .saas-cmd-item-hint,
-  .saas-cmd-esc-badge,
-  .saas-cmd-search-icon,
   .saas-header-search-btn {
     animation: none !important;
     transition: none !important;
