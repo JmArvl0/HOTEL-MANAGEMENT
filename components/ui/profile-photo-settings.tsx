@@ -79,9 +79,8 @@ export function ProfilePhotoSettings() {
   }
 
   return <div className="profile-photo-settings">
-    <PhotoFrame photo={photo} size={68} />
+    <PhotoFrame photo={photo} size={130} />
     <div className="photo-controls">
-      <h3>Profile photo</h3>
       <input key={fileKey} hidden ref={input} type="file" accept="image/jpeg,image/png,image/webp" aria-label="Profile image"
         onChange={e => {
           const file = e.currentTarget.files?.[0];
@@ -107,7 +106,7 @@ export function ProfilePhotoSettings() {
       {status && <div role="status">{status}</div>}
       {!open && error && <div role="alert">{error}</div>}
     </div>
-    {open && <Modal size="sm" isOpen onClose={close} className="profile-photo-dialog"
+    {open && <Modal size="sm" isOpen onClose={close} className="profile-photo-dialog guest-task-panel"
       title={draft ? "Photo preview" : "Remove profile photo?"}
       closeOnEscape={!busy} closeOnOverlayClick={!busy} showCloseButton={!busy} unsaved={!!draft && !saving}
       footer={<>

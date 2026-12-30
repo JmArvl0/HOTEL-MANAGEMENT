@@ -1,5 +1,15 @@
 # AI Session Handoff
 
+## Account Index, Help Search and Stay guide Today (2026-12-30)
+
+[[2026-12-30 - Account Index Help Search and Stay Guide Today]] on
+`codex/account-index-help-search-today` from `1788168c`. Shared guest and
+staff account Index, guest Help Search, stay-aware Today, reservation links
+and dated breakfast tickets. Downloads hide rooms until check-in.
+Typecheck, lint, production build, 5,227 tests and offline Edge checks
+passed. Removed previews and review files, then passed 126 focused tests.
+No live account checks or deployment.
+
 ## Guest Pass, Rewards Card and Notifications Brief (2026-12-30)
 
 [[2026-12-30 - Guest Pass Rewards Card and Notifications Brief]] on

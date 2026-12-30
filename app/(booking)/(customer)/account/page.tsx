@@ -130,7 +130,7 @@ export default async function CustomerOverviewPage() {
           </Link></li>;
         })}</ul> : <p>No updates yet.</p>}
       </section>
-      <Link className="pocket-guide" href="/account/stay-guide">
+      <Link className="pocket-guide" href={"/account/stay-guide" + reservationQuery}>
         {guide && <span className="pocket-hero"><Image src={guide.photo.src} fill sizes="(max-width: 800px) 100vw, 420px" alt=""
           unoptimized={guide.photo.src.startsWith("/api/") || roomPhotoNeedsDirectUrl(guide.photo.src)} />
           {guide.photo.isIllustrative && <small>Illustration</small>}</span>}

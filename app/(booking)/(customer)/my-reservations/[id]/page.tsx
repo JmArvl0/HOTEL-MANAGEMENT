@@ -293,7 +293,7 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
           createdAt: String(request.created_at),
         })),
         transportation,
-        canArrangeTransportation: ["confirmed", "checked_in"].includes(reservation.status) && reservation.check_out >= hotelToday(),
+        currentOrUpcoming: ["confirmed", "checked_in"].includes(reservation.status) && reservation.check_out >= hotelToday(),
       }}
     />
     {reservation.status === "checked_out" && (

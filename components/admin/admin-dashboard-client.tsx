@@ -162,7 +162,7 @@ export default function AdminDashboardClient({ user, sessionExpiresAt, signedInA
         : <HavenGovernance actorId={user.id} openDirectory={openDirectory}
           openAccount={(account, action) => setSection("users", () => setAccessStart({
             filters: { q: account.email }, account: { id: account.id, action },
-          }))} />}</div></main>{settingsOpen && <SettingsDialog isOpen onClose={() => setSettingsOpen(false)} />}{dialogs.view}<CommandPalette isOpen={cmdOpen} onClose={() => setCmdOpen(false)} items={adminCommandItems} /></div>
+          }))} />}</div></main>{settingsOpen && <SettingsDialog user={user} isOpen onClose={() => setSettingsOpen(false)} />}{dialogs.view}<CommandPalette isOpen={cmdOpen} onClose={() => setCmdOpen(false)} items={adminCommandItems} /></div>
 }
 export { RoomsView } from "./spaces-directory";
 

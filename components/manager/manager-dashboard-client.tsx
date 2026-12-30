@@ -1340,7 +1340,7 @@ const required = (message = "This field is required.") => (v: string | number | 
         <Menu size={19} aria-hidden="true" /><span>More</span>
       </button>
     </nav>}
-    {settingsOpen && <SettingsDialog isOpen onClose={() => setSettingsOpen(false)} />}
+    {settingsOpen && <SettingsDialog user={user} isOpen onClose={() => setSettingsOpen(false)} />}
     {taskReport && <ReportProblemDialog lockedRoom={taskReport.room} role={user.role} title={taskReport.finishing?"Report damage":"Report an issue"}
       submitLabel={taskReport.finishing?"Report and finish":"Send to Maintenance"} onClose={()=>{taskReport.resolve(null);setTaskReport(null)}}
       onReport={report=>{taskReport.resolve(report);setTaskReport(null)}}/>}

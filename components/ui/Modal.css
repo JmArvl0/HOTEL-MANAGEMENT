@@ -2369,7 +2369,6 @@ html:not(.theme-light) .haven-modal-portal:is(.app-shell, .customer-shell) .dial
   .arrival-facts > div,
   .change-stay-summary,
   .crd-refund-policy-section,
-  .settings-theme-row,
   .owner-audit-detail > div,
   .sd-detail-stats > div,
   .cash-detail-list > div,
@@ -2441,8 +2440,6 @@ html:not(.theme-light) .haven-modal-portal:is(.app-shell, .customer-shell) .dial
 /* Arrival and settings content previously inherited dark-shell status ink on
    the light modal body. Restore the light semantic colors for both themes. */
 .haven-modal-portal.app-shell .modal-content :is(
-  .settings-theme-row b,
-  .settings-body h3,
   .arrival-summary b,
   .arrival-section h3,
   .arrival-facts dd,
@@ -2451,7 +2448,6 @@ html:not(.theme-light) .haven-modal-portal:is(.app-shell, .customer-shell) .dial
 ) { color: var(--modal-ink); }
 
 .haven-modal-portal.app-shell .modal-content :is(
-  .settings-theme-row small,
   .arrival-section-copy,
   .arrival-empty p,
   .arrival-option-name small,

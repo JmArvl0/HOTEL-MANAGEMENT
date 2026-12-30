@@ -16,7 +16,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { Award, Bell, ConciergeBell, CalendarDays, CarTaxiFront, ChevronDown, ChevronRight, CircleHelp, Compass, Home, LogOut, Menu, ReceiptText, Search, Settings, UserRound } from "lucide-react";
+import { Award, Bell, ConciergeBell, CalendarDays, CarTaxiFront, ChevronDown, ChevronRight, CircleHelp, Compass, Home, LogOut, MapPinned, Menu, ReceiptText, Search, Settings, UserRound } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { isBookingFlow, isCustomerNavActive } from "@/lib/customer-nav";
 import { HavenNotificationPopover, HavenNotificationModal, NotificationHistoryContext, type HavenNotification } from "@/components/ui/haven-notifications";
@@ -37,14 +37,15 @@ const guestTabs = [
   { ...paymentsLink, label: "Payments" },
   { href: "/account/profile", label: "Account", icon: UserRound },
 ];
+const GUIDE = { href: "/account/stay-guide", label: "Stay guide", icon: MapPinned };
 const HELP = { href: "/account/help", label: "Help & Support", icon: CircleHelp };
 const guestGroups = [
   { id: "stay", label: "Your stay", items: NAV.slice(0, 3) },
   { id: "services", label: "Guest services", items: NAV.slice(3, 6) },
-  { id: "support", label: "Rewards & help", items: [...NAV.slice(6), HELP] },
+  { id: "support", label: "Rewards & help", items: [...NAV.slice(6), GUIDE, HELP] },
 ].map(group => ({ ...group, items: group.items.map(item => ({ ...item, section: item.href })) }));
 // Pages reachable from the account menu or header still need a header title.
-const TITLES = [...NAV, { href: "/account/notifications", label: "Notifications" }, { href: "/account/profile", label: "My account" }, { href: "/account/loyalty", label: "HAVEN Rewards" }, { href: "/account/stay-guide", label: "Stay guide" }, HELP, { href: "/account/settings", label: "My account" }, { href: "/booking/details", label: "Guest details" }, { href: "/booking/review", label: "Review" }, { href: "/booking/payment", label: "Reservation deposit" }, { href: "/booking/confirmation", label: "Confirmation" }];
+const TITLES = [...NAV, { href: "/account/notifications", label: "Notifications" }, { href: "/account/profile", label: "My account" }, { href: "/account/loyalty", label: "HAVEN Rewards" }, GUIDE, HELP, { href: "/account/settings", label: "My account" }, { href: "/booking/details", label: "Guest details" }, { href: "/booking/review", label: "Review" }, { href: "/booking/payment", label: "Reservation deposit" }, { href: "/booking/confirmation", label: "Confirmation" }];
 export type CustomerNotification = HavenNotification;
 export function CustomerShell({ user, notifications, initialUnreadCount, sessionExpiresAt, children }: { user: { id?: string; name?: string | null; email?: string | null }; notifications?: CustomerNotification[]; initialUnreadCount?: number; sessionExpiresAt?: string | null; children: React.ReactNode }) {
   const pathname = usePathname(); const router = useRouter(); const [mobile, setMobile] = useState(false); const [accountOpen, setAccountOpen] = useState(false);  const [bellPinned, setBellPinned] = useState(false); const [cmdOpen, setCmdOpen] = useState(false); const account = useRef<HTMLDivElement>(null); const bell = useRef<HTMLDivElement>(null); const bellOpen = bellPinned; const [historyOpen, setHistoryOpen] = useState(false); const [historyLoading, setHistoryLoading] = useState(false); const [historyLoaded, setHistoryLoaded] = useState(false); const [historyExhausted, setHistoryExhausted] = useState(false); const [historyError, setHistoryError] = useState(false); const [historyItems, setHistoryItems] = useState(notifications ?? []); const unreadCountState = useState(initialUnreadCount ?? historyItems.filter((item) => !item.readAt).length); const unreadCount = unreadCountState[0]; const setUnreadCount = unreadCountState[1]; const bellBtn = useRef<HTMLButtonElement>(null);
@@ -136,6 +137,7 @@ export function CustomerShell({ user, notifications, initialUnreadCount, session
   }, []);
 
   function toggleBell() { const next = !bellPinned; setBellPinned(next); if (next) startHistoryFetch() }
+  const shortcutPath = pathname === "/account/settings" ? "/account/profile" : pathname;
   const notificationsActive = isCustomerNavActive(pathname, "/account/notifications");
   function buildCommands(): CommandItem[] {
     const navigate = (href: string) => leaveBooking(() => router.push(href));
@@ -148,6 +150,7 @@ export function CustomerShell({ user, notifications, initialUnreadCount, session
       { id: "requests", label: requestsLink.label, category: "Navigation", hint: "Room services and assistance", icon: requestsLink.icon, onSelect: () => navigate(requestsLink.href) },
       { id: "rewards", label: "HAVEN Rewards", category: "Navigation", hint: "Points and membership tier", icon: Award, onSelect: () => navigate("/account/loyalty") },
       { id: "profile", label: "My Profile", category: "Navigation", hint: "Personal details and contact", icon: UserRound, onSelect: () => navigate("/account/profile") },
+      { id: "stay-guide", label: "Stay guide", category: "Navigation", hint: "Breakfast, facilities and directions", icon: MapPinned, onSelect: () => navigate(GUIDE.href) },
       { id: "help", label: "Help & Support", category: "Navigation", hint: "FAQs and concierge support", icon: CircleHelp, onSelect: () => navigate("/account/help") },
       { id: "security", label: "Settings", category: "Navigation", hint: "Profile photo, password and sound", icon: Settings, onSelect: () => navigate("/account/settings") },
       { id: "notifications", label: "View Notifications", category: "Actions", hint: "Open notification inbox", icon: Bell, onSelect: openHistory },
@@ -156,7 +159,7 @@ export function CustomerShell({ user, notifications, initialUnreadCount, session
   }
   const commandItems = buildCommands();
   const title = TITLES.find((item) => isCustomerNavActive(pathname, item.href, "exact" in item && Boolean(item.exact)))?.label ?? "Your stay";
-  const activeHref = [...NAV, HELP].find(item => isCustomerNavActive(pathname, item.href, "exact" in item && !!item.exact)
+  const activeHref = [...NAV, GUIDE, HELP].find(item => isCustomerNavActive(pathname, item.href, "exact" in item && !!item.exact)
     || (item.href === "/account/find-room" && isBookingFlow(pathname)))?.href;
   return (
     <ProfilePhotoProvider viewerId={user.id}>
@@ -214,10 +217,10 @@ export function CustomerShell({ user, notifications, initialUnreadCount, session
           <NotificationHistoryContext.Provider value={{ ...history, seed: seedNotifications }}>{children}</NotificationHistoryContext.Provider>
         </div>
         </CustomerToastProvider>
-        {guestTabs.some(tab => tab.href === pathname) && (
+        {guestTabs.some(tab => tab.href === shortcutPath) && (
           <nav aria-label="Guest shortcuts" className="guest-quick-tabs">
             {guestTabs.map(({ href, label, icon: Icon }) => (
-              <Link key={href} href={href} prefetch={false} aria-current={pathname === href ? "page" : undefined}>
+              <Link key={href} href={href} prefetch={false} aria-current={shortcutPath === href ? "page" : undefined}>
                 <Icon size={19} aria-hidden="true" />{label}
               </Link>
             ))}

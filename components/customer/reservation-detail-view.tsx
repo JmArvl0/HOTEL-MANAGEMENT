@@ -96,7 +96,7 @@ export type ReservationDetailViewData = {
   refunds: { id: string; reason: string; eligibleAmount: number; status: string; createdAt: string }[];
   changeRequests: BookingChange[];
   transportation: CustomerTransportationRequest[];
-  canArrangeTransportation?: boolean;
+  currentOrUpcoming?: boolean;
 };
 
 const friendly = (value: string) =>
@@ -224,7 +224,9 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
     <div className="customer-reservation-detail booking-result manage-stay">
       <nav className="manage-nav" aria-label="Reservation navigation">
         <Link href="/my-reservations"><ArrowLeft size={16} aria-hidden="true" /> My reservations</Link>
-        <Link href="/account/stay-guide">Stay guide & directions <ArrowRight size={16} aria-hidden="true" /></Link>
+        <Link prefetch={false} href={"/account/stay-guide" + (data.currentOrUpcoming ? "?reservation=" + encodeURIComponent(data.id) : "")}>
+          Stay guide & directions <ArrowRight size={16} aria-hidden="true" />
+        </Link>
       </nav>
       <header className="result-header customer-reservation-heading" data-tone={closed ? "attention" : pending ? "pending" : "success"}>
         <span className="manage-state-icon"><StatusIcon className="result-icon" size={24} aria-hidden="true" /></span>
@@ -461,7 +463,7 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
       </section>
 
       <section className="customer-detail-card crd-panel" role="tabpanel" id="crd-panel-transportation" aria-labelledby="crd-tab-transportation" hidden={tab !== "transportation"}>
-        <ReservationRides id={data.id} trips={data.transportation} canArrange={data.canArrangeTransportation} />
+        <ReservationRides id={data.id} trips={data.transportation} canArrange={data.currentOrUpcoming} />
       </section>
 
       <section className="customer-policy crd-panel" role="tabpanel" id="crd-panel-policy" aria-labelledby="crd-tab-policy" hidden={tab !== "policy"}>

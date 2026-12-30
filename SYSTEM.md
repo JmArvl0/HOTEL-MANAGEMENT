@@ -182,7 +182,7 @@ app/
         booking/payment/[token], booking/confirmation/[id]
   (booking)/(customer)/          self-service portal (own layout)
         layout.tsx  my-reservations(+/[id])  account(+/payments, requests,
-        transportation, notifications, receipts/[id], find-room, help, profile, settings)
+        transportation, notifications, receipts/[id], find-room, help, stay-guide, profile, settings)
   (manager)/manager_dashboard/page.tsx   ONE staff route; role-switches the portal component
   scan/page.tsx                  QR operations scanner (camera via jsQR + manual token entry)
   qr-placard/[roomId]/page.tsx   printable per-room QR operations placard (staff-only)
@@ -1194,8 +1194,9 @@ one 28-day calendar with a movable example stay and what the booking page would 
 Publishing replaces the live offer at once, so the dialog names the mornings it would leave without
 breakfast. Room types are saved one at a time. If one fails, the dialog names what was saved.
 
-Guests open the date-specific Breakfast Pass from confirmation or My Reservations
-and can save its PNG. Front Desk and Manager can check a pass and record meals
+Guests open the date-specific Breakfast Pass from confirmation, My Reservations
+or Stay guide and can save its PNG. The screen and download hide room numbers
+before check-in. Front Desk and Manager can check a pass and record meals
 in Breakfast service. The hotel database checks the service date, current stay
 and remaining meals, and applies redemptions once per accepted request. The
 separate outlet API remains disabled until restaurant onboarding. The migration
@@ -1461,12 +1462,14 @@ at one each. The request form includes the selected counts in the existing
 shared description alongside the guest's note, within the 500-character limit.
 The original request keys still determine routing and Front Desk review.
 
-**Guest experience (2026-12-20, local).** My Stay counts days to confirmed arrivals
-using the hotel date. The guest menu links to My account with Profile and Security
-sections on the existing profile and settings routes. Payments shows the folio
+**Guest experience (2026-12-30, local).** My Stay counts days to confirmed arrivals
+using the hotel date. The account Index links personal details to `/account/profile`
+and preferences, profile photo and sign-in security to `/account/settings`.
+Staff use the same Index inside My settings with their own photo, appearance,
+sound and password controls. Payments shows the folio
 state alongside the remaining balance. My Stay and My Reservations reuse the booking reference copy
 control. Account security and staff settings mount the password form only after
-the user opens Password options. Required credential flows are unchanged.
+the user opens Sign-in security. Required credential flows are unchanged.
 
 **Guest portal (2026-12-30, local).** Pocket shows the current stay or next
 eligible reservation. Express Pass fetches the guest-scoped QR on demand.
@@ -1502,9 +1505,14 @@ prompt. Manage reservation uses the saved deposit policy for balance timing.
 Cancelled and no-show stays display the recorded settlement fee and invoice
 balance. If the settlement or its balance is missing, guests see an unavailable
 final balance and a Front Desk contact prompt.
-The authenticated `/account/stay-guide` uses published property/location content
-and operational policy; reservation details retain booking-time policy authority.
-Front Desk contacts are available before confirmation, with demo contacts labeled.
+Guest Help searches common questions locally, links to relevant actions and
+shows published Front Desk contacts before confirmation. Demo contacts are labeled.
+The authenticated `/account/stay-guide` combines published property and location
+content with the guest's own eligible stays. Today uses the hotel clock, saved
+arrival and departure terms and same-date approved exceptions. The selected
+stay's daily breakfast records determine pass availability. The guide receives
+no QR code or room number. Without a stay it still offers hotel information
+and directions. Reservation details retain booking-time policy authority.
 Credentials navigation uses an internal callback path on the current browser
 origin. Expected arrival is visibly required with an inline error. Unavailable
 checkout offers refresh/retry, support and hold-expiry guidance. No payment,
