@@ -1739,7 +1739,15 @@ Opening an Admin chart interval shows its matching activity records.
 
 Front Desk receives in-house lookup fields, unresolved handover counts for the current
 assignee and department, and approval steps scoped like Approvals & Escalations.
-The command palette searches these stays and recent bookings locally. The shared drawer
+On the Front Desk overview, the command palette searches these stays and recent bookings
+locally after a query is entered. It uses the signed-in role's existing destinations and
+actions on every other page. Split previews the selected result. Quick opens a tapped
+result at widths up to 700px. Ctrl/Cmd+K toggles search outside modal workflows.
+Up to seven shortcuts can be saved per account and role in browser storage. Only approved
+static IDs are stored. Booking matches, queries, sign-out and record data cannot be pinned.
+The current menu still determines which shortcuts can run.
+
+The shared drawer
 shows opening float, gross receipts, refunds and expected cash from linked paid transactions.
 Missing drawer data is unavailable. Manager keeps the two-minute Today panel without
 balances, cash, Front Desk follow-ups or the additional in-house lookup list.
@@ -3549,6 +3557,14 @@ executes any operation.
 HAVEN AI from a bar in the header (`components/ai/ask-bar.tsx`), so one assistant covers all of that role's
 pages from any page. It replaces the header search button and the side drawer; the sidebar
 search and Ctrl K stay.
+- **Brief, Guide and Pulse (2026-12-30).** Brief leads with the most important shift item.
+  Shift activity includes reminders that can be restored. Guide shows role-specific tasks,
+  existing pages and review steps. Front Desk reviews an edited booking before confirming.
+  Pulse reads one chart on demand via `GET /api/ai/pulse?chart=…`. The staff guard, role
+  chart list and source tool's access check all apply. It returns just the graph and read time
+  with private, no-store caching. No AI call is required. Chart choices follow forecast access
+  for occupancy, cleaning and supplies. Income is Owner only. Admin sees aggregate integration
+  message counts by delivery status.
 - **Your list.** `GET /api/ai/attention` returns what needs this person today (`lib/ai/attention.ts`): cash shifts
   that do not match, rates and offers to decide, approvals, rooms not ready, late requests, repairs, cleaning and
   low supplies. The other roles have their own rules in `lib/ai/attention-staff.ts`. Front Desk: rooms to replace, late
@@ -3575,8 +3591,8 @@ search and Ctrl K stay.
   the labels that `lib/ai/offers.ts` gives it, never a record id, and at most 3.
 - **Problem reports.** Front Desk, Housekeeping and Maintenance can describe a problem in a room. HAVEN AI drafts a report
   that the person edits and sends. One idempotency key per draft, so a second press makes no second report.
-  The person always chooses how soon, because a serious problem blocks the room.
-- Finishing a room, check-in, checkout, payments, refunds and Manager approvals stay on their own pages.
+  HAVEN shows the automatic priority, reason and any room hold before submission.
+- Check-in, checkout, payments, refunds and Manager approvals stay on their own pages.
 - **It is a chat (merged 2026-12-24, not deployed).** HAVEN AI answers in a card on the left, the person has a bubble on the right, and the text box is under the
   conversation. The header field moves there when it opens. Answers use `HAVEN_CHAT_PROMPT`: short sentences without headings or labels.
   Answers from Gemini carry a small "AI" label. Replies to a list item are fixed text with live records, so they have none.
@@ -3597,7 +3613,7 @@ search and Ctrl K stay.
 - **Steps for a guest in a room (2026-12-26, Front Desk).** The chat tool `offerStayStep` finds the stay by room number (`lib/ai/stay-step.ts`) and shows a filled card (`components/ai/stay-card.tsx`). Extending a stay, moving to another ready room of the
   same type and adding a guest request are confirmed in the card, through the same routes and rules as Bookings. The card shows the price of the added nights before Confirm. Check-in, checkout and payment only get a button that opens their own screen, because
   they need an ID or handle money. The guest's name goes to the card and never to Gemini. An unclear save is never sent again blindly.
-- **Finishing a room and inspections (2026-12-26).** Housekeeping can finish a started cleaning task from the chat or the list. The card shows the room checklist (`lib/room-checklist.ts`), and confirming says all of it is done with no damage. The Manager can pass
+- **Finishing a room and inspections (2026-12-26).** Housekeeping can finish a started cleaning task from the chat or the list. In HAVEN AI, staff check each item in the room checklist (`lib/room-checklist.ts`) before confirming completion without damage. The Manager can pass
   a room or send it back with a reason. Rooms with a guest or a serious repair are not offered.
 - **Graphs in the chat (2026-12-26).** `showGraph` draws room income (Owner), how full the next 7 nights are, rooms to clean each day, or supplies left beside the next 3 days (`lib/ai/graph.ts`, `components/ai/graph-card.tsx`). HAVEN draws them from the record
   it just read, and whoever may read that record may see its graph. The occupancy graph and its explanation use tonight and the following six nights. The shared forecast keeps its eighth row for the seven-day lead. Gemini only picks the graph and writes a sentence. A night without a forecast shows its bookings only.
@@ -4284,8 +4300,11 @@ uses a server-owned topic and module-specific role check. It reserves usage
 and audits through `20261118010000_ai_module_assistants.sql`. Both paths are
 advisory. The dedicated Manager HAVEN AI page and Guest concierge are separate.
 The concierge selects the signed-in guest’s earliest eligible stay by check-in date.
-`GET /api/account/ai/concierge` returns the guest’s own stay, breakfast pass, open requests and
-hotel contact without calling the AI. `POST` asks a question and keeps the hourly limit.
+`GET /api/account/ai/concierge` builds the guest timeline from their own stay, the next usable
+breakfast date and pass link, open requests and published hotel details without calling the AI.
+The response excludes pass codes. Stay times reflect the booked policy and approved changes.
+Only checked-in guests see the assigned room number in the timeline or AI context.
+`POST` asks a question and keeps the hourly limit.
 Only the server attaches a reservation ID to service drafts. Guests confirm separately.
 See [AI placement](docs/ai-placement-by-account.md) for the design brief.
 

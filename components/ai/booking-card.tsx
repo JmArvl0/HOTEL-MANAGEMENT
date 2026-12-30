@@ -1,7 +1,7 @@
 "use client";
 
 import { BedDouble, Check } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { z } from "zod";
 import type { AvailableRoomType } from "@/lib/booking";
 import type { BookingDraft } from "@/lib/ai/booking-words";
@@ -39,6 +39,7 @@ type BookingRoom = RoomCheck & { type?: AvailableRoomType };
 /** A booking filled from the person's own words. They see the guest, room, dates and total, and nothing is saved until they confirm. */
 export function BookingCard({ state, today, onChange, onLoaded, bookings, onOpen }: { state: BookingState; today: string; onChange: (change: Partial<BookingState>) => void; /** The card grew because the guest and the room were read. */ onLoaded: () => void; /** The name of the bookings page. */ bookings: string; onOpen: OpenStay }) {
   const { draft, step, result } = state, id = useId();
+  const heading = useRef<HTMLElement>(null);
   const name = draft.name.trim(), room = draft.room.trim();
   const [retry, setRetry] = useState(0);
   const datesOk = isCalendarDate(draft.checkIn) && isCalendarDate(draft.checkOut) && draft.checkIn >= today && draft.checkOut > draft.checkIn;
@@ -122,8 +123,17 @@ export function BookingCard({ state, today, onChange, onLoaded, bookings, onOpen
   }
 
   const chooseGuest = guests && guests.length > 0 && !(profile && state.guest === null);
+  const stage = !(profile || isNew) || !contactOk ? 0 : state.editing || !ready ? 1 : 2;
+  function setEditing(editing: boolean) {
+    onChange({ editing });
+    requestAnimationFrame(() => heading.current?.focus());
+  }
   return <div className="ab-confirm" role="group" aria-labelledby={id}>
-    <b id={id}><BedDouble size={18} aria-hidden="true" />{state.editing ? "New booking" : "Book this guest?"}</b>
+    <b id={id} ref={heading} tabIndex={-1}><BedDouble size={18} aria-hidden="true" />{state.editing ? "New booking" : "Review booking"}</b>
+    <ol className="ab-booking-progress" aria-label="Booking progress">
+      {["Guest", "Stay", "Review"].map((label, index) => <li key={label} aria-current={index === stage ? "step" : undefined}
+        data-complete={index < stage || undefined}>{index < stage && <Check size={14} aria-hidden />}{label}</li>)}
+    </ol>
     {state.editing ? <div className="ab-fields">
       <label data-wide>Guest name<input value={draft.name} maxLength={120} autoComplete="off" disabled={locked} onChange={event => edit({ name: event.target.value })} /></label>
       <label>Room number<input value={draft.room} maxLength={20} autoComplete="off" disabled={locked} onChange={event => edit({ room: event.target.value })} /></label>
@@ -149,7 +159,9 @@ export function BookingCard({ state, today, onChange, onLoaded, bookings, onOpen
     <p className="ab-total"><span>Total</span><strong>{type && !cannot ? formatPeso(type.subtotal) : room && datesOk && check === undefined ? "Checking" : "Not ready"}</strong></p>
     {state.problem && <p role="alert">{state.problem}</p>}
     <div className="ab-actions">
-      <button type="button" className="ab-main" disabled={step === "saving" || (step === "open" && !ready)} onClick={() => void confirm()}>{step === "saving" ? "Booking" : step === "unsure" ? "Check booking" : "Confirm booking"}</button>
-      {!state.editing && step === "open" && <button type="button" onClick={() => onChange({ editing: true })}>Change</button>}
+      {state.editing && step === "open" ?
+        <button type="button" className="ab-main" disabled={!ready} onClick={() => setEditing(false)}>Review booking</button> :
+        <button type="button" className="ab-main" disabled={step === "saving" || (step === "open" && !ready)} onClick={() => void confirm()}>{step === "saving" ? "Booking" : step === "unsure" ? "Check booking" : "Confirm booking"}</button>}
+      {!state.editing && step === "open" && <button type="button" onClick={() => setEditing(true)}>Change</button>}
       {step === "open" && <button type="button" onClick={() => onChange({ step: "closed" })}>Cancel</button>}</div></div>;
 }

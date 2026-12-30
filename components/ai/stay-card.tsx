@@ -10,7 +10,7 @@ import { formatPeso, formatStayDate } from "@/lib/format";
 import { nightCount } from "@/lib/group-booking";
 import { isCalendarDate } from "@/lib/input-validation";
 import { servicePriority } from "@/lib/service-priority";
-import { useSend } from "./confirm-action";
+import { PriorityNote, useSend } from "./confirm-action";
 import { checkRoom, useLookup } from "./use-lookup";
 
 /** The page behind can open a guest's booking, or start the check-in or the payment there. */
@@ -27,8 +27,9 @@ function Frame({ icon: Icon, title, step, lines, children, problem, main, onOpen
   const id = useId();
   return <div className="ab-confirm" role="group" aria-labelledby={id}>
     <b id={id}><Icon size={18} aria-hidden="true" />{title}</b>
-    <dl><div><dt>Guest</dt><dd>{step.guest}<small>Room {step.room}, {step.roomType}</small></dd></div>
-      {lines.map(([name, value, detail]) => <div key={name}><dt>{name}</dt><dd>{value}{detail && <small>{detail}</small>}</dd></div>)}</dl>
+    <div className="ab-stay-guest"><strong>{step.guest}</strong><small>Room {step.room} · {step.roomType}</small></div>
+    {lines.length > 0 && <dl>
+      {lines.map(([name, value, detail]) => <div key={name}><dt>{name}</dt><dd>{value}{detail && <small>{detail}</small>}</dd></div>)}</dl>}
     {children}
     {problem && <p role="alert">{problem}</p>}
     <div className="ab-actions">{main}
@@ -86,7 +87,7 @@ function Request(props: Props) {
     main={!unsure && <button type="button" className="ab-main" disabled={busy || text.trim().length < REASON_MIN} onClick={() => void run(send(step, "requests", { department: team, description: text.trim(), priority }), () => onDone(`Sent to ${TEAMS[team]} for room ${step.room}.`))}>{busy ? "Sending" : "Send request"}</button>}>
     <label>What the guest needs<textarea rows={2} value={text} maxLength={REPORT_MAX} disabled={locked} onChange={event => setText(event.target.value)} /></label>
     <fieldset disabled={locked}><legend>Who handles it</legend>{REQUEST_TEAMS.map(value => <label key={value}><input type="radio" name={`${id}team`} checked={team === value} onChange={() => setTeam(value)} />{TEAMS[value]}</label>)}</fieldset>
-    {text.trim().length >= REASON_MIN && <p aria-live="polite">Automatic priority · {priority}. {reason}</p>}</Frame>;
+    {text.trim().length >= REASON_MIN && <PriorityNote priority={priority} reason={reason} />}</Frame>;
 }
 
 /** Money, an ID or the bill is involved, so the real screen opens and nothing is saved from here. */

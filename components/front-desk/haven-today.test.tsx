@@ -188,10 +188,10 @@ describe("Haven Today", () => {
   it("keeps reservation matches private until typing and searches in-house room numbers", () => {
     const open = vi.fn();
     const items = deskCommands({ ...today, inHouse: [departure] }, [{ id: "d", guest_name: "Luis" }], vi.fn(), vi.fn(), vi.fn());
-    render(<CommandPalette isOpen onClose={vi.fn()} items={items.map(item =>
+    render(<CommandPalette isOpen pinScope="front_desk:test" onClose={vi.fn()} items={items.map(item =>
       "onSelect" in item ? item : { ...item, onSelect: () => open(item.stayId) })} />);
     expect(screen.queryByText("Luis")).toBeNull();
-    const input = screen.getByRole("textbox");
+    const input = screen.getByRole("combobox", { name: "Search workspace" });
     fireEvent.change(input, { target: { value: "308" } });
     expect(screen.getAllByRole("option", { name: /Luis/ })).toHaveLength(1);
     expect(screen.getByRole("complementary", { name: "Preview" }).textContent).toContain("Balance due");

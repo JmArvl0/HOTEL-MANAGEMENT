@@ -18,6 +18,10 @@ beforeEach(() => {
   reply = () => Response.json({ data: { answer: "### Revenue is ₱32,500 lower\n\nFewer rooms were sold." }, toolCalls: ["getBusinessPerformance", "getRevenueForecast"], failedToolCalls: [], readAt: at });
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     if (String(url).includes("/api/ai/attention")) return list ? Response.json({ data: list }) : Response.json({ error: "down" }, { status: 503 });
+    if (String(url).includes("/api/ai/pulse?chart=")) return Response.json({ data: {
+      title: String(url).endsWith("income") ? "Room income" : "Occupancy forecast", kind: "columns", series: ["Value"],
+      points: [{ name: "Friday", label: "Fri", values: [80], marks: ["80"], text: "80" }],
+    }, readAt: at });
     asked.push(JSON.parse(String(init?.body)));
     return reply();
   }));
@@ -28,6 +32,34 @@ const bar = (login = "1", page = "overview") => <AskBar role="owner" userId="own
 const show = (login = "1") => render(bar(login));
 const summary = () => screen.findByRole("status", { name: "HAVEN AI summary" });
 const field = () => screen.getByRole("textbox", { name: "Ask HAVEN AI" });
+
+it("opens on Brief and leads an owner to the matching rate review through Guide", async () => {
+  show();
+  await summary();
+  const button = (name: string | RegExp) => screen.getByRole("button", { name });
+  fireEvent.click(button(/Open HAVEN AI/));
+  expect(button("Brief").getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(button("Guide"));
+  expect(button("Review rates").getAttribute("aria-pressed")).toBe("true");
+  expect(screen.queryByRole("button", { name: "New booking" })).toBeNull();
+  fireEvent.click(button("Review details"));
+  fireEvent.click(button("Open Room Types & Photos"));
+  expect(onOpen).toHaveBeenCalledWith("room_types");
+  expect(asked).toEqual([]);
+});
+
+it("loads Pulse only on demand and switches charts without sending a chat message", async () => {
+  show();
+  await summary();
+  fireEvent.click(screen.getByRole("button", { name: /Open HAVEN AI/ }));
+  expect(fetch).not.toHaveBeenCalledWith(expect.stringContaining("/pulse?"), expect.anything());
+  fireEvent.click(screen.getByRole("button", { name: "Pulse" }));
+  await screen.findByRole("figure", { name: "Occupancy forecast" });
+  fireEvent.click(screen.getByRole("button", { name: "Income" }));
+  await screen.findByRole("figure", { name: "Room income" });
+  expect(screen.queryByRole("figure", { name: "Occupancy forecast" })).toBeNull();
+  expect(asked).toEqual([]);
+});
 
 it("shows the summary once for each sign-in", async () => {
   const first = show();
@@ -116,6 +148,19 @@ it("hides an item for later and brings it back with undo", async () => {
   expect(screen.getByText(/Hidden until/)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Undo" }));
   expect(screen.getByRole("heading", { name: "2 things need you today" })).toBeTruthy();
+});
+
+it("keeps a paused reminder accessible from Shift activity after closing the panel", async () => {
+  show();
+  fireEvent.click(within(await summary()).getByRole("button", { name: /₱500 short/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Remind me later" }));
+  cleanup();
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: /Open HAVEN AI/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Shift activity" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Restore ₱500 short" }));
+  expect(screen.getByRole("heading", { name: "2 things need you today" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Restore ₱500 short" })).toBeNull();
 });
 
 it("answers with its sources and the right pages, and sends the earlier turns", async () => {

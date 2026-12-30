@@ -1,5 +1,13 @@
 # AI Session Handoff
 
+## Guest Timeline, staff AI and search (2026-12-30)
+
+[[2026-12-30 - Guest Timeline Staff AI and Command Palette]] on
+`codex/concierge-timeline-ai-brief-command` from `0c58e8d1`. Guest Timeline,
+staff Brief / Guide / Pulse, and Split / Quick with per-account pins.
+Typecheck, scoped lint, 5,255 tests, build and offline Edge checks passed.
+Removed preview and review files, then 120 focused tests passed. No deployment.
+
 ## Account Index, Help Search and Stay guide Today (2026-12-30)
 
 [[2026-12-30 - Account Index Help Search and Stay Guide Today]] on

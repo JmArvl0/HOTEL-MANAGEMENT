@@ -115,11 +115,27 @@ it("looks up a booking whose answer was lost instead of sending it again", async
   expect(sent.filter(({ url }) => url === "/api/front-desk/reservations")).toHaveLength(1);
 });
 
-it("opens an empty form when nothing was said yet, and refuses the other roles", async () => {
+it("reviews manually entered details without booking until the final confirmation", async () => {
   say("Book a guest");
   expect((screen.getByLabelText("Guest name") as HTMLInputElement).value).toBe("");
-  expect(confirm().disabled).toBe(true);
-  cleanup();
+  const review = () => screen.getByRole<HTMLButtonElement>("button", { name: "Review booking" });
+  expect(review().disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText("Guest name"), { target: { value: "Juan Dela Cruz" } });
+  fireEvent.change(screen.getByLabelText("Room number"), { target: { value: "203" } });
+  await waitFor(() => expect(review().disabled).toBe(false), { timeout: 3000 });
+  fireEvent.click(review());
+  expect(screen.getByText("₱5,800")).toBeTruthy();
+  expect(screen.getByText("Review").getAttribute("aria-current")).toBe("step");
+  expect(sent).toEqual([]);
+  fireEvent.click(screen.getByRole("button", { name: "Change" }));
+  expect(screen.getByLabelText<HTMLInputElement>("Room number").value).toBe("203");
+  fireEvent.click(review());
+  fireEvent.click(confirm());
+  await screen.findByText("Booked for Juan Dela Cruz");
+  expect(sent.filter(({ url }) => url === "/api/front-desk/reservations")).toHaveLength(1);
+});
+
+it("refuses booking for other roles", () => {
   say("Book Juan Dela Cruz in room 203", "manager");
   expect(screen.getByText(/Only Front Desk can make a booking/)).toBeTruthy();
   expect(sent).toEqual([]);

@@ -89,7 +89,7 @@ import { HavenNotificationBell, ProfilePopover } from "@/components/ui";
 import { AccountButton } from "@/components/ui/account-button";
 import { playNotificationTone } from "@/lib/notification-sound";
 import { HavenLogo } from "@/components/ui/haven-logo";
-import { CommandPalette, type CommandItem } from "@/components/ui/command-palette";
+import { CommandPalette, commandShortcut, type CommandItem } from "@/components/ui/command-palette";
 import { SessionExpiryGuard } from "@/components/auth/session-expiry-guard";
 import { type PoOrder, type PoReceiptLine } from "@/components/manager/inventory-replenishment-panel";
 import GuestManagementWorkspace from "@/components/manager/guest-management-workspace";
@@ -285,9 +285,8 @@ const required = (message = "This field is required.") => (v: string | number | 
   const [cmdOpen, setCmdOpen] = useState(false);
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setCmdOpen(v => !v);
+      if (commandShortcut(e)) {
+        setMenu(false); setCmdOpen(v => !v);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -304,7 +303,7 @@ const required = (message = "This field is required.") => (v: string | number | 
       id: `nav-${n.section}`,
       label: n.label,
       category: (n.section === "ai" || n.section === "insights") ? "Insights & AI" : "Navigation",
-      hint: placeOf(n.section) ? `In ${placeOf(n.section)}` : `Navigate to ${n.label}`,
+      hint: placeOf(n.section) ? `In ${placeOf(n.section)}` : undefined,
       icon: n.icon,
       onSelect: () => {
         setSection(n.section);
@@ -315,7 +314,7 @@ const required = (message = "This field is required.") => (v: string | number | 
       id: "action-scan",
       label: "Scan Guest QR Pass",
       category: "Actions",
-      hint: "Open camera or QR scanner",
+      hint: "Guest pass or room placard",
       icon: QrCode,
       onSelect: () => setScanOpen(true)
     },
@@ -323,7 +322,7 @@ const required = (message = "This field is required.") => (v: string | number | 
       id: "action-notifications",
       label: "View Notifications",
       category: "Actions",
-      hint: "Open staff notifications panel",
+      hint: "Unread updates and history",
       icon: Bell,
       onSelect: () => setHistoryOpen(true)
     },
@@ -331,7 +330,7 @@ const required = (message = "This field is required.") => (v: string | number | 
       id: "action-settings",
       label: "Settings & Preferences",
       category: "Actions",
-      hint: "Notification sound & device settings",
+      hint: "Photo, password and preferences",
       icon: Settings,
       onSelect: () => setSettingsOpen(true)
     },
@@ -1378,7 +1377,7 @@ const required = (message = "This field is required.") => (v: string | number | 
     {stayTimeOpen && <StayTimeDialog reservation={stayTimeOpen.reservation} kind={stayTimeOpen.kind} onClose={() => setStayTimeOpen(null)} onDone={async message => { notify(message); bookingsChanged(); if (arrival?.item.id === stayTimeOpen.reservation.id) setArrival(null); await viewReservation(stayTimeOpen.reservation); await load(true); }} />}
     {extendStayOpen && <ExtendStayDialog reservation={extendStayOpen.reservation} transportation={extendStayOpen.transportation} onClose={() => setExtendStayOpen(null)} onDone={async message => { notify(message); bookingsChanged(); await viewReservation(extendStayOpen.reservation); await load(true); }} />}
     {dialogs.view}
-    {cmdOpen && <CommandPalette isOpen onClose={() => setCmdOpen(false)} items={staffCommandItems} />}
+    {cmdOpen && <CommandPalette pinScope={`${user.role}:${user.id}`} isOpen onClose={() => setCmdOpen(false)} items={staffCommandItems} />}
   </div>;
 }
 function Loading() {

@@ -61,3 +61,10 @@ it("limits the session user before fetching any stay or calling the model", asyn
   expect(mocks.where).not.toHaveBeenCalled();
   expect(mocks.generate).not.toHaveBeenCalled();
 });
+
+it.each(["pending", "confirmed", "checked_in"])("keeps preassigned room numbers out of %s replies", async status => {
+  mocks.stays.mockResolvedValue({ data: [{ id: "owned-stay", status, room_number: "417" }] });
+  await ask();
+  const options = mocks.generate.mock.calls[0][0];
+  expect(options.contents.includes("room 417")).toBe(status === "checked_in");
+});

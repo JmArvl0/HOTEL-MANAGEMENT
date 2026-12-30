@@ -9,15 +9,15 @@ const ASKS: Record<string, Ask> = {
   housekeeping: { name: "Room cleaning", when: "When should we come?", note: "Anything to leave as it is?" },
   maintenance: { name: "Something to fix", when: "When can we come in?", note: "What needs fixing?", needsNote: true },
   late_check_out: { name: "Late check-out", when: "Leave by", note: "Anything we should know?" },
+  stay_extension: { name: "Extend my stay", note: "Reason for extending" },
   general: { name: "Note to Front Desk", note: "Write your message", needsNote: true },
 };
 const PLAIN: Ask = { note: "Tell us what you need", needsNote: true };
 export const askFor = (type: string) => ASKS[type] ?? PLAIN;
-/** A new check-out date needs its own form, so the concierge links there instead. */
-export const HAS_OWN_FORM = "stay_extension";
+
 
 export type When = { kind: "soon" } | { kind: "hour" } | { kind: "arrival" } | { kind: "at"; time: string };
-export type Ticket = { id: string; type: string; quantity: number; when: When; note: string; status: "draft" | "sending" | "sent"; error?: string;
+export type Ticket = { id: string; reservationId?: string; requestedCheckOut?: string; type: string; quantity: number; when: When; note: string; status: "draft" | "sending" | "sent"; error?: string;
   /** Fixed at the first send, so trying again cannot file the same request twice. */
   sending?: { key: string; description: string } };
 
@@ -26,15 +26,15 @@ export const serviceName = (type: string, services: ConciergeService[]) => askFo
 export const summary = (ticket: Pick<Ticket, "type" | "quantity">, services: ConciergeService[]) => { const { one, many } = askFor(ticket.type); return one && many ? `${ticket.quantity} ${ticket.quantity === 1 ? one : many}` : serviceName(ticket.type, services); };
 
 export const clock = (time: string) => { const [h, m] = time.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
-const hotelTime = (at: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Manila", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at);
+const hotelTime = (at: Date, timeZone: string) => new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at);
 /** The next three whole hours after the usual check-out time. */
 export const laterThan = (time: string) => [1, 2, 3].map(more => Number(time.slice(0, 2)) + more).filter(hour => hour < 24).map(hour => `${String(hour).padStart(2, "0")}:${time.slice(3, 5)}`);
 export const whenText = (when: When) => when.kind === "soon" ? "As soon as possible" : when.kind === "hour" ? "In 1 hour" : when.kind === "arrival" ? "On arrival" : clock(when.time);
 
 /** What the team reads. "In 1 hour" becomes a clock time, as the note may be read later. */
-export function describe(ticket: Ticket, now = new Date()) {
+export function describe(ticket: Ticket, now = new Date(), timeZone = "Asia/Manila") {
   const { one, many, when } = askFor(ticket.type), note = ticket.note.trim();
-  const time = !when ? "" : ticket.type === "late_check_out" ? `Leave by ${whenText(ticket.when)}` : ticket.when.kind === "hour" ? `Around ${clock(hotelTime(new Date(now.getTime() + 3_600_000)))}` : whenText(ticket.when);
+  const time = !when ? "" : ticket.type === "late_check_out" ? `Leave by ${whenText(ticket.when)}` : ticket.when.kind === "hour" ? `Around ${clock(hotelTime(new Date(now.getTime() + 3_600_000), timeZone))}` : whenText(ticket.when);
   return [one && many ? `${ticket.quantity} ${ticket.quantity === 1 ? one : many}` : "", time, note].filter(Boolean).join(". ").slice(0, 500);
 }
 
