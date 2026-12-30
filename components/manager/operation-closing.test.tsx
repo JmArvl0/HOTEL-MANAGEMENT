@@ -73,13 +73,14 @@ it("filters the fee directory and routes editing to the Owner rules editor",asyn
   const edit=vi.fn();
   vi.stubGlobal("fetch",vi.fn(async()=>reply([fee,{...fee,name:"Airport transfer",code:"RIDE",active:false}])));
   render(<HotelFeeCatalog onEdit={edit}/>);
-  await screen.findByText("Extra bed");
+  await screen.findByRole("button",{name:/Extra bed/i});
   click("Inactive");
   expect(screen.queryByText("Extra bed")).toBeNull();
   click(/Airport transfer/);
   expect(screen.getByRole("dialog",{name:"Airport transfer"})).toBeTruthy();
-  click("Edit in Haven Money");
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", {name:"Edit in Haven Money"}));
   expect(edit).toHaveBeenCalledTimes(1);
+  expect(edit).toHaveBeenCalledWith(expect.objectContaining({code:"RIDE"}));
 });
 
 it("requires a new quote after changing quantity and reuses the original key when retrying a charge",async()=>{
@@ -90,21 +91,21 @@ it("requires a new quote after changing quantity and reuses the original key whe
       const {quantity}=feeChargeSchema.parse(JSON.parse(String(init?.body)));
       return reply({code:fee.code,version:fee.version,quantity,amount:fee.unit_amount*quantity});
     }
-    if(url.endsWith("/charge")) return ++attempts===1 ? failure() : reply({ok:true});
+    if(url.endsWith("/charge")) return ++attempts===1 ? failure() : reply({chargeId:"posted-fee",amount:2400});
     return reply([fee]);
   });
   vi.stubGlobal("fetch",request);
   render(<HotelFeePicker reservationId="stay/1" onPosted={posted}/>);
-  fireEvent.change(await screen.findByLabelText("Catalog fee"),{target:{value:"BED"}});
+  fireEvent.click(await screen.findByRole("button",{name:/Extra bed/i}));
   click("Review fee");
-  await screen.findByText("Extra bed × 1");
+  await screen.findByRole("button",{name:"Post quoted fee"});
   const count=screen.getByLabelText("Quantity");
   fireEvent.change(count,{target:{value:"1.5"}});
   expect(button("Review fee").disabled).toBe(true);
   expect(screen.queryByText("Post quoted fee")).toBeNull();
   fireEvent.change(count,{target:{value:"2"}});
   click("Review fee");
-  await screen.findByText("Extra bed × 2");
+  await screen.findByRole("button",{name:"Post quoted fee"});
   click("Post quoted fee");
   await screen.findByRole("alert");
   expect(posted).not.toHaveBeenCalled();

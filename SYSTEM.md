@@ -2206,7 +2206,10 @@ and `loadCashReview`.
   with Finance already covers the money. The note stays in HAVEN. Earlier answers stay in `audit_logs`.
 - Records covers guest bills, payments, drawers, statement checks and receipts. Rules is the one place for
   the day-close Managers, correction limit, hotel fees, and early check-in, late checkout and cleaning
-  times. Day close links to it, and the fee catalog in Hotel Operations is read only.
+  times. Day close links to it. The read-only Counter in Hotel Operations previews
+  a sample receipt and links the Owner to the selected versioned fee in Rules.
+  Only Front Desk posts catalog fees from checked-in folios, after reviewing a
+  matching server quote. Changing the fee, quantity or stay clears the quote.
 - The Owner dashboard warns when fewer than two assigned day-close Managers can still act, for example
   after an account is turned off or changes role. Turning off the account itself is not blocked.
 - If a refresh fails, the last records stay readable and changes are off.
@@ -3840,6 +3843,12 @@ staff walkthrough that preceded it.
   uses `/api/staff/handover`, separate from Operational Handover acknowledgements
   at `/api/staff/handovers`. Only Front Desk investigates and resolves room issues.
   Manager and Owner have identity review. Owner enters via Operations.
+  Compare loads detailed guest fields on request and keeps the surviving record
+  on the left through the merge preview, field selection and confirmation.
+  Occupants opens on Floors using the room directory, with Register as the list
+  view. The emergency register ignores filters and prints every checked-in stay.
+  Front Desk and Manager can open the linked reservation. Front Desk confirms
+  individual attendance changes separately from check-in and checkout.
   Handover records have
   department/person ownership, due time, scoped room/reservation/guest/task links,
   versioned edits and audit history. Resolving and archiving are separate actions;

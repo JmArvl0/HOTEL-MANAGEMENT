@@ -175,8 +175,20 @@ it("replaces a day-close Manager whose account can no longer close the day", asy
   expect(sent[0]).toEqual({ url: "/api/owner/operating-day-coverage", method: "PUT", body: { primaryId: "M-1", backupId: "M-3", reason: "Ben left", expectedVersion: 5 } });
 });
 it("saves a hotel fee against the version that was read", async () => {
-  await open(); fireEvent.click(screen.getByRole("tab", { name: "Rules" })); press("Edit Late checkout"); type("Price", "900.50"); press("Save fee"); await screen.findByText("Fee saved.");
+  await open(); fireEvent.click(screen.getByRole("tab", { name: "Rules" })); press("Edit Late checkout"); type("Price", "900.50"); press("Review changes");
+  expect(sent).toHaveLength(0);
+  press("Save fee"); await screen.findByText("Fee saved.");
   expect(sent[0]).toMatchObject({ url: "/api/accounting/hotel-fees", body: { code: "LATE", name: "Late checkout", unitAmount: 900.5, active: true, expectedVersion: 2 } });
+});
+
+it("opens a selected catalog fee with the current Rules rate and lets the Owner revise a draft", async () => {
+  render(<HavenMoney startAtRules startFeeCode="LATE" />);
+  await screen.findByRole("dialog", { name: "Edit Late checkout" });
+  type("Price", "875");
+  press("Review changes");
+  press("Back");
+  expect(screen.getByLabelText("Price")).toHaveProperty("value", "875");
+  expect(sent).toHaveLength(0);
 });
 it("is read only when the latest update does not load", async () => {
   await open(); readFails = true; press("Refresh"); await screen.findByText("The latest update did not load.");

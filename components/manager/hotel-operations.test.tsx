@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import {afterEach,describe,it,expect,vi} from "vitest";
 import {cleanup,render,screen,waitFor,fireEvent,renderHook,act} from "@testing-library/react";
+import { OCCUPANTS_CHANGED } from "./occupants-events";
 import ReservationPartyPanel from "./reservation-party-panel";
 import NightAuditPanel from "./night-audit-panel";
 import {OperatingDateBanner} from "./hotel-operations-panel";
@@ -29,7 +30,10 @@ describe("hotel operation screens",()=>{
  it("retains the occupant draft when another worker changes the version",async()=>{
   const request=vi.fn().mockResolvedValueOnce({ok:true,json:async()=>({data:{version:0,capacity:2,members:[{guestId:"g",name:"Guest",role:"primary"}]}})}).mockResolvedValueOnce({ok:false,json:async()=>({error:"This record changed. Refresh before editing again."})});
   vi.stubGlobal("fetch",request);render(<ReservationPartyPanel reservationId="r" editable />);
-  await screen.findByText("Guest");fireEvent.change(screen.getByLabelText("Companion name"),{target:{value:"Ana"}});fireEvent.click(screen.getByRole("button",{name:"Add companion"}));
+  await screen.findByText("Guest");
+  fireEvent.click(screen.getByRole("button",{name:"Add companion"}));
+  fireEvent.change(screen.getByLabelText("Companion name"),{target:{value:"Ana"}});
+  fireEvent.click(screen.getByRole("button",{name:"Add to register"}));
   fireEvent.click(screen.getByRole("button",{name:"Save staying guests"}));
   await screen.findByRole("alert");expect(screen.getByText("Ana")).toBeTruthy();
   expect(JSON.parse(request.mock.calls[1][1].body).expectedVersion).toBe(0);
@@ -39,7 +43,10 @@ describe("hotel operation screens",()=>{
    .mockResolvedValueOnce({ok:true,json:async()=>({data:{version:0,capacity:2,declaredCount:2,members:[{occupantId:"11111111-1111-4111-8111-111111111111",guestId:"g",name:"Guest",role:"primary",occupantType:"adult",dateOfBirth:null,nationality:null,idVerified:false,ageVerified:false,attendanceStatus:"expected",removedAt:null}]}})})
    .mockResolvedValueOnce({ok:true,json:async()=>({data:{version:1,capacity:2,declaredCount:2,members:[]}})});
   vi.stubGlobal("fetch",request);render(<ReservationPartyPanel reservationId="r" editable />);
-  await screen.findByText("Guest");fireEvent.change(screen.getByLabelText("Companion name"),{target:{value:"Ana"}});fireEvent.click(screen.getByRole("button",{name:"Add companion"}));
+  await screen.findByText("Guest");
+  fireEvent.click(screen.getByRole("button",{name:"Add companion"}));
+  fireEvent.change(screen.getByLabelText("Companion name"),{target:{value:"Ana"}});
+  fireEvent.click(screen.getByRole("button",{name:"Add to register"}));
   fireEvent.click(screen.getByRole("button",{name:"Save staying guests"}));
   await screen.findByText("Staying guests saved.");
   const payload=JSON.parse(request.mock.calls[1][1].body);
@@ -88,12 +95,12 @@ describe("hotel operation screens",()=>{
    verifiedAgeYears:18,expectedCheckIn:"2026-11-22",expectedVersion:4,idChecked:true,
   });
  });
- it.each(["review","default"] as const)("separates verified age from list confirmation in %s",async variant=>{
+ it("separates verified age from list confirmation",async()=>{
   const member={occupantId:"11111111-1111-4111-8111-111111111111",guestId:"g",name:"QA E2e Maple",role:"primary",occupantType:"unknown",attendanceStatus:"expected",idVerified:true,ageVerified:true};
   const party={version:5,status:"confirmed",capacity:1,declaredCount:1,complete:false,members:[member]};
   const request=vi.fn().mockResolvedValueOnce(Response.json({data:party})).mockResolvedValueOnce(Response.json({data:{...party,complete:true,version:6}}));
   vi.stubGlobal("fetch",request);
-  render(<ReservationPartyPanel reservationId="qa" editable variant={variant}/>);
+  render(<ReservationPartyPanel reservationId="qa" editable/>);
   await screen.findByText(/Age verified/);
   expect(screen.queryByText(/Age group not provided/)).toBeNull();
   expect(screen.getByText(/Guest list awaiting confirmation/)).toBeTruthy();
@@ -104,13 +111,46 @@ describe("hotel operation screens",()=>{
   await screen.findByText("Staying guests saved.");
   expect(screen.queryByText(/Guest list awaiting confirmation/)).toBeNull();
   expect(screen.getByText(/Age verified/)).toBeTruthy();
-  if(variant==="review")expect(screen.getByText("Register complete")).toBeTruthy();
+  expect(screen.getByText("Register complete")).toBeTruthy();
   expect(JSON.parse(request.mock.calls[1][1].body)).toMatchObject({completeRegister:true,expectedVersion:5,members:[{occupantType:"unknown"}]});
+ });
+ it("requires confirmation before changing attendance and tells the register only on success",async()=>{
+  const occupant={name:"Mia Tan",occupantId:"person-1",role:"primary",occupantType:"adult",attendanceStatus:"expected"};
+  const party={version:2,status:"checked_in",capacity:1,declaredCount:1,complete:true,members:[occupant]};
+  const writes:unknown[]=[];
+  const changed=vi.fn();
+  window.addEventListener(OCCUPANTS_CHANGED,changed);
+  try {
+   vi.stubGlobal("fetch",async(url:string,init:RequestInit)=>{
+    if(url.endsWith("/presence"))writes.push(JSON.parse(String(init.body)));
+    return Response.json({data:url.endsWith("/guests")?party:{dndActive:false}});
+   });
+   render(<ReservationPartyPanel reservationId="stay" editable canSetDnd/>);
+   const press=(name:string)=>fireEvent.click(screen.getByRole("button",{name}));
+   await screen.findByText("Mia Tan");
+   press("Record arrival");
+   expect(screen.getByText("Record arrival for Mia Tan?")).toBeTruthy();
+   press("Cancel");
+   expect(changed).not.toHaveBeenCalled();
+   expect(writes).toHaveLength(0);
+   press("Record arrival");
+   press("Record arrival");
+   await screen.findByText("Arrival recorded.");
+   expect(changed).toHaveBeenCalledOnce();
+   expect(writes).toEqual([{action:"arrive",expectedVersion:2,idempotencyKey:expect.any(String)}]);
+   await screen.findByText("Do Not Disturb inactive");
+   press("Do Not Disturb inactive");
+   expect(screen.getByRole("button",{name:"Set DND"})).toHaveProperty("disabled",true);
+   fireEvent.change(screen.getByLabelText("Service note"),{target:{value:"Guest is resting"}});
+   expect(screen.getByRole("button",{name:"Record arrival"})).toHaveProperty("disabled",true);
+   press("Cancel");
+   expect(screen.getByRole("button",{name:"Record arrival"})).toHaveProperty("disabled",false);
+  } finally { window.removeEventListener(OCCUPANTS_CHANGED,changed); }
  });
  it("guides an empty Bookings review register to the primary guest first",async()=>{
   const party={version:0,status:"confirmed",capacity:2,declaredCount:2,complete:false,primaryGuestId:"g",primaryGuestName:"Primary Guest",members:[]};
   vi.stubGlobal("fetch",vi.fn().mockResolvedValue({ok:true,json:async()=>({data:party})}));
-  render(<ReservationPartyPanel reservationId="r" editable variant="review"/>);
+  render(<ReservationPartyPanel reservationId="r" editable/>);
   const addPrimary=await screen.findByRole("button",{name:"Add primary guest"});
   expect(screen.getByText("Register incomplete")).toBeTruthy();
   expect(screen.getByText("0 of 2 registered")).toBeTruthy();
@@ -124,7 +164,7 @@ describe("hotel operation screens",()=>{
   const primary={occupantId:"11111111-1111-4111-8111-111111111111",guestId:"g",name:"Primary Guest",role:"primary",occupantType:"adult",dateOfBirth:null,nationality:null,idVerified:true,ageVerified:false,attendanceStatus:"expected"};
   const party={version:1,status:"confirmed",capacity:2,declaredCount:2,complete:false,primaryGuestId:"g",primaryGuestName:"Primary Guest",members:[primary]};
   const request=vi.fn().mockResolvedValue({ok:true,json:async()=>({data:party})});
-  vi.stubGlobal("fetch",request);render(<ReservationPartyPanel reservationId="r" editable variant="review"/>);
+  vi.stubGlobal("fetch",request);render(<ReservationPartyPanel reservationId="r" editable/>);
   const addCompanion=await screen.findByRole("button",{name:"Add companion"});
   expect(addCompanion).toHaveProperty("disabled",false);
   expect(screen.queryByLabelText("Companion name")).toBeNull();

@@ -29,6 +29,35 @@ function stay(canManage: boolean): ComponentProps<typeof ReservationDetailModal>
 }
 
 describe("Reservation Desk", () => {
+  it("opens the selected in-house folio in Counter and returns to its bill", async () => {
+    const props = stay(true);
+    props.detail.reservation.status = "checked_in";
+    vi.stubGlobal("fetch", async (url: string) => Response.json({ data: url.endsWith("/hotel-fees")
+      ? [{ name: "Linen set", code: "LINEN", active: true, version: 2, unit_amount: 125 }] : [] }));
+    render(<ReservationDetailModal {...props} billingOnly />);
+    fireEvent.click(screen.getByRole("button", { name: "More folio actions" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add a hotel fee" }));
+    const fee = within(await screen.findByRole("dialog", { name: "Add a hotel fee" }));
+    fireEvent.click(await fee.findByRole("button", { name: /Linen set/ }));
+    expect(fee.getByText("Room 203 · M. Cruz")).toBeTruthy();
+    expect(fee.getByText("HVN-261226-ABC123")).toBeTruthy();
+    expect(fee.queryByRole("button", { name: "Post quoted fee" })).toBeNull();
+    fireEvent.click(fee.getByRole("button", { name: "Open folio" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("region", { name: "Guest bill" })).toBeTruthy();
+    expect(props.refresh).not.toHaveBeenCalled();
+  });
+
+  it.each([[true, "confirmed"], [true, "checked_out"], [false, "checked_in"]] as const)(
+    "hides fee posting for canManage=%s and %s", async (manage, status) => {
+      const props = stay(manage);
+      props.detail.reservation.status = status;
+      render(<ReservationDetailModal {...props} billingOnly />);
+      fireEvent.click(screen.getByRole("button", { name: "More folio actions" }));
+      const actions = within(await screen.findByRole("dialog", { name: "Folio actions" }));
+      expect(actions.queryByRole("button", { name: "Add a hotel fee" })).toBeNull();
+    });
+
   it("offers billing navigation, document actions and checkout only for the selected folio", () => {
     const props = stay(true);
     const onViewStay = vi.fn();

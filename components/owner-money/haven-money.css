@@ -110,6 +110,24 @@
 .hm-rule li :first-child { min-width:0; }
 .hm .hm-rule li.hm-fee { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(70px,20%) auto; }
 .hm-fee b { text-align:end; }
+.hm-fee-name {display:flex;align-items:center;min-width:0;gap:10px}
+.hm-fee-name > span {min-width:0;overflow-wrap:anywhere}
+.hm-fee-art {width:50px;height:42px;flex:none;padding:3px;background:#edf5f1;border-radius:10px}
+.hm .hm-rule li.hm-fee .hm-state {gap:5px;justify-self:start}
+.hm .hm-rule li.hm-fee .si-button {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px}
+.hm-fee-preview {display:grid;gap:13px;overflow-wrap:anywhere}
+.hm-fee-preview .hm-fee-art {width:82px;height:66px;padding:7px;border-radius:14px}
+.hm-fee-compare {display:grid;gap:14px}
+.hm-fee-compare > section {padding:15px;border-radius:12px;border:1px solid var(--modal-line);display:grid;gap:7px;overflow-wrap:anywhere}
+.hm-fee-compare > section:last-child {background:var(--modal-soft)}
+.hm-fee-compare h3 {margin:0;font:600 14px/1.4 var(--font-sans,sans-serif);color:var(--modal-muted)}
+.hm-fee-compare strong {font-size:17px}
+.hm-fee-compare b {font-size:22px;font-variant-numeric:tabular-nums}
+.hm-fee-compare span {display:flex;align-items:center;gap:6px;font-size:15px}
+@media (max-width:510px) {
+  .hm .hm-rule .hm-fee-art {display:none}
+  .hm .hm-rule li.hm-fee {gap:8px}
+}
 .hm .hm-rule p.hm-line { padding:15px var(--hm-pad); font-size:13px; background:var(--si-soft); }
 .hm .hm-cap { padding:15px var(--hm-pad); display:grid; gap:6px; }
 .hm-cap span { color:var(--si-muted); }

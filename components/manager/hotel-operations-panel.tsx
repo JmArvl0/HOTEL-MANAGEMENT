@@ -26,7 +26,7 @@ export function OperatingDateBanner(){
 type HubProps = {
  role:Role; actorId?:string; onReservation?:(id:string)=>void; onTasks?:()=>void; onRoom?:(id:string)=>void;
  onGuest?:(id:string)=>void; initialTab?:"handover"|"audit"|"fees"; onCash?:()=>void; onFolios?:()=>void;
- onRules?:(from:"audit"|"fees")=>void;
+ onRules?:(from:"audit"|"fees",feeCode?:string)=>void;
 };
 export default function HotelOperationsPanel(props: HubProps) {
  return <OperationsWorkspace key={props.role + ":" + (props.actorId ?? "")} {...props}/>;
@@ -78,7 +78,7 @@ function OperationsWorkspace({role,actorId,onReservation,onTasks,onRoom,onGuest,
      onFollow={(key,issue)=>open({tab:"handover",id:key,back:{tab:"discrepancies",id:issue}})}/>}
    {full&&tab==="audit"&&<NightAuditPanel role={role} onReservation={onReservation} onCash={onCash}
      onFollow={()=>open({tab:"handover",id:"",back:{tab:"audit",id:""}})} onFolios={onFolios} onRules={onRules && (()=>onRules("audit"))}/>}
-   {full&&tab==="fees"&&<HotelFeeCatalog onEdit={onRules && (()=>onRules("fees"))}/>}
+   {full&&tab==="fees"&&<HotelFeeCatalog onEdit={role==="owner" && onRules ? fee=>onRules("fees",fee?.code) : undefined}/>}
    {identity&&tab==="duplicates"&&<GuestDuplicatesPanel focusId={id}/>}
  </div>;
 }

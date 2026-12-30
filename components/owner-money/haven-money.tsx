@@ -29,12 +29,20 @@ const TABS = [["Now", ChartNoAxesCombined], ["Records", Files], ["Rules", Slider
 export type Opened = { kind: "record"; row: FinanceRecord; from?: MoneyDay } | { kind: "online"; row: OnlineCheck } | { kind: "drawer"; row: Drawer } | { kind: "bill"; row: Folio } | { kind: "day"; row: MoneyDay } | { kind: "fee"; row?: HotelFee } | { kind: "limit" } | { kind: "check" };
 
 /** Haven Money: who has each open amount, what every record says and the Owner's money rules. */
-export default function HavenMoney({ startAtRules = false }: { startAtRules?: boolean }) {
+export default function HavenMoney({ startAtRules = false, startFeeCode }: { startAtRules?: boolean; startFeeCode?: string }) {
   const { data: money, error, loading, refresh } = useHotelResource<OwnerMoney>("/api/owner/money");
   const [view, setView] = useState(startAtRules ? 2 : 0);
   // A dialog keeps the state it opened with, so a failed refresh never removes what is being typed.
   const [opened, setOpened] = useState<{ item: Opened; live: boolean }>();
   const live = Boolean(money) && !error && !loading, close = () => setOpened(undefined), open = (item: Opened) => setOpened({ item, live });
+  // Resolve the catalog link once, against the Owner's current rules. Keep that
+  // version with the draft even if a later retry refreshes the list.
+  const [pendingFee, setPendingFee] = useState(startAtRules ? startFeeCode : undefined);
+  if (pendingFee && money && live) {
+    setPendingFee(undefined);
+    const row = money.fees.find(fee => fee.code === pendingFee);
+    if (row) open({ kind: "fee", row });
+  }
   const item = opened?.item;
   // Failed saves keep their entries and idempotency key. Recheck the affected record
   // before a retry if the subsequent refresh also failed.
@@ -83,6 +91,6 @@ export default function HavenMoney({ startAtRules = false }: { startAtRules?: bo
       canFix={can && live && money.folios.some(row => row.id === item.row.id)} readOnly={readOnly} onClose={close} save={saveBill} retryRead={retryRead} />}
     {item?.kind === "check" && <StatementDialog today={money.today} send={send} onClose={close} />}
     {item?.kind === "limit" && <LimitDialog limit={money.limit} send={send} onClose={close} />}
-    {item?.kind === "fee" && <FeeDialog key={item.row?.code ?? "new"} fee={item.row && (money.fees.find(fee => fee.code === item.row!.code) ?? item.row)} fees={money.fees} send={send} onClose={close} />}
+    {item?.kind === "fee" && <FeeDialog key={item.row?.code ?? "new"} fee={item.row} fees={money.fees} send={send} onClose={close} />}
   </section>;
 }

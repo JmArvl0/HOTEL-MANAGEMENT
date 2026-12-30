@@ -1,0 +1,168 @@
+/* Compare, review and merge share a layout across the workspace and its portal. */
+.gi-root {
+  container:identity / inline-size;
+  --gi-bg:var(--si-paper); --gi-soft:var(--si-soft); --gi-line:var(--si-line);
+  --gi-ink:var(--si-fg); --gi-muted:var(--si-muted); --gi-brand:var(--si-green);
+  --gi-info:var(--si-blue); --gi-warn:var(--si-amber); --gi-alert:var(--si-red);
+}
+.gi-dialog {
+  --gi-bg:var(--modal-paper); --gi-soft:var(--modal-soft); --gi-line:var(--modal-line);
+  --gi-ink:var(--modal-ink); --gi-muted:var(--modal-muted); --gi-brand:var(--modal-ok);
+  --gi-info:var(--modal-info); --gi-warn:var(--modal-warn); --gi-alert:var(--modal-bad);
+}
+.gi-root,.gi-dialog .gi-stack,.gi-comparison {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:16px; min-width:0;
+  font-size:15px; line-height:1.5; color:var(--gi-ink); overflow-wrap:anywhere;
+}
+.gi-stack {container:identity / inline-size}
+.haven-modal-portal .dialog.gi-dialog .staff-task-actions .btn.btn-primary:disabled {
+  background:var(--gi-soft) !important; color:var(--gi-muted) !important; border:1px solid var(--gi-line);
+  opacity:1; cursor:not-allowed; box-shadow:none; transition:none;
+}
+.gi-dialog .gi-people>div:first-child {background:color-mix(in srgb,var(--gi-brand) 9%,var(--gi-bg))}
+.gi-dialog .gi-people>div:last-child {background:color-mix(in srgb,var(--gi-info) 10%,var(--gi-bg))}
+.gi-root button,.gi-dialog .gi-stack button {cursor:pointer}
+.gi-root svg,.gi-dialog .gi-stack svg {flex-shrink:0}
+:is(.gi-root,.gi-dialog) :is(.gi-flex,.gi-people>div,.gi-facts,.gi-signal,.gi-lock,.gi-stepper,.gi-bar h3,.gi-foot,.gi-line>button,.gi-check,.gi-same,.gi-link,.gi-btn,.gi-actions,.gi-state,.gi-decisions>button) {
+  display:flex; align-items:center; gap:9px; min-width:0;
+}
+.gi-flex,.gi-foot,.gi-facts,.gi-actions {flex-wrap:wrap; justify-content:space-between}
+.gi-root .gi-heading h2 {font-size:22px; letter-spacing:-.035em}
+.gi-root small,.gi-dialog .gi-stack small,.gi-dialog .gi-subtle {font-size:13px; line-height:1.48; color:var(--gi-muted)}
+.gi-dialog .gi-stack :is(p,h3) {margin:0; color:inherit}
+.gi-dialog .gi-stack :is(p,small) {font-size:15px}
+.gi-dialog .gi-stack .gi-subtle,.gi-dialog .gi-stack small {color:var(--gi-muted)}
+.gi-dialog .gi-stack button:focus-visible,.gi-root button:focus-visible {outline:2px solid var(--gi-info);outline-offset:2px}
+.gi-root .gi-actions,.gi-foot .gi-actions {justify-content:flex-start}
+.gi-root .gi-btn,.gi-dialog .gi-btn,.gi-root .gi-link,.gi-stack .gi-link,.gi-dialog .gi-line>button,.gi-dialog .gi-decisions>button {
+  min-height:42px; padding:9px 14px; border:1px solid var(--gi-line); border-radius:11px; font:590 14px/1.4 var(--font-sans,system-ui),sans-serif;
+  background:var(--gi-bg); color:inherit; justify-content:center;
+}
+.gi-root .gi-btn.gi-square,.gi-stack .gi-btn.gi-square {width:42px; padding-inline:0; flex:none}
+.gi-root .gi-btn.gi-primary {color:#fff; background:#104e46; border-color:#104e46}
+html:not(.theme-light) .gi-root .gi-btn.gi-primary {color:#0a2d26; background:#92e3cb; border-color:#92e3cb}
+.gi-dialog .staff-task-actions .gi-commit {--btn-primary-bg:#9b312f; --btn-primary-hover:#802321; --btn-primary-fg:#fff}
+.gi-root .gi-link,.gi-stack .gi-link {min-height:40px; padding:0 2px; border:none; color:var(--gi-brand); background:transparent; border-radius:7px}
+.gi-root .gi-link:hover,.gi-stack .gi-link:hover {text-decoration:underline; text-underline-offset:3px}
+.gi-signal,.gi-lock,.gi-check {font-weight:570; font-size:14px}
+.gi-signal>svg,.gi-bar h3 svg {color:var(--gi-brand)}
+.gi-signal small,.gi-people small,.gi-row small {display:block; font-weight:450}
+.gi-root .gi-facts,.gi-stack .gi-facts {justify-content:flex-start; gap:12px}
+.gi-facts .gi-signal {margin-right:auto}
+.gi-facts .gi-signal>span {display:flex; gap:6px 10px; align-items:baseline; flex-wrap:wrap}
+.gi-lock {color:var(--gi-warn)}
+.gi-root .gi-stepper {gap:5px}
+.gi-root .gi-state,.gi-stack .gi-state {
+  --tone:var(--gi-info); color:var(--tone); background:color-mix(in srgb,var(--tone) 10%,var(--gi-bg));
+  border-radius:8px; width:fit-content; padding:4px 9px; gap:5px; font-size:13px; font-weight:600; line-height:1.4;
+}
+.gi-state[data-state=attention] {--tone:var(--gi-warn)}
+.gi-state[data-state=done] {--tone:var(--gi-brand)}
+.gi-root .gi-notice,.gi-stack [role=alert],.gi-root [role=alert] {
+  border-radius:11px; padding:12px 14px; font-size:14px;
+  background:color-mix(in srgb,currentColor 8%,var(--gi-bg)); color:var(--gi-brand);
+}
+.gi-dialog .gi-stack [role=alert],.gi-root [role=alert] {color:var(--gi-alert)}
+.gi-empty {display:grid; justify-items:center; text-align:center; gap:14px; padding:28px; border:1px solid var(--gi-line); border-radius:16px; background:var(--gi-bg)}
+.gi-desk {min-width:0; border:1px solid var(--gi-line); border-radius:18px; background:var(--gi-bg)}
+.gi-comparison {padding:20px 24px}
+.gi-bar {padding:14px 24px; border-bottom:1px solid var(--gi-line)}
+.gi-bar h3 {font-weight:630; font-size:17px}
+.gi-people,.gi-decisions,.gi-ids,.gi-row-names {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; align-items:stretch}
+.gi-people>div {padding:14px; background:var(--gi-soft); border-radius:13px; overflow-wrap:anywhere}
+.gi-people>div>div {min-width:0}
+.gi-people strong {display:block; line-height:1.26; font-size:17px; letter-spacing:-.025em; font-weight:630}
+.gi-root .gi-people>div {background:color-mix(in srgb,var(--gi-brand) 9%,var(--gi-bg)); padding:20px; gap:12px}
+.gi-root .gi-people strong {font:500 clamp(22px,2.1vw,30px)/1.2 var(--font-display,Georgia,serif); letter-spacing:-.035em}
+.gi-root .gi-people>div:last-child {background:color-mix(in srgb,var(--gi-info) 10%,var(--gi-bg))}
+.gi-privacy,.gi-fields .gi-flex {font-size:14px}
+.gi-privacy {color:var(--gi-muted)}
+.gi-privacy:has(+.gi-fields) {border-bottom:1px solid var(--gi-line);padding-bottom:6px;margin-bottom:-7px}
+.gi-line {
+  display:grid; grid-template-columns:minmax(120px,.55fr) repeat(2,minmax(0,1fr)) 104px;
+  gap:10px; padding:12px 0; align-items:center; border-top:1px solid var(--gi-line); font-size:15px; overflow-wrap:anywhere;
+}
+.gi-caption {font-size:14px; color:var(--gi-muted)}
+.gi-root .gi-same {font-size:13px; gap:5px; justify-self:end; font-weight:580; color:var(--gi-brand)}
+.gi-root .gi-same[data-different=true] {color:var(--gi-warn)}
+.gi-links {border-radius:10px; background:var(--gi-soft); padding:0 14px; overflow-wrap:anywhere; font-size:14px}
+.gi-links summary {padding:12px 0; cursor:pointer; font-weight:610}
+.gi-links[open] {padding-bottom:14px}
+.gi-links>div {padding-block:6px}
+.gi-foot {border-top:1px solid var(--gi-line); padding-top:17px}
+.gi-foot small {flex:1 1 230px; max-width:400px}
+.gi-dialog .gi-stack .gi-input {display:grid; gap:7px; min-width:0; font-weight:610; font-size:15px; color:var(--gi-ink)}
+.gi-dialog .gi-input :is(input,textarea) {
+  width:100%; min-width:0; min-height:44px; margin:0; border:1px solid var(--gi-muted); background:var(--gi-bg); color:var(--gi-ink);
+  padding:10px 12px; border-radius:10px; font-size:16px; font-weight:440; line-height:1.45; resize:vertical;
+}
+.gi-decisions {grid-template-columns:1.35fr 1fr .9fr; gap:7px}
+.gi-dialog .gi-line>button,.gi-dialog .gi-decisions>button {min-height:44px; padding:9px}
+.gi-stack .gi-line>button {justify-content:space-between; text-align:left; align-self:stretch; gap:5px}
+.gi-decisions>button[aria-pressed=true],.gi-line>button[aria-pressed=true] {
+  border-color:var(--gi-brand); color:var(--gi-brand); background:color-mix(in srgb,var(--gi-brand) 9%,var(--gi-bg)); font-weight:600;
+}
+.gi-picking .gi-line {grid-template-columns:minmax(100px,.58fr) repeat(2,minmax(0,1fr)); padding-block:7px}
+.gi-ids {grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:end}
+.gi-stack .gi-check>input {width:19px; height:19px; flex:none; accent-color:var(--gi-brand); margin:0}
+.gi-dialog .gi-stack .gi-check {align-items:flex-start; cursor:pointer; font-size:15px}
+.gi-dialog .gi-tools .haven-search-input {width:260px; min-width:0; max-width:100%; margin:0}
+.gi-tools [role=group] button:focus-visible {outline-offset:-3px}
+.gi-list {min-width:0}
+.gi-list h3 {padding-block:6px 12px}
+.gi-list .gi-row {
+  display:grid; grid-template-columns:155px minmax(0,1fr) auto 16px; width:100%; align-items:center; gap:10px;
+  text-align:left; background:transparent; color:inherit; border:0; border-top:1px solid var(--gi-line);
+  padding:13px 7px; font:540 15px/1.4 var(--font-sans,system-ui),sans-serif; overflow-wrap:anywhere;
+}
+.gi-row-names>span {min-width:0}
+@media (hover:hover) {
+  .gi-list .gi-row:hover,.gi-root .gi-btn:not(.gi-primary):enabled:hover,.gi-stack .gi-btn:hover {background:var(--gi-soft)}
+  .gi-stack .gi-line>button:hover,.gi-stack .gi-decisions>button:hover {border-color:var(--gi-brand)}
+  .gi-root .gi-primary:enabled:hover {filter:brightness(.89)}
+}
+@container identity (max-width:840px) {
+  .gi-row-names {grid-template-columns:minmax(0,1fr); gap:6px}
+  .gi-root .gi-people>div {padding:16px}
+  .gi-comparison {padding:17px}
+  .gi-bar {padding:12px 17px}
+}
+@container identity (max-width:660px) {
+  .gi-root .gi-bar h3 {display:none}
+  .gi-root .gi-bar {justify-content:center; padding:10px}
+  .gi-people {gap:8px}
+  .gi-root .gi-people>div,.gi-stack .gi-people>div {flex-direction:column; align-items:center; text-align:center; padding:12px 7px; gap:8px}
+  .gi-root .gi-people strong {font-size:21px}
+  .gi-stack .gi-people strong {font-size:16px}
+  .gi-line,.gi-picking .gi-line {grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px}
+  .gi-line .gi-caption {grid-column:1/-1; grid-row:1; font-size:13px; padding-right:88px}
+  .gi-picking .gi-caption {padding:0}
+  .gi-line .gi-same {grid-column:2; grid-row:1}
+  .gi-list .gi-row {grid-template-columns:minmax(0,1fr) 16px; gap:10px; padding:15px 5px}
+  .gi-row>svg {grid-area:1/2/4/3}
+  .gi-row>.gi-signal>span {display:flex; flex-wrap:wrap; align-items:baseline; gap:5px}
+  .gi-dialog .gi-tools .haven-search-input {width:100%}
+  .gi-decisions,.gi-ids {grid-template-columns:minmax(0,1fr)}
+  .gi-ids button {justify-self:center}
+  .gi-ids button svg {transform:rotate(90deg)}
+  .gi-foot .gi-actions {width:100%}
+  .gi-actions>.gi-btn {flex:1 1 140px}
+  .gi-foot small {max-width:none}
+}
+@container identity (max-width:440px) {
+  .gi-root .gi-heading.gi-flex {align-items:stretch; flex-direction:column}
+  .gi-root .gi-heading .gi-actions {width:100%}
+  .gi-root .gi-heading .gi-actions>.gi-btn:not(.gi-square) {flex:1}
+  .gi-root .gi-foot .gi-actions {flex-direction:column; align-items:stretch}
+  .gi-root .gi-foot .gi-actions>.gi-btn {flex-basis:auto}
+  .gi-root .gi-stepper {gap:4px}
+  .gi-stepper .gi-btn:not(.gi-square) {padding-inline:8px}
+  .gi-comparison {padding:14px}
+  .gi-stack .gi-tools button {padding-inline:9px}
+}
+@media (max-width:490px) {
+  .haven-modal-portal .dialog.gi-dialog[role=dialog] .modal-title {font-size:clamp(19px,5.6vw,22px); line-height:1.25; letter-spacing:-.025em}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .gi-btn,.gi-row,.gi-line>button,.gi-decisions>button {transition:background-color .15s,color .15s,border-color .15s}
+}

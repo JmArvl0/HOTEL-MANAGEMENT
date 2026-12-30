@@ -129,7 +129,7 @@ function DepartureGuests({ reservation, onChanged }: { reservation: RecordItem; 
       description={[reservation.guest_name, reservation.confirmation_number].filter(Boolean).join(" · ")} size="lg"
       returnFocusRef={trigger} unsaved={state === "editing"} closeOnOverlayClick={false}
       onClose={() => { if (state !== "saving") setState(null); }}>
-      <ReservationPartyPanel reservationId={reservation.id} editable canSetDnd variant="review"
+      <ReservationPartyPanel reservationId={reservation.id} editable canSetDnd
         onEditState={setState} onChanged={onChanged} />
     </Modal>}
   </>;

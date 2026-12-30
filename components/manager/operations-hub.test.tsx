@@ -153,9 +153,16 @@ it("keeps the fee directory read-only for managers",async()=>{
    [{code:"BED",name:"Extra bed",unit_amount:1500,active:true}]:{items:[],active:false})));
  render(<Hub role="manager"/>);
  fireEvent.click(screen.getByRole("button",{name:"Fee catalog"}));
- expect(await screen.findByText("Extra bed")).toBeTruthy();
- expect(screen.queryByText("Edit fee")).toBeNull();
- expect(screen.queryByText("Save fee definition")).toBeNull();
+ expect(await screen.findByRole("button",{name:/Extra bed/i})).toBeTruthy();
+ expect(screen.queryByRole("button",{name:/Edit in Haven Money|Haven Money · Rules|Post quoted fee/})).toBeNull();
+});
+
+it("routes the Owner's chosen fee to its versioned Rules editor",async()=>{
+ const onRules=vi.fn();
+ vi.stubGlobal("fetch",async()=>reply([{code:"BED",name:"Extra bed",unit_amount:1500,active:true,version:3}]));
+ render(<Hub role="owner" initialTab="fees" onRules={onRules}/>);
+ fireEvent.click(await screen.findByRole("button",{name:"Edit in Haven Money"}));
+ expect(onRules).toHaveBeenCalledWith("fees","BED");
 });
 
 it("prioritizes a room hold, links to the right issue and keeps Owner read-only there",async()=>{

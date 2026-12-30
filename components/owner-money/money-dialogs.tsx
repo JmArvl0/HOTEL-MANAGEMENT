@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Download, RefreshCw } from "lucide-react";
+import { CheckCircle2, CirclePause, Download, RefreshCw } from "lucide-react";
+import { FeeArt } from "@/components/manager/fee-art";
 import { dateOf, possessive } from "@/components/cash-review/review-dialog";
 import { day as dayText, peso } from "@/components/folios/folio-dialog";
 import { Choice, Figure, FinanceSteps, MoneyDialog, NoteField, PesoField, plural, recordAbout, recordName, TextField, useTask, weekday } from "@/components/owner-money/money-parts";
@@ -190,21 +191,43 @@ export function CoverageDialog({ coverage, onSaved, onClose }: { coverage: Opera
 }
 
 export function FeeDialog({ fee, fees, send, onClose }: Base & { fee?: HotelFee; fees: HotelFee[] }) {
+  const [review, setReview] = useState(false);
   const [code, setCode] = useState("");
   const [name, setName] = useState(fee?.name ?? "");
   const [text, setText] = useState(fee ? String(fee.unit_amount) : "");
   const [use, setUse] = useState<"on" | "off">(fee && !fee.active ? "off" : "on");
   const amount = readAmount(text), short = code.trim().toUpperCase(), body = { code: fee?.code ?? short, name: name.trim(), unitAmount: amount, active: use === "on" };
-  const task = useTask(!fee && !/^[A-Z0-9_-]{2,40}$/.test(short) ? { field: "hm-code", text: "Use 2 or more letters, numbers or dashes." } : !fee && fees.some(other => other.code.toUpperCase() === short) ? { field: "hm-code", text: "Another fee already has this code." }
-    : name.trim().length < 2 ? { field: "hm-name", text: "Enter a name." } : (amount === null || amount > 10_000_000) && { field: "hm-price", text: "Enter a price above zero." }, async () => {
+  const problem = !fee && !/^[A-Z0-9_-]{2,40}$/.test(short) ? { field: "hm-code", text: "Use 2–40 letters, numbers, dashes or underscores." } : !fee && fees.some(other => other.code.toUpperCase() === short) ? { field: "hm-code", text: "Another fee already has this code." }
+    : name.trim().length < 2 ? { field: "hm-name", text: "Enter at least two characters." } : (amount === null || amount > 10_000_000) && { field: "hm-price", text: "Enter a price from ₱0.01 to ₱10,000,000." };
+  const task = useTask(problem, async () => {
     await send("/api/accounting/hotel-fees", { ...body, expectedVersion: fee?.version ?? 0 });
     return "Fee saved.";
   }, body);
-  return <MoneyDialog title={fee ? `Edit ${fee.name}` : "Add a hotel fee"} about={fee ? `Now ${peso(fee.unit_amount)}, ${fee.active ? "in use" : "turned off"}` : "Front Desk can charge it right away"} task={task} action="Save fee" onClose={onClose}
-    aside={<><h3>On the guest&apos;s bill</h3><SideSlip title="Guest bill" lines={[{ label: name.trim() || "Fee name", note: fee?.code ?? (short || undefined), value: amount === null ? "–" : peso(amount), hot: true }]} />
-      <p data-tone={use === "on" ? "ok" : "warn"}>{use === "on" ? "Front Desk can charge this." : "Hidden from new charges."}</p><p>Bills already charged stay the same.</p></>} form={<>
-    {!fee && <TextField id="hm-code" label="Short code" value={code} onChange={setCode} task={task} hint="Example: LATE-CHECKOUT" max={40} />}
-    <TextField id="hm-name" label="Name on the bill" value={name} onChange={setName} task={task} />
+  const preview = <div className="hm-fee-preview">
+    <FeeArt name={body.name} code={body.code} className="hm-fee-art" />
+    <SideSlip title="Guest bill" lines={[{ label: body.name || "Fee name", note: body.code || undefined, value: amount === null ? "–" : peso(amount), hot: true }]} />
+    <p data-tone={body.active ? "ok" : "warn"}>{body.active ? "Available for new charges." : "Hidden from new charges."}</p>
+  </div>;
+  const line = (title: string, label: string, price: number, active: boolean) => <section>
+    <h3>{title}</h3><strong>{label}</strong><b>{peso(price)}</b>
+    <span>{active ? <><CheckCircle2 size={16} aria-hidden/>Active</> : <><CirclePause size={16} aria-hidden/>Inactive</>}</span>
+  </section>;
+  if (review) return <MoneyDialog key="review" title={task.saved ? body.name : "Review fee changes"} about={body.code}
+    action="Save fee" task={task} onClose={onClose} back={task.saved ? undefined : { name: "Back", go: () => setReview(false) }}
+    aside={task.saved ? preview : undefined}
+    form={<div className="hm-fee-compare">
+      {fee && line("Now", fee.name, fee.unit_amount, fee.active)}
+      {amount !== null && line("For new charges", body.name, amount, body.active)}
+      <p className="hs-note">Existing charges keep their original price.</p>
+    </div>} />;
+  return <MoneyDialog key="edit" title={fee ? `Edit ${fee.name}` : "Add a hotel fee"} about={fee?.code ?? "Haven Money · Rules"}
+    task={{ ...task, submit: async event => {
+      event.preventDefault();
+      if (problem) return task.submit(event);
+      setReview(true);
+    } }} action="Review changes" onClose={onClose} aside={preview} form={<>
+    {!fee && <TextField id="hm-code" label="Short code" value={code} onChange={setCode} task={task} hint="For example, LATE-CHECKOUT" max={40} />}
+    <TextField id="hm-name" label="Name on the bill" value={name} onChange={setName} task={task} max={120} />
     <PesoField id="hm-price" label="Price" value={text} onChange={setText} task={task} />
-    <Choice id="hm-use" label="Can Front Desk charge it?" options={[["on", "In use", "Shown to Front Desk"], ["off", "Turned off", "Hidden from new charges"]]} value={use} onChange={setUse} task={task} /></>} />;
+    <Choice id="hm-use" label="Availability" options={[["on", "Active"], ["off", "Inactive"]]} value={use} onChange={setUse} task={task} /></>} />;
 }
