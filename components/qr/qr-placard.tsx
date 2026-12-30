@@ -1,74 +1,84 @@
 "use client";
 
 import Image from "next/image";
-
-import { fetchPublic, readResponse } from "@/lib/client-errors";
-
+import Link from "next/link";
 import { useState } from "react";
-import { RefreshCw } from "lucide-react";
-import { useActionDialogs } from "@/components/ui/action-dialogs";
-import { DownloadMenu, printDownload } from "@/components/ui/download-menu";
+import { ArrowLeft, CheckCircle2, CircleAlert, Printer, RefreshCw } from "lucide-react";
+import { fetchPublic, readResponse } from "@/lib/client-errors";
+import { ConfirmDialog } from "@/components/ui/Modal";
+import { HavenLogo } from "@/components/ui/haven-logo";
 import "./qr-placard.css";
 
-/**
- * Room operations placard. Print it and mount it by the room entrance. The QR
- * contains only an opaque token; every scan is validated server-side against
- * the scanner's role and the room's current state.
- */
-export function QrPlacard({
-  room, dataUrl, canRotate,
-}: { room: { id: string; number: string; floor: number; type: string }; dataUrl: string; canRotate: boolean }) {
+type Props = {
+  room: { id: string; number: string; floor: number; type: string };
+  dataUrl: string;
+  canRotate: boolean;
+};
+
+export function QrPlacard({ room, dataUrl, canRotate }: Props) {
   const [current, setCurrent] = useState(dataUrl);
+  const [loaded, setLoaded] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [rotating, setRotating] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
+  const [replaced, setReplaced] = useState(false);
+  const [problem, setProblem] = useState("");
+  const printable = loaded && !problem && !rotating;
 
-  const dialogs = useActionDialogs();
-
-  const rotate = async () => {
-    if (rotating || !(await dialogs.askConfirm({ title: `Make a new QR for Room ${room.number}?`, message: "The printed placard stops working right away. Print the new one after this.", confirmText: "Make new QR", variant: "danger" }))) return;
+  async function rotate() {
+    if (!canRotate || rotating) return;
     setRotating(true);
-    setNote(null);
     try {
-      const response = await fetchPublic(`/api/qr/room/${room.id}/rotate`, { method: "POST" });
+      const response = await fetchPublic(`/api/qr/room/${encodeURIComponent(room.id)}/rotate`, { method: "POST" });
       const body = await readResponse(response);
-      if (response.ok && body?.data?.dataUrl) {
-        setCurrent(body.data.dataUrl);
-        setNote("Rotated. Print the new placard — the old one is now invalid.");
-      } else {
-        setNote(body?.error ?? "Unable to rotate the QR.");
-      }
+      if (!response.ok || !body.data?.dataUrl) throw new Error();
+      setLoaded(false);
+      setCurrent(body.data.dataUrl);
+      setReplaced(true);
     } catch {
-      setNote("Unable to reach HAVEN.");
+      // An interruption can follow a successful replacement. Never offer a stale code to print.
+      setProblem("We couldn’t confirm the replacement. Reload to check the current QR before printing.");
     } finally {
       setRotating(false);
     }
-  };
+  }
 
-  return (
-    <main className="qr-placard-page">
-      {dialogs.view}
-      <div className="qr-placard-sheet" id="qr-placard-sheet">
-        <header>
-          <p className="qr-placard-brand">HAVEN HOTEL</p>
-          <h1>Room {room.number}</h1>
-          <p className="qr-placard-sub">Floor {room.floor} · {room.type}</p>
-        </header>
-        <Image unoptimized loading="eager" width={512} height={512} className="qr-placard-code" src={current} alt={`HAVEN operations QR code for room ${room.number}`} />
-        <p className="qr-placard-hint">Scan for guest services and room operations</p>
-        <footer className="qr-placard-footer">
-          <span>Haven Hotel · Guest Services</span>
-          <span>This code contains no personal data</span>
-        </footer>
+  return <main className="qr-placard-page" data-printable={!!printable}>
+    <Link className="placard-back" href="/manager_dashboard"><ArrowLeft size={17} aria-hidden />Hotel workspace</Link>
+    <div className="placard-layout">
+      <div className="placard-preview">
+        <article className="qr-placard-sheet" id="qr-placard-sheet" aria-label={`Room ${room.number} placard`}>
+          <div className="placard-brand"><HavenLogo size={24} />HAVEN</div>
+          <p className="placard-room">Room <strong>{room.number}</strong></p>
+          <p>Floor {room.floor} · {room.type}</p>
+          {problem || rotating ? <div className="placard-placeholder">{problem ? <CircleAlert size={34} aria-hidden /> : "Replacing…"}</div>
+            : <Image unoptimized loading="eager" width={320} height={320} className="placard-code" src={current}
+              alt={`Room ${room.number} QR code`} onLoad={() => setLoaded(true)}
+              onError={() => setProblem("The QR didn’t load. Reload the placard before printing.")} />}
+          <strong className="placard-hint">Scan for room services</strong>
+          <p>For guests and hotel staff</p>
+        </article>
       </div>
-      <div className="qr-placard-actions">
-        <DownloadMenu label="Download room placard" actions={[printDownload]} alignStart />
-        {canRotate && (
-          <button type="button" className="btn btn-secondary" onClick={rotate} disabled={rotating}>
-            <RefreshCw size={16} /> {rotating ? "Rotating…" : "Rotate QR"}
+      <section className="placard-actions" aria-labelledby="placard-title">
+        {printable && <span className="placard-state"><CheckCircle2 size={17} aria-hidden />{replaced ? "New QR active" : "Active room QR"}</span>}
+        <h1 id="placard-title">Room placard</h1>
+        {problem ? <>
+          <p className="placard-problem" role="alert">{problem}</p>
+          <button type="button" onClick={() => window.location.reload()}><RefreshCw size={17} aria-hidden />Reload placard</button>
+        </> : <>
+          <p role="status">{rotating ? "Replacing the room QR…" : replaced
+            ? `The old code no longer works. Print and post this placard in Room ${room.number}.`
+            : "Guests can request service. Staff see room details and work for their role."}</p>
+          <button type="button" className="placard-print" disabled={!printable} onClick={() => window.print()}>
+            <Printer size={18} aria-hidden />Print or save as PDF
           </button>
-        )}
-        {note && <p className="qr-placard-note" role="status">{note}</p>}
-      </div>
-    </main>
-  );
+          {canRotate && <button type="button" disabled={rotating} onClick={() => setConfirming(true)}>
+            <RefreshCw size={17} aria-hidden />Replace QR code
+          </button>}
+        </>}
+      </section>
+    </div>
+    <ConfirmDialog isOpen={confirming} title={`Replace the QR for Room ${room.number}?`}
+      message="The printed placard will stop working immediately. Print and post the new code after replacement."
+      onClose={() => setConfirming(false)} onConfirm={rotate} loading={rotating} variant="danger" confirmText="Replace QR" />
+  </main>;
 }

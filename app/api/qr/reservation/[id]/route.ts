@@ -18,7 +18,7 @@ const STAFF = new Set(["front_desk", "manager", "owner", "admin"]);
 
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(authOptions);
-  if (!session || session.user.disabled) return publicJson({ error: "Please sign in to continue." }, { status: 401 });
+  if (!session || session.user.disabled || session.user.otpPending) return publicJson({ error: "Please sign in to continue." }, { status: 401 });
   if (!supabase) return publicJson({ error: "This service is temporarily unavailable. Please try again shortly." }, { status: 503 });
 
   const { id } = await context.params;
@@ -33,7 +33,8 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     return publicJson({ error: reservation.status === "pending" ? "A check-in QR is available once the reservation is confirmed." : "This reservation is closed — its QR is permanently inactive and cannot be reissued." }, { status: 409 });
   }
 
+  const headers = { "Cache-Control": "private, no-store" };
   const issued = await ensureReservationQrToken(id, session.user.id);
   if (!issued) return publicJson({ error: "Unable to generate the check-in QR." }, { status: 500 });
-  return publicJson({ data: issued });
+  return publicJson({ data: issued }, { headers });
 }

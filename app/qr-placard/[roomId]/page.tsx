@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { getAuthenticatedSession } from "@/lib/authorization";
 import { supabase } from "@/lib/supabase";
-import { ensureRoomQrToken, qrDataUrl } from "@/lib/qr/tokens";
+import { ensureRoomQrToken, roomQrDataUrl } from "@/lib/qr/tokens";
 import { QrPlacard } from "@/components/qr/qr-placard";
 
 /**
@@ -29,7 +29,7 @@ export default async function RoomPlacardPage({ params }: { params: Promise<{ ro
   return (
     <QrPlacard
       room={{ id: room.id, number: room.number, floor: room.floor, type: room.type }}
-      dataUrl={await qrDataUrl(token)}
+      dataUrl={await roomQrDataUrl(token)}
       canRotate={["manager", "owner", "admin"].includes(session.user.role)}
     />
   );

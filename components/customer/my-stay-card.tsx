@@ -1,7 +1,7 @@
 import { BookingReference } from "@/components/booking/booking-reference";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, BellRing, CalendarDays, CarFront, CircleCheck, CircleHelp, Clock3, Coffee, ConciergeBell, Headphones, ScanLine, Users, WalletCards } from "lucide-react";
+import { ArrowRight, BellRing, CalendarDays, CarFront, CircleCheck, CircleHelp, Clock3, Coffee, ConciergeBell, Headphones, MapPin, ScanLine, Users, WalletCards } from "lucide-react";
 import { formatPeso, formatStayDay } from "@/lib/format";
 import { roomPhotoNeedsDirectUrl } from "@/lib/room-images";
 import { ExpressPassLink } from "./express-pass-link";
@@ -76,7 +76,8 @@ function ActiveStayDetails({ stay }: { stay: ActiveStay }) {
       </div>
       <nav className="pocket-actions" aria-label="Stay shortcuts">
         {inHouse ? <Link className="btn btn-accent" href={stay.requestsHref + "&arrange=1"}><ConciergeBell aria-hidden />Request service</Link>
-          : <Link className="btn btn-accent" href="/checkin/kiosk"><ScanLine aria-hidden />Express kiosk</Link>}
+          : <Link className="btn btn-accent" href={"/account/stay-guide?detail=directions&reservation=" + encodeURIComponent(stay.reservationId)}><MapPin aria-hidden />Directions</Link>}
+        {inHouse && <Link href="/scan"><ScanLine aria-hidden />Scan room QR</Link>}
         <Link href={stay.requestsHref}><BellRing aria-hidden />{inHouse ? "Track requests" : "My requests"}</Link>
         {stay.breakfast ? <Link href={breakfast} prefetch={false}><Coffee aria-hidden />Breakfast</Link>
           : <Link href="/account/help"><CircleHelp aria-hidden />Help &amp; support</Link>}
@@ -101,7 +102,7 @@ function ActiveStayDetails({ stay }: { stay: ActiveStay }) {
           </section>
         </PocketDetails>
       </div>
-      {!inHouse && <p>Bring your Express Pass{stay.validIdRequired ? " and a valid ID" : ""} to Front Desk.</p>}
+      {!inHouse && <p>Show your Express Pass{stay.validIdRequired ? " and a valid ID" : ""} at the front desk.</p>}
     </section>
   </div>;
 }

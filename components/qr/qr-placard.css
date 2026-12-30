@@ -1,113 +1,162 @@
-/* HAVEN room QR placard — designed to print one sheet per room. */
-
+/* The printed placard keeps the same light paper regardless of dashboard theme. */
 .qr-placard-page {
-  min-height: 100dvh;
-  display: grid;
-  place-items: center;
-  gap: 18px;
-  padding: 32px 16px;
-  background: var(--surface-canvas, #f3f3f3);
+  min-height:100dvh;
+  display:grid;
+  grid-template-rows:auto 1fr;
+  justify-items:center;
+  gap:24px;
+  padding:clamp(16px,4vw,52px);
+  background:#f9f8f5;
+  color:#102f42;
+  font:460 16px/1.5 var(--font-sans,sans-serif);
+  overflow-wrap:anywhere;
 }
-
+.placard-back,.placard-actions button,.placard-state,.placard-brand {
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+}
+.placard-back {
+  width:min(960px,100%);
+  min-height:44px;
+  font-size:15px;
+  font-weight:590;
+  color:#205d53;
+}
+.placard-layout {
+  width:min(960px,100%);
+  display:grid;
+  grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);
+  gap:clamp(28px,6vw,82px);
+  align-items:center;
+  align-self:center;
+}
+.placard-preview {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  place-items:center;
+  background:#d8e5e2;
+  border:1px solid #ceddd8;
+  border-radius:22px;
+  padding:clamp(24px,3vw,44px);
+}
 .qr-placard-sheet {
-  width: min(420px, 100%);
-  background: var(--surface-card);
-  border: 1px solid var(--color-line, #d1d5db);
-  border-radius: var(--radius-xl);
-  padding: 34px 28px;
-  text-align: center;
-  box-shadow: 0 1px 3px rgba(28, 36, 33, 0.06);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:5px;
+  width:min(312px,100%);
+  padding:28px 20px;
+  background:#fff;
+  outline:1px solid #cbb27f;
+  outline-offset:-9px;
+  box-shadow:0 15px 35px -11px #08282247,0 2px 5px #15302c1a;
+  text-align:center;
 }
-
-.qr-placard-brand {
-  font-size: var(--font-size-xs);
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  font-weight: var(--font-weight-bold);
-  color: var(--color-accent, #111827);
+.placard-brand { font:600 16px/1.2 var(--font-display,serif); letter-spacing:.18em; }
+.placard-brand .haven-logo-mark img { display:block; width:100%; height:100%; object-fit:contain; }
+.qr-placard-sheet p { margin:0; color:#495e63; font-size:14px; }
+.qr-placard-sheet .placard-room {
+  display:grid;
+  gap:3px;
+  margin-top:14px;
+  color:#102f42;
+  text-transform:uppercase;
+  font-weight:610;
+  font-size:13px;
+  letter-spacing:.18em;
 }
-
-.qr-placard-sheet h1 {
-  font-family: var(--font-display);
-  font-size: var(--font-size-4xl);
-  color: var(--color-ink, #111827);
-  margin: 6px 0 2px;
+.placard-room strong {
+  font:520 clamp(48px,5.5vw,66px)/1.04 var(--font-display,serif);
+  letter-spacing:-.04em;
+  text-transform:none;
 }
-
-.qr-placard-sub {
-  font-size: var(--font-size-sm);
-  color: var(--color-slate-500, #64748b);
-  margin-bottom: 22px;
+.placard-code,.placard-placeholder {
+  display:grid;
+  place-items:center;
+  width:min(200px,100%);
+  height:auto;
+  aspect-ratio:1;
+  margin:10px auto 8px;
+  background:white;
+  outline:1px solid #e1e4dc;
 }
-
-.qr-placard-code {
-  width: 260px;
-  max-width: 100%;
-  height: auto;
-  margin: 0 auto;
-  display: block;
+.placard-hint { font:610 18px/1.3 var(--font-display,serif); letter-spacing:-.015em; }
+.placard-actions { display:grid; gap:12px; min-width:0; }
+.placard-state {
+  justify-self:start;
+  background:#e4f3ed;
+  color:#106554;
+  border-radius:10px;
+  padding:6px 10px;
+  font-size:14px;
+  font-weight:600;
 }
-
-.qr-placard-hint {
-  margin-top: 18px;
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-  color: var(--color-ink, #111827);
+.placard-actions h1 {
+  margin:4px 0 0;
+  color:#102f42;
+  font:570 clamp(36px,4.2vw,52px)/1.1 var(--font-display,serif);
+  letter-spacing:-.04em;
 }
-
-.qr-placard-footer {
-  margin-top: 22px;
-  padding-top: 14px;
-  border-top: 1px dashed var(--color-line, #d1d5db);
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  font-size: var(--font-size-xs);
-  color: var(--color-slate-500, #64748b);
+.placard-actions p { max-width:38ch; margin:2px 0 10px; color:#465e68; }
+.placard-actions .placard-problem { color:#993123; }
+.placard-actions button {
+  justify-content:center;
+  min-height:48px;
+  border:1px solid #bcccca;
+  border-radius:12px;
+  padding:10px 16px;
+  font-size:15px;
+  font-weight:610;
+  background:white;
+  color:#102f42;
 }
-
-.qr-placard-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
+.placard-actions button svg,.placard-back svg { flex:none; }
+.placard-actions button.placard-print { background:#106554; border-color:transparent; color:white; }
+.placard-actions button:disabled { background:#e6eceb; color:#50636a; border-color:transparent; cursor:default; }
+.qr-placard-page :is(button,a):focus-visible { outline:3px solid #2358d5; outline-offset:4px; }
+@media (hover:hover) {
+  .placard-actions button:not(:disabled):hover { background:#e7f6f1; border-color:#497e73; }
+  .placard-actions button.placard-print:not(:disabled):hover { background:#094c40; color:white; }
+  .placard-back:hover { text-decoration:underline; text-underline-offset:4px; }
 }
-
-.qr-placard-actions .btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 10px 16px;
-  border-radius: var(--radius-md);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
-  border: 1px solid transparent;
-  cursor: pointer;
+@media (prefers-reduced-motion:no-preference) {
+  .placard-actions button { transition:background-color .15s ease-out,border-color .15s ease-out; }
 }
-
-.qr-placard-actions .btn-primary {
-  background: var(--btn-primary-bg);
-  color: var(--btn-primary-fg);
+@media screen and (max-width:720px) {
+  .qr-placard-page { gap:16px; padding:10px 16px max(24px,env(safe-area-inset-bottom)); }
+  .placard-layout { width:min(460px,100%); grid-template-columns:minmax(0,1fr); gap:22px; }
+  .placard-back { width:min(460px,100%); }
+  .placard-preview { padding:20px 15px; }
+  .qr-placard-sheet { padding:22px 16px; gap:3px; }
+  .qr-placard-sheet .placard-room { margin-top:8px; }
+  .placard-code,.placard-placeholder { width:min(170px,100%); margin:6px 0; }
+  .placard-actions { gap:10px; }
+  .placard-actions p { font-size:15px; margin-bottom:4px; }
 }
-.qr-placard-actions .btn-primary:hover { background: var(--btn-primary-hover); }
-
-.qr-placard-actions .btn-secondary {
-  background: var(--btn-secondary-bg);
-  color: var(--btn-secondary-fg);
-  border-color: var(--btn-secondary-border);
-}
-.qr-placard-actions .btn-secondary:hover:not(:disabled) { background: var(--btn-secondary-hover); }
-.qr-placard-actions .btn:disabled { opacity: 0.55; cursor: not-allowed; }
-
-.qr-placard-note {
-  width: 100%;
-  text-align: center;
-  font-size: var(--font-size-sm);
-  color: var(--color-slate-600, #5b6472);
-}
-
 @media print {
-  .qr-placard-actions { display: none; }
-  .qr-placard-page { padding: 0; background: #fff; }
-  .qr-placard-sheet { border: none; box-shadow: none; border-radius: 0; width: 100%; }
+  body:has(.qr-placard-page) > :not(.qr-placard-page):not(:has(.qr-placard-page)),
+  .placard-actions,.placard-back,.qr-placard-page[data-printable="false"] { display:none !important; }
+  .qr-placard-page,.placard-layout,.placard-preview {
+    display:block;
+    min-height:0;
+    width:100%;
+    margin:0;
+    padding:0;
+    background:white;
+    border:none;
+  }
+  .qr-placard-sheet {
+    break-inside:avoid;
+    width:min(120mm,100%);
+    margin-inline:auto;
+    padding:10mm 7mm;
+    background:white;
+    color:black;
+    box-shadow:none;
+    outline-color:#555;
+  }
+  .qr-placard-sheet p { color:black; }
+  .placard-code { width:min(66mm,100%); outline:none; }
+  .placard-room strong { font-size:50pt; }
 }

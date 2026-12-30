@@ -8,7 +8,7 @@ import Image from "next/image";
 import { userMessage } from "@/lib/errors";
 import { useEffect, useRef, useState } from "react";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { ArrowUpRight, BedDouble, CalendarDays, ClipboardCheck, DoorOpen, Wrench } from "lucide-react";
+import { ArrowUpRight, QrCode, BedDouble, CalendarDays, ClipboardCheck, DoorOpen, Wrench } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { SlidingRail } from "@/components/ui/sliding-rail";
 import { canViewGuestContact } from "@/lib/permissions";
@@ -90,9 +90,12 @@ export default function RoomDetailModal({ sheet, room, role, onClose, onViewRese
   const canSendBack = Boolean(onSendBack && current && !detail.blocked && !detail.currentStay && current.housekeeping === "clean" && ["available", "reserved"].includes(String(current.status)));
 
   const info = current ?? room;
+  const placard = info.id && info.administratively_active !== false && role && ["front_desk", "manager", "owner", "admin", "maintenance", "housekeeping"].includes(role)
+    ? "/qr-placard/" + encodeURIComponent(String(info.id)) : null;
   return (
     <Modal isOpen className={sheet ? "room-record room-dossier-sheet" : "room-record"} onClose={onClose} title={`Room ${label(info.number)}`} description={`${label(info.type)}${info.floor != null ? ` · Floor ${label(info.floor)}` : ""}${info.wing ? ` · ${label(info.wing)} wing` : ""}`} size="xl" footer={
-      actions.length > 0 || canSendBack ? <div className="reservation-detail-actions">
+      actions.length > 0 || canSendBack || placard ? <div className="reservation-detail-actions">
+        {placard && <a className="btn btn-soft" href={placard} target="_blank" rel="noopener noreferrer"><QrCode size={17} aria-hidden />Room placard</a>}
         {canSendBack && <button type="button" className="btn btn-soft" onClick={() => onSendBack?.(current!)}>Send back for cleaning</button>}
         {actions.map((action) => <button key={action.label} type="button" className={action.primary ? "btn btn-accent" : "btn btn-soft"} title={action.hint} onClick={action.onSelect}>{action.label}</button>)}
       </div> : undefined

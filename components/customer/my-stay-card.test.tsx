@@ -21,6 +21,7 @@ describe("My Stay booking summary", () => {
   it("opens service for the occupied room and links the matching bill without completed booking steps", () => {
     render(<MyStayCard stay={active} />);
     const service = screen.getByRole("link", { name: "Request service" });
+    expect(screen.getByRole("link", { name: "Scan room QR" }).getAttribute("href")).toBe("/scan");
     expect(service.classList.contains("btn-accent")).toBe(true);
     expect(service.getAttribute("href")).toBe("/account/requests?reservation=one&arrange=1");
     expect(screen.getByRole("link", { name: "View bill" }).getAttribute("href")).toBe("/account/payments?q=HVN%20%26%201");
@@ -33,6 +34,9 @@ describe("My Stay booking summary", () => {
   it("shows the pass for a confirmed stay without disclosing a tentative room assignment", () => {
     render(<MyStayCard stay={{ ...active, stage: "confirmed", status: "Confirmed", arrivalDays: 1, balance: 0 }} />);
     expect(screen.getByRole("link", { name: "View arrival pass" }).getAttribute("href")).toBe("/my-reservations/one#express-pass");
+    expect(screen.getByText("Show your Express Pass at the front desk.")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /kiosk|self.check.in/i })).toBeNull();
+    expect(screen.getByRole("link", { name: "Directions" }).getAttribute("href")).toBe("/account/stay-guide?detail=directions&reservation=one");
     expect(screen.getByText("Check-in tomorrow")).toBeTruthy();
     expect(screen.getByText("Balance settled")).toBeTruthy();
     expect(screen.queryByText(/Room 101/)).toBeNull();

@@ -37,6 +37,7 @@ import { formatPaymentSubmittedAt } from "@/lib/payment-display";
 import { filterStaffItems } from "@/lib/staff-search";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { NotificationHistoryModal } from "@/components/customer/notification-history-modal";
+import { roomTokenFromHash } from "@/lib/qr/input";
 import { QrScannerModal } from "@/components/qr/qr-scanner";
 import { SettingsDialog } from "@/components/ui/SettingsDialog";
 import { useNotificationSound } from "@/components/ui/sound-toggle";
@@ -245,7 +246,19 @@ const required = (message = "This field is required.") => (v: string | number | 
   const [arrivalResume, setArrivalResume] = useState<Record<string, ArrivalProgress>>({}); const [bookingOversight, setBookingOversight] = useState(false); const [booking, setBooking] = useState<{ source: BookingSource; guest?: BookingGuest } | null>(null); // Extend-stay dialog state: the open reservation plus its departure trips
   // (flagged, never rescheduled) — populated from the detail modal.
   const [stayTimeOpen, setStayTimeOpen] = useState<{ reservation: RecordItem; kind: StayTimeKind } | null>(null);
-  const [extendStayOpen, setExtendStayOpen] = useState<{ reservation: RecordItem; transportation?: RecordItem[]; } | null>(null); const [scanOpen, setScanOpen] = useState(false); const [reportOpen, setReportOpen] = useState(false); const [paymentDetails, setPaymentDetails] = useState<RecordItem | null>(null); const [myShift, setMyShift] = useState<{ open: boolean; mine: boolean; location: string | null; opened_at: string | null; staff_name: string | null; staff_user_id: string | null; } | null>(null); // Roadmap Phase 7 — inventory replenishment suggestions + draft POs
+  const [extendStayOpen, setExtendStayOpen] = useState<{ reservation: RecordItem; transportation?: RecordItem[]; } | null>(null); const [scanOpen, setScanOpen] = useState<boolean | string>(false);
+  useEffect(() => {
+    const openScan = () => {
+      const token = roomTokenFromHash(window.location.hash);
+      if (!token && window.location.hash !== "#scan") return;
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+      setScanOpen(token || true);
+    };
+    openScan();
+    window.addEventListener("hashchange", openScan);
+    return () => window.removeEventListener("hashchange", openScan);
+  }, []);
+  const [reportOpen, setReportOpen] = useState(false); const [paymentDetails, setPaymentDetails] = useState<RecordItem | null>(null); const [myShift, setMyShift] = useState<{ open: boolean; mine: boolean; location: string | null; opened_at: string | null; staff_name: string | null; staff_user_id: string | null; } | null>(null); // Roadmap Phase 7 — inventory replenishment suggestions + draft POs
   // (Manager/Owner/Admin; advisory strip + draft creation, never submission).
   const replenishmentRoles = ["manager", "owner", "admin", "housekeeping"].includes(user.role);
   const [replenishment, setReplenishment] = useState<{ drafts: PoOrder[]; vendors: { id: string; name: string }[] } | null>(null);
@@ -1066,11 +1079,19 @@ const required = (message = "This field is required.") => (v: string | number | 
     const next = destinations[destination];
     if (allowedSections.includes(next)) setSection(next);
   }
-  function scanCta(action: string, reservationId?: string, roomNumber?: string) { setScanOpen(false); if (action === "check_in" && reservationId) {
-    if (arrival && operational) {
-      if (arrival.item.id !== reservationId) void openArrival({ id: reservationId });
-    } else void viewReservation({ id: reservationId }, "overview");
-  } else if (action === "room_tasks") { if (roomNumber) setSearchForSection("housekeeping_tasks", roomNumber); setSection("housekeeping_tasks"); } else if (action === "work_orders") { if (roomNumber) setSearchForSection("maintenance_orders", roomNumber); setSection("maintenance_orders"); } } async function closeReservation(status: "cancelled" | "no_show", group?: BookingGroup) {
+  function scanCta(action: string, reservationId?: string, roomNumber?: string) {
+    setScanOpen(false);
+    if (action === "review_arrival" && operational && reservationId) {
+      if (arrival?.item.id !== reservationId) void openArrival({ id: reservationId });
+    } else if (action === "check_in" && reservationId) {
+      void viewReservation({ id: reservationId }, "overview");
+    } else if (action === "room_tasks" || action === "work_orders") {
+      const target = action === "room_tasks" ? "housekeeping_tasks" : "maintenance_orders";
+      if (roomNumber) setSearchForSection(target, roomNumber);
+      setSection(target);
+    }
+  }
+  async function closeReservation(status: "cancelled" | "no_show", group?: BookingGroup) {
     if (!detail) return;
     const open = group ? cancellableRooms(group.rooms) : [];
     // Unpaid rooms booked together share one payment, so they are only cancelled together.
@@ -1346,7 +1367,7 @@ const required = (message = "This field is required.") => (v: string | number | 
     {reportOpen && <ReportProblemDialog role={user.role} start={user.role === "housekeeping" ? "place" : "room"} onClose={() => setReportOpen(false)} onSaved={(place,warning) => { setReportOpen(false); if(warning)notify(warning,"warning");else notify(`Problem reported to Maintenance: ${place}.`); void load(true); }} />}
     {roomDetail && <RoomDetailModal onViewGuest={id => { setRoomDetail(null); setRoomDetailActions([]); void viewGuestProfile(id); }} sheet={section === "room_rack" || section === "reservations" || section === "guests"} key={String(roomDetail.id)} room={roomDetail} role={user.role} onSendBack={user.role === "manager" ? room => { setRoomDetail(null); setRoomDetailActions([]); void sendRoomBack(room); } : undefined} initialTab={roomDetail.initial_tab === "maintenance" || roomDetail.initial_tab === "housekeeping" ? roomDetail.initial_tab : undefined} onClose={() => { setRoomDetail(null); setRoomDetailActions([]); }} actions={roomDetailActions.map((action) => ({ ...action, onSelect: () => { const run = action.onSelect; setRoomDetail(null); setRoomDetailActions([]); run(); } }))} onViewReservation={id => { setRoomDetail(null); setRoomDetailActions([]); void viewReservation({ id }, "overview"); }} />}
     {paymentDetails && <PaymentRecordDialog item={paymentDetails} onClose={() => setPaymentDetails(null)} />}
-    {scanOpen && <QrScannerModal onClose={() => setScanOpen(false)} onCta={scanCta} />}
+    {scanOpen && <QrScannerModal canReviewArrival={operational} initialToken={typeof scanOpen === "string" ? scanOpen : null} onClose={() => setScanOpen(false)} onCta={scanCta} />}
     {roster && <RoomRosterPanel onClose={() => { setRoster(false); void load(true); }} />}
     {detail && !paymentTarget && (deskView === "checkout" && operational && detail.reservation.status === "checked_in"
       ? <DepartureReview key={String(detail.reservation.id)} reservation={detail.reservation} invoice={detail.invoice} charges={detail.charges} busy={departureBusy}

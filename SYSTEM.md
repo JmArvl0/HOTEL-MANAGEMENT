@@ -1906,8 +1906,7 @@ Staff operations (each a named RPC with row locks + audit, §10):
   rules — a retired room is refused with `ROOM_INACTIVE`), **check-in** (identity verified,
   zero balance, check-in window vs `checkInTime` (local migration `20261209040000`: a guest
   arriving after midnight on the last night may still check in while the open operating day is
-  before checkout, or, with operating-day tracking inactive, until checkout's `checkOutTime`;
-  express QR self check-in uses the same rule), `earlyCheckInAllowed`, honouring a
+  before checkout, or, with operating-day tracking inactive, until checkout's `checkOutTime`), `earlyCheckInAllowed`, honouring a
   manager-approved early check-in (the approval runs through the *requested arrival time*
   on the check-in date; legacy or already-passed requests fall back to an 8-hour window);
   records the active room assignment), **change room** (cross-type = upgrade needing
@@ -3699,23 +3698,31 @@ migration is applied. This separate route has not undergone hosted migration
 or browser acceptance testing; the placement route has had a Front Desk live
 Gemini browser check.
 
-**QR-based operations** (`lib/qr/tokens.ts`, `app/api/qr/**`, dashboard scan modal, `/qr-placard/[roomId]`).
-Tokens are opaque 32-byte crypto-random strings; only their **SHA-256 hash** is stored (`qr_tokens`,
-with expiry + revocation). QR codes never contain guest data — resolution re-checks session, role
-and **current resource state** on every scan, and every scan writes a `qr_scan_events` audit row.
-Two kinds: **reservation check-in QR** (guest's own confirmation/detail page fetches a QR for a
-`confirmed` reservation; tokens rotate on each fetch — only the currently displayed QR is valid —
-and expire check-out + 2 days; a scan by Front Desk preloads check-in context but **bypasses
-nothing**: ID verification, deposit and room readiness are still enforced by the existing
-`front_desk_check_in` RPC and a cancelled/checked-out reservation can never initiate check-in),
-and **per-room operations QR** (persistent placard token, printable at `/qr-placard/[roomId]`,
-rotatable by Manager; the same QR resolves role-aware: guest with an active in-room stay → guest
-request entry; housekeeping → room task context; maintenance → room work orders; front
-desk/manager/owner/admin → room summary; anyone else → generic refusal). The scanner is a
-dashboard modal (opened from Dashboard and Reservations): camera via jsQR (works in iPhone Safari)
-with a manual token-entry fallback (camera failures differentiate blocked / unavailable / unsupported),
-and explicit
-invalid/expired/revoked/unauthorized states. All manual workflows remain fully intact.
+**QR-based operations** (`lib/qr/tokens.ts`, `app/api/qr/**`, `/scan`, `/qr-placard/[roomId]`).
+
+Haven issues a separate opaque random token per active reservation and per room.
+The registry stores hashes. Protected reservation and room mirrors allow reprinting.
+The symbols contain no guest, room or payment details. Resolution checks the signed-in
+account, current state, revocation and expiry, and audits scans of known tokens.
+
+- The same Express Pass works while confirmed or checked in, including after a move.
+  Terminal stays are refused. A staff scan identifies the current stay for review.
+  Guests show the pass from My Stay or My Reservations, or a downloaded image.
+  Front Desk verifies the ID and completes the regular check-in after payment and
+  room-readiness checks. Scanning alone never checks anyone in or issues a key.
+  Old kiosk links redirect to My Stay. The previous self-service POST returns
+  HTTP 410 without calling the historical database function.
+- Room placards persist across stays. The room details action opens a printable sheet.
+  Manager, Owner and Admin can replace the code, invalidating posted copies.
+  A configured HTTPS `NEXTAUTH_URL` supplies the canonical origin for new prints.
+  Native cameras open `/scan#room=…`. A sign-in round trip may keep a pending room
+  scan in tab storage for up to ten minutes. Older bare codes and prints made without
+  a public origin remain readable in Haven. A checked-in guest can start a request for
+  the assigned stay. Housekeeping sees tasks, Maintenance sees orders and due assets,
+  and Front Desk, Manager, Owner and Admin see the room summary.
+- Camera frames and uploaded pictures are decoded locally with jsQR. A successful
+  read stops capture before resolution. Manual entry and ordinary desk workflows remain.
+
 
 ### 7.14 Manager Staff & Duty (operational supervision)
 
@@ -4308,12 +4315,11 @@ Only checked-in guests see the assigned room number in the timeline or AI contex
 Only the server attaches a reservation ID to service drafts. Guests confirm separately.
 See [AI placement](docs/ai-placement-by-account.md) for the design brief.
 
-**QR operations** (`/api/qr`, §7.13): `POST /resolve` (token → role-aware resolution with current
-resource-state re-check + scan audit); `GET /reservation/[id]` (guest-owner or staff; **confirmed
-reservations only** — token rotates on each fetch); `GET /room/[roomId]` (staff placard data) and
-`POST /room/[roomId]/rotate` (manager/owner/admin). Scanner: dashboard modal opened from Dashboard
-and Reservations; pages: `/qr-placard/[roomId]`
-(printable placard).
+**QR operations** (`/api/qr`, §7.13) include `POST /resolve` for signed-in, role-aware
+lookup, `GET /reservation/[id]` for the owner or authorized staff (stable while confirmed
+or checked in, image only),
+`GET /room/[roomId]` for staff and `POST /room/[roomId]/rotate` for Manager, Owner and Admin.
+The dashboard scanner, `/scan` and `/qr-placard/[roomId]` share these routes.
 
 Error conventions: RPC failures are mapped to friendly messages and status codes in the route-module
 guards (`admin-route.ts` etc. — `PROTECTED_ROLE_FORBIDDEN`→403, `*_STALE`/version→409, etc.); raw
