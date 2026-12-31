@@ -203,7 +203,7 @@ export async function listForRole(resource: Resource, role: Role): Promise<Recor
     }) as RecordItem[];
   }
   if (resource === "payments") {
-    const { data, error } = await supabase.from("payments").select("id,reservation_id,invoice_id,purpose,method,reference,amount,currency,status,submitted_at,verified_at,reviewed_at,decision_reason,proof_original_name,proof_size_bytes,proof_uploaded_at,created_at,reservations(guest_name,confirmation_number,room_type,check_in,check_out,deposit_required,deposit,total,status,user_id)").order("created_at", { ascending: false });
+    const { data, error } = await supabase.from("payments").select("id,reservation_id,invoice_id,purpose,method,reference,amount,currency,status,submitted_at,verified_at,reviewed_at,decision_reason,proof_original_name,proof_size_bytes,proof_uploaded_at,created_at,gateway_checkout_amount,gateway_channel,reservations(guest_name,confirmation_number,room_type,check_in,check_out,deposit_required,deposit,total,status,user_id)").order("created_at", { ascending: false });
     if (error) throw error;
     return (data ?? []).map(({ reservations, ...item }) => ({ ...item, reservation: ((reservations ?? null) as unknown as RecordItem | null) })) as RecordItem[];
   }
@@ -363,12 +363,12 @@ export async function getStaffReservation(id: string, role: Role) {
   if (!reservation) return null;
   const [{data:invoice},{data:payments},{data:charges},{data:adjustments},{data:refunds},{data:documents},{data:changeRequests},{data:assignments},{data:requests},{data:room},{data:maintenance},{data:transportation},{data:approvals},{data:turnover},{data:roomNights}] = await Promise.all([
     supabase.from("invoices").select("id,reservation_id,amount,paid,balance,credit_balance,status,method,due_date").eq("reservation_id",id).maybeSingle(),
-    supabase.from("payments").select("id,purpose,method,reference,amount,currency,status,submitted_at,verified_at,reviewed_at,decision_reason").eq("reservation_id",id).order("created_at",{ascending:false}),
+    supabase.from("payments").select("id,purpose,method,reference,amount,currency,status,submitted_at,verified_at,reviewed_at,decision_reason,created_at,gateway_checkout_amount,gateway_channel").eq("reservation_id",id).order("created_at",{ascending:false}),
     supabase.from("folio_charges").select("id,description,category,amount,status,source,created_at").eq("reservation_id",id).order("created_at",{ascending:false}),
     supabase.from("financial_adjustments").select("id,transaction_type,direction,amount,reason,source_charge_id,created_at").eq("reservation_id",id).order("created_at",{ascending:false}),
     supabase.from("refund_requests").select("id,eligible_amount,refund_basis_points,status,reference,created_at,processed_at").eq("reservation_id",id).order("created_at",{ascending:false}),
     supabase.from("financial_documents").select("id,document_number,document_type,created_at,folio_stage:snapshot->>folioStage").eq("reservation_id",id).order("created_at",{ascending:false}),
-    operational ? supabase.from("reservation_change_requests").select("id,requested_check_in,requested_check_out,requested_room_type,reason,status,created_at").eq("reservation_id",id).order("created_at",{ascending:false}) : Promise.resolve({data:[]}),
+    operational ? supabase.from("reservation_change_requests").select("id,requested_check_in,requested_check_out,requested_room_type,reason,status,created_at,reviewed_at,calculated_total,payment_difference,original_check_in:amendment_quote->>checkIn,original_check_out:amendment_quote->>checkOut,original_room_type:amendment_quote->>roomType,quoted_rates:amendment_quote->nightlyRates").eq("reservation_id",id).order("created_at",{ascending:false}) : Promise.resolve({data:[]}),
     operational ? supabase.from("reservation_room_assignments").select("id,room_id,room:rooms(number),check_in,check_out,assigned_at,released_at,status,reason,is_upgrade").eq("reservation_id",id).order("assigned_at",{ascending:false}) : Promise.resolve({data:[]}),
     operational ? supabase.from("guest_requests").select("id,request,request_type,requested_check_out,department,priority,status,created_at").eq("reservation_id",id).order("created_at",{ascending:false}) : Promise.resolve({data:[]}),
     reservation.room_id?supabase.from("rooms").select("id,number,type,status,housekeeping,administratively_active").eq("id",reservation.room_id).maybeSingle():Promise.resolve({data:null}),

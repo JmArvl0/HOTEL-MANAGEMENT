@@ -1,0 +1,85 @@
+.desk,.form,.tag {
+  --pay-paper:var(--modal-paper,var(--st-bg-surface,#fff));
+  --pay-ink:var(--modal-ink,var(--st-text-primary,#16243b));
+  --pay-muted:var(--modal-muted,var(--st-text-secondary,#506079));
+  --pay-rule:var(--modal-line,var(--st-border-color,#d8e0ed));
+  --pay-link:var(--modal-info,var(--dg,#244fbe));
+  --pay-soft:color-mix(in srgb,var(--pay-ink) 4%,var(--pay-paper));
+  --pay-tint:color-mix(in srgb,var(--pay-link) 8%,var(--pay-paper));
+}
+.desk,.form {
+  display:grid; gap:16px; min-width:0; color:var(--pay-ink); overflow-wrap:anywhere;
+  font:450 14px/1.5 var(--font-sans,system-ui),sans-serif; font-variant-numeric:tabular-nums;
+}
+.desk {grid-template-columns:minmax(0,1fr); margin-block:6px 16px; align-items:start;}
+.desk[data-split="true"] {grid-template-columns:repeat(auto-fit,minmax(min(100%,325px),1fr));}
+.list,.detail,.empty {
+  display:grid; gap:16px; min-width:0; grid-template-columns:minmax(0,1fr);
+  border:1px solid var(--pay-rule); border-radius:16px; padding:clamp(14px,2vw,24px); background:var(--pay-paper);
+}
+.list {gap:12px; padding:16px; container:payment-list / inline-size;}
+.head,.head h3,.actions,.queue button>span,.search,.facts>div,.tag,.history summary,.empty {
+  display:flex; align-items:center; gap:8px;
+}
+.head,.actions,.queue button>span,.facts>div {flex-wrap:wrap;justify-content:space-between;}
+.head>* {min-width:0;}
+.desk .head h3,.detail .head strong {font-size:17px; font-weight:650; line-height:1.35; letter-spacing:-.015em; margin:0; color:var(--pay-ink);}
+.desk small,.form small,.amount span,.facts dt {display:block;color:var(--pay-muted);font-size:13px;line-height:1.5;font-weight:450;}
+.desk svg,.form svg,.tag svg {flex:none;}
+.desk button,.history summary {cursor:pointer;}
+.desk :is(button,summary):focus-visible,.form :is(input,textarea):focus-visible,.desk .search:focus-within {
+  outline:2px solid var(--pay-link);outline-offset:2px;
+}
+.desk .filter {font:inherit;font-size:13px;font-weight:600;min-height:36px;background:var(--pay-soft);border:1px solid var(--pay-rule);border-radius:9px;padding:6px 10px;color:var(--pay-ink);}
+.desk .filter[aria-pressed=true] {background:var(--pay-tint);color:var(--pay-link);border-color:currentColor;}
+.search {min-width:0;padding:0 10px;border-radius:10px;background:var(--pay-soft);color:var(--pay-muted);border:1px solid var(--pay-rule);}
+.desk .search input {min-width:0;width:100%;height:42px;border:none;outline:none;box-shadow:none;background:none;font:inherit;color:var(--pay-ink);padding:0;}
+.search input::placeholder,.form :is(textarea,input)::placeholder {color:var(--pay-muted);opacity:1;}
+.search input::-webkit-search-cancel-button {display:none;}
+.desk .search button {display:grid;place-items:center;padding:0;min-width:34px;min-height:36px;border:0;background:none;color:inherit;}
+.queue {display:grid;gap:6px;max-height:min(58dvh,610px);overflow:auto;overscroll-behavior:contain;padding:4px;margin:-4px;}
+.desk .queue button {display:grid;gap:6px;width:100%;font:inherit;min-width:0;border-radius:11px;border:1px solid transparent;text-align:left;padding:12px;background:transparent;color:var(--pay-ink);transition:background-color .16s,border-color .16s;}
+.desk .queue button:hover,.desk .filter:hover {background:var(--pay-soft);border-color:var(--pay-rule);}
+.desk .queue button[aria-pressed=true] {background:var(--pay-tint);border-color:color-mix(in srgb,var(--pay-link) 64%,var(--pay-paper));}
+.queue b {font-weight:600;}
+.queue strong {font-size:15px;letter-spacing:-.01em;}
+.tag {
+  display:inline-flex;gap:5px;max-width:100%;border-radius:7px;padding:4px 8px;font-size:12.5px;line-height:1.35;font-weight:600;
+  text-align:left;overflow-wrap:anywhere; color:var(--tone,var(--pay-muted));background:color-mix(in srgb,currentColor 9%,var(--pay-paper));
+}
+.tag[data-tone=paid] {--tone:var(--st-success-fg,#116544);}
+.tag[data-tone=wait] {--tone:var(--st-warning-fg,#834905);}
+.tag[data-tone=alert] {--tone:var(--st-danger-fg,#ae2a33);}
+:global(html:not(.theme-light) .app-shell) .tag[data-tone=paid] {--tone:#89e4ba;}
+:global(html:not(.theme-light) .app-shell) .tag[data-tone=wait] {--tone:#ffd18c;}
+:global(html:not(.theme-light) .app-shell) .tag[data-tone=alert] {--tone:#ffa6ae;}
+.amount strong {display:block;font-size:clamp(24px,2vw,30px);line-height:1.3;letter-spacing:-.03em;font-weight:650;}
+.note,.evidence {margin:0;background:var(--pay-soft);color:var(--pay-ink);border-radius:10px;padding:12px 14px;}
+.facts {margin:0;display:grid;gap:10px;grid-template-columns:minmax(0,1fr);}
+.facts>div {align-items:baseline;gap:2px 12px;}
+.facts dd {margin:0;min-width:0;text-align:right;font-weight:550;overflow-wrap:anywhere;}
+.history {border-top:1px solid var(--pay-rule);}
+.history summary {min-height:44px;font-weight:600;list-style:none;color:var(--pay-link);}
+.history summary::-webkit-details-marker {display:none;}
+.history summary::after {content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 6px 4px auto;}
+.history[open] summary::after {transform:rotate(225deg);margin-bottom:0;}
+.actions {justify-content:flex-end;}
+.actions:empty {display:none;}
+.actions button,.form button {display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;white-space:normal;}
+.empty {flex-direction:column;text-align:center;justify-content:center;color:var(--pay-muted);min-height:210px;}
+.empty p {margin:0 0 6px;}
+.modal .form {grid-template-columns:minmax(0,1fr);padding:2px;}
+.form label {display:grid;gap:6px;font-weight:600;}
+.form :is(input,textarea) {padding:11px 12px;border-radius:9px;font:inherit;font-weight:450;background:var(--pay-paper);border:1px solid var(--pay-rule);color:var(--pay-ink);width:100%;min-width:0;resize:vertical;box-sizing:border-box;}
+.form [role=alert] {color:var(--modal-bad,#aa2737);margin:0;}
+.evidence {white-space:pre-wrap;margin-top:8px;}
+@container payment-list (max-width:305px) {
+  .queue {max-height:34dvh;}
+  .queue button>span {gap:5px;}
+}
+@media(max-width:760px) {
+  .queue {max-height:32dvh;}
+  .actions button {flex:1 1 auto;}
+  .form :is(input,textarea),.desk .search input {font-size:16px;}
+}
+@media(prefers-reduced-motion:reduce) {.desk .queue button {transition:none;}}

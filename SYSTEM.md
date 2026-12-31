@@ -741,6 +741,13 @@ room moves, folio, checkout, night audit and refunds are unchanged. `booking_gro
   meet the minimum amount.
 - **Payment:** one Xendit checkout. Each room keeps its own deposit or total as its share (`payments.gateway_checkout_amount`),
   so the shares equal the charge to the centavo. All rooms are confirmed or none; webhook replay and polling change nothing.
+- **Linked rooms UI.** Board and Floor plan share the booking group and room search. Floor diagrams are illustrative.
+  Search leaves the full group balance intact. Missing active invoices prevent quoting or collecting a partial group total.
+- **Online payment review.** The guest can resume an eligible hold or return to an available checkout.
+  Staff with reservation financial access can inspect that stay's payments in the folio. The Owner can review
+  exceptions in Haven Money → Online payments. Recording findings closes the review without moving money or restoring a room.
+- **Change requests.** Guest and staff Compare and Calendar use the recorded quote where available.
+  Approval and application remain separate events. Only authorized staff see the existing decision and execution controls.
 - **Front Desk:** `hotel_staff_booking_group_create` books 2 to 4 rooms by type for a walk-in or phone guest, with the
   request id for recovery. `hms_collect_group_payment` shares one payment over the open balances, with one receipt per room.
 - **Cancel:** `cancel_booking_group` cancels chosen rooms or all of them in one transaction, each under its own policy and

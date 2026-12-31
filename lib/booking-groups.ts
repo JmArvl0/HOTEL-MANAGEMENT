@@ -52,7 +52,7 @@ export type GroupReservation = {
   /** This room's share of the one online payment. */
   onlineShare: number;
   /** Where the room is, and whether it is clean and free now. Null until a room number is assigned. */
-  floor: number | null; roomReady: boolean | null;
+  floor: number | null; roomReady: boolean | null; photo?: string;
 };
 export type BookingGroup = { id: string; reference: string; rooms: GroupReservation[] };
 
@@ -69,7 +69,10 @@ export async function getBookingGroup(groupId: string | null | undefined, userId
   if (group.error || rooms.error) throw new Error("Could not load the rooms booked together.", { cause: group.error ?? rooms.error });
   if (!group.data || !rooms.data?.length) return null;
   const numbers = rooms.data.flatMap(row => row.room_number ? [String(row.room_number)] : []);
-  const placed = numbers.length ? await supabase.from("rooms").select("number,floor,status,housekeeping").in("number", numbers) : null;
+  const [placed, photos] = await Promise.all([
+    numbers.length ? supabase.from("rooms").select("number,floor,status,housekeeping").in("number", numbers) : null,
+    groupRoomPhotos(rooms.data.map(row => row.room_type)),
+  ]);
   if (placed?.error) throw new Error("Could not load the rooms booked together.", { cause: placed.error });
   return {
     id: group.data.id, reference: group.data.reference,
@@ -79,12 +82,13 @@ export async function getBookingGroup(groupId: string | null | undefined, userId
       const deposit = [row.payments].flat().find(payment => payment?.purpose === "reservation_deposit");
       return {
         id: row.id, position: row.group_position, confirmationNumber: row.confirmation_number ?? row.id, roomType: row.room_type,
+        photo: photos[row.room_type]?.find(url => url.trim()),
         roomNumber: row.room_number ? String(row.room_number) : null, guests: Number(row.guests), checkIn: row.check_in, checkOut: row.check_out,
         status: row.status, guestName: row.guest_name, total: Number(invoice?.amount ?? row.total ?? 0),
         paid: sumPesos([invoice?.paid ?? row.deposit, invoice?.credit_balance]), balance: Number(invoice?.balance ?? 0),
         balanceAvailable: invoice?.balance != null && /^\d+(?:\.\d+)?$/.test(String(invoice.balance)),
         onlineShare: Number(deposit?.gateway_checkout_amount ?? 0),
-        floor: room ? Number(room.floor) : null, roomReady: room ? room.status === "available" && room.housekeeping === "clean" : null,
+        floor: room?.floor != null ? Number(room.floor) : null, roomReady: room ? room.status === "available" && room.housekeeping === "clean" : null,
       };
     }),
   };

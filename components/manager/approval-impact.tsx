@@ -1,3 +1,5 @@
+import { ChangePrice, StayComparison } from "@/components/shared/stay-change";
+import { changeAmount, changeRates, changeText } from "@/lib/change-stay";
 import type { ReactNode } from "react";
 import { ExtensionCalendar } from "@/components/shared/extension-calendar";
 import { ArrowRight, BookOpen, ChevronDown, TriangleAlert } from "lucide-react";
@@ -46,13 +48,18 @@ export function ChangeSummary({ row, timeZone = HOTEL_TIME_ZONE }: { row: Approv
   const { item, proposal, financials: fin, extension, roomChange, type } = row;
   const policy = item.normal_policy_result as Policy | null;
   if (type === "reservation_modification") {
-    const proposed = item.requested_action as { checkIn?: string; checkOut?: string; roomType?: string; paymentDifference?: number; calculatedTotal?: number };
-    const stay = (value?: Policy | null) => <>{value?.roomType || "Type not recorded"}<br/>{date(value?.checkIn)} – {date(value?.checkOut)}</>;
-    const delta = cashNumber(proposed?.paymentDifference);
+    const proposed = item.requested_action as Record<string, unknown> | null;
+    const stamped = !!(policy?.checkIn || policy?.checkOut || policy?.roomType);
+    const [checkIn, checkOut] = changeText(item.stay_dates)?.split(" to ") ?? [];
+    const roomType = changeText(item.current_room_type);
+    // Guest amendments can contain only the policy window. Never present a later stay as the original.
+    const current = stamped ? policy : (row.pending || item.execution_status === "awaiting_execution") && (checkIn || roomType)
+      ? { checkIn, checkOut, roomType } : undefined;
     return <>
-      <Compare from={["Stay at request", stay(policy)]} to={["Requested stay", stay(proposed)]}
-        impact={delta == null ? undefined : [delta < 0 ? "Price decrease" : delta > 0 ? "Price increase" : "Price change", delta === 0 ? "No change" : cashMoney(Math.abs(delta))]} />
-      {proposed?.calculatedTotal != null && <Facts rows={[["Quoted total", cashMoney(proposed.calculatedTotal)]]} />}
+      <StayComparison current={current ?? undefined} currentLabel={stamped ? "Stay at request" : "Current stay"}
+        requested={{ checkIn: changeText(proposed?.checkIn), checkOut: changeText(proposed?.checkOut),
+          roomType: changeText(proposed?.roomType), nightlyRates: changeRates(proposed?.nightlyRates) }}/>
+      <ChangePrice total={changeAmount(proposed?.calculatedTotal)} difference={changeAmount(proposed?.paymentDifference)} saved/>
     </>;
   }
   if (type === "late_checkout" || type === "early_check_in") {

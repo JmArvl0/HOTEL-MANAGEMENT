@@ -8,12 +8,11 @@ import { formatHotelDateTime, formatStayDate } from "@/lib/format";
 import { emailConfigured } from "@/lib/email";
 import { ReceiptAction } from "@/components/customer/receipt-action";
 import { displayTime, getOperationalPolicy, operationalPolicyFromSnapshot } from "@/lib/hotel-policy";
-import { groupHeldRooms, groupListText, roomCount, sumPesos } from "@/lib/group-booking";
+import { holdTickets } from "@/components/customer/booking-holds-section";
 import { parseBreakfast } from "@/lib/breakfast";
 import { roomPhotoNeedsDirectUrl, roomPhotosFor } from "@/lib/room-images";
 import { getPublishedWebsiteContent } from "@/lib/website-content-server";
 import { hotelGalleryPhotos } from "@/lib/website-gallery";
-import { requestLabel } from "@/lib/request-options";
 import { ActiveBookingHolds } from "@/components/customer/active-booking-holds";
 import { MyStayCard, type MyStayCardData } from "@/components/customer/my-stay-card";
 import { FrontDeskSupport } from "@/components/customer/front-desk-support";
@@ -66,32 +65,12 @@ export default async function CustomerOverviewPage() {
       action: "View booking status", href: detailHref,
     } : {
       stage: "payment", status: "Awaiting payment",
-      nextTitle: "Pay your deposit",
-      nextDetail: "Your booking is not confirmed yet. Check or retry payment.",
-      action: "Continue payment", href: `/booking/confirmation/${stay.id}`,
+      nextTitle: "Check your payment",
+      nextDetail: "If you already paid, wait for confirmation before trying again.",
+      action: "View payment status", href: `/booking/confirmation/${stay.id}`,
     }),
   } : null;
-  const activeHolds = groupHeldRooms(holds).map((rooms) => {
-    const [hold] = rooms;
-    const several = rooms.length > 1;
-    const roomType = groupListText(rooms.map((room) => room.room_type));
-    const total = sumPesos(rooms.map((room) => room.total));
-    const expiryLabel = formatHotelDateTime(hold.expires_at, policy.hotelTimezone);
-    const preferences = [...(Array.isArray(hold.request_options) ? hold.request_options.map((value: string) => requestLabel(value)) : []), ...(hold.special_requests ? [String(hold.special_requests)] : []), ...(hold.transportation_preferences ? ["Transportation requested"] : [])];
-    return {
-      token: hold.token, rooms: rooms.length, roomType, roomNumber: several ? null : hold.selected_room_number,
-      dates: formatStayRange(hold.check_in, hold.check_out), expiresAt: hold.expires_at, expiryLabel,
-      stay: {
-        roomType, roomNumber: several ? null : hold.selected_room_number, photo: photos(hold.room_type)[0],
-        dates: formatStayRange(hold.check_in, hold.check_out), guests: rooms.reduce((sum, room) => sum + Number(room.guest_count), 0),
-        status: several ? `${roomCount(rooms.length)} held` : "Room held", stage: "held" as const, total, paid: 0,
-        balance: total, deposit: sumPesos(rooms.map((room) => room.deposit_required)), preferences,
-        due: "If the hold expires, check availability again.",
-        nextTitle: "Finish booking your stay", nextDetail: `Deposit due by ${expiryLabel} (hotel time). ${several ? "These rooms are" : "This room is"} awaiting confirmation.`,
-        action: "Resume booking", href: `/booking/review/${hold.token}`,
-      },
-    };
-  });
+  const activeHolds = holdTickets(holds, policy.hotelTimezone, catalog);
   return <div className="my-stay-overview">
     <header className="my-stay-greeting"><h1>My Stay</h1><Link href="/my-reservations">All reservations <ArrowRight size={16} aria-hidden="true" /></Link></header>
     {primary && <MyStayCard stay={primary} />}

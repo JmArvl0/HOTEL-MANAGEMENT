@@ -51,10 +51,6 @@
   color: var(--cp-muted);
 }
 .gallery-confirmation .result-balance dd { font-size: clamp(22px, 2.5cqi, 28px); }
-.gallery-confirmation .result-finance .result-deadline {
-  padding-inline-start: 12px;
-  border-inline-start: 3px solid var(--cp-warning);
-}
 .gallery-confirmation .result-finance dl > div:last-child { border-bottom: 0; }
 .booking-result .result-header {
   display: grid;
@@ -122,7 +118,41 @@
 }
 .booking-result :is(.result-alert, .result-test) { color: var(--cp-warning); font-weight: 550; }
 .booking-result .payment-status-poller button { margin-inline-start: 10px; }
-.payment-status-poller[data-review] ~ .result-layout .xendit-checkout { display: none; }
+.booking-result > .payment-journey { max-width: 660px; margin: 24px 0; }
+.result-verified .result-header > .payment-journey { margin-top: 24px; }
+.result-payment-status {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin-block: var(--result-gap);
+  padding: var(--result-pad);
+  gap: 14px;
+  border: 1px solid var(--cp-line);
+  border-radius: 16px;
+  background: var(--cp-panel);
+}
+.result-payment-status .payment-journey { max-width: 720px; justify-self: center; }
+.booking-result .result-payment-status p:is(.payment-status-poller, .result-test) { margin: 0; text-align: center; }
+.result-payment-retry { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px 32px; justify-content: space-between; border-top: 1px dashed var(--cp-line); padding-top: 18px; }
+.result-payment-retry:empty { display: none; }
+.result-payment-retry .result-deadline { display: flex; align-items: center; gap: 14px; color: var(--cp-muted); font-size: 14px; }
+.result-payment-retry .hold-dial { width: 78px; }
+.result-deadline time { display: block; margin-top: 3px; color: var(--cp-text); font-weight: 580; }
+.result-payment-retry details { flex: 1 1 280px; min-width: 0; max-width: 560px; }
+.result-payment-retry summary {
+  padding: 14px;
+  border: 1px solid var(--cp-line);
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--cp-green);
+  background: color-mix(in srgb, currentColor 5%, var(--cp-panel));
+}
+.result-payment-retry summary:hover { border-color: currentColor; }
+.result-payment-retry summary:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+.result-payment-retry details > p { font-size: 14px; margin: 14px 0 0; color: var(--cp-muted); }
+.result-payment-retry .xendit-checkout { padding: 0; border: 0; }
+.gateway-pending-actions { margin-top: 14px; }
+.gateway-pending-actions .btn { white-space: normal; min-height: 44px; }
 .result-layout {
   display: grid;
   grid-template-columns: var(--result-columns, minmax(0, 1fr) minmax(330px, 35%));
@@ -189,8 +219,6 @@
 .result-finance .result-balance dt { color: var(--cp-text); font-weight: 600; }
 .result-finance .result-balance dd { font-size: 22px; font-weight: 650; letter-spacing: -.025em; }
 .result-finance p { color: var(--cp-muted); font-size: 13px; margin: 14px 0 0; }
-.result-finance .result-deadline { font-size: 14px; }
-.result-deadline time { color: var(--cp-text); font-weight: 550; }
 .result-finance .proof-thumb img { display: block; max-width: 100%; max-height: 100px; border-radius: 6px; }
 .result-extras { grid-area: extras; display: grid; gap: var(--result-gap); min-width: 0; grid-template-columns: minmax(0, 1fr); }
 .result-extras:empty { display: none; }

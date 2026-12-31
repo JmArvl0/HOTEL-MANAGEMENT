@@ -18,6 +18,7 @@ import type { StayTimeKind } from "@/lib/stay-time";
 import type { RecordItem } from "@/lib/types";
 import ReservationPartyPanel from "@/components/manager/reservation-party-panel";
 import ReservationReadinessPanel from "@/components/manager/reservation-readiness-panel";
+import { StaffChangeRequests } from "./staff-change-requests";
 import ReservationActivity from "./reservation-activity";
 import { RoomAssignmentHistory } from "./room-assignment-history";
 import { HotelPdfDownload } from "@/components/ui/hotel-pdf-download";
@@ -390,21 +391,7 @@ export function ReservationDetailModal({ inline, guestQueue, billingOnly, onView
     </div>
     <div role="tabpanel" id={`${tabId}-panel-requests`} aria-labelledby={`${tabId}-tab-requests`} hidden={activeTab !== "requests"} className="rd-tab-panel rd-tab-list">
     {!detail.changeRequests.length && !detail.requests.length && !(oversight && canViewTransportation && detail.transportation?.length) && <p className="rd-empty">No guest request activity recorded. Booking notes remain in Overview.</p>}
-    {detail.changeRequests.length > 0 && <section className="reservation-payment-history rd-list">
-      <h3><CalendarCheck size={15} aria-hidden="true" /> Guest change requests</h3>
-      {detail.changeRequests.map(request => <div className="rd-row" key={request.id}>
-        <div className="rd-row-main">
-          <span className="rd-row-title">
-            {label(request.reason)} <span className="rd-row-sub">· {label(request.requested_check_in || "same check-in")} to{" "}
-              {label(request.requested_check_out || "same check-out")} ·{" "}
-              {label(request.requested_room_type || "same room type")}</span>
-          </span>
-        </div>
-        <div className="rd-row-foot">
-          <StatusBadge status={String(request.status)} label={label(request.status)} />
-        </div>
-      </div>)}
-    </section>}
+    <StaffChangeRequests requests={detail.changeRequests} reservation={reservation} />
     {detail.requests.length > 0 && <section className="reservation-payment-history rd-list">
       <h3><Bell size={15} aria-hidden="true" /> Guest requests</h3>
       {detail.requests.map(request => <div className="rd-row" key={request.id}>

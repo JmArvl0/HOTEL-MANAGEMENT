@@ -2,6 +2,7 @@ import { useId, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import { BedDouble, CalendarDays, Check, ChevronLeft, ChevronRight, Info, Minus, Pencil, Plus, UserRound } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
+import { GroupRoomTools, matchesRoom, NoMatchingRooms, RoomDiagram } from "@/components/booking/group-room-tools";
 import { GuestSeats } from "@/components/booking/guest-seats";
 import type { AvailableRoomType } from "@/lib/booking";
 import { formatPeso } from "@/lib/format";
@@ -57,7 +58,7 @@ function Thumbnail({ src, alt = "" }: { src?: string; alt?: string }) {
   </span>;
 }
 
-function RoomPreview({ type }: { type: AvailableRoomType }) {
+function RoomPreview({ type, diagram }: { type: AvailableRoomType; diagram?: boolean }) {
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -66,7 +67,7 @@ function RoomPreview({ type }: { type: AvailableRoomType }) {
   const move = (step: number) => setIndex(current => (current + step + photos.length) % photos.length);
   return <>
     <button type="button" ref={trigger} className={styles.preview} aria-haspopup="dialog" aria-label={`${type.name} details`} onClick={() => setOpen(true)}>
-      <Thumbnail src={photos[0]} />
+      {diagram ? <span className={styles.thumb} data-plan><RoomDiagram type={type.name} /></span> : <Thumbnail src={photos[0]} />}
       <Info size={16} aria-hidden="true" />
     </button>
     {open && <Modal isOpen title={type.name} onClose={() => setOpen(false)} className={`desk-sheet ${styles.dialog} ${styles.roomModal}`}
@@ -85,6 +86,7 @@ function RoomPreview({ type }: { type: AvailableRoomType }) {
             <button type="button" ref={next} aria-label="Next photo" onClick={() => move(1)}><ChevronRight size={18} /></button>
           </figcaption>}
         </figure>}
+        {diagram && <figure className={styles.plan}><RoomDiagram type={type.name} /><figcaption>Illustrative layout</figcaption></figure>}
         <div className={styles.roomSummary}><RoomTypeFacts type={type} /></div>
         <span>{nightCount(type.nights)}{!type.rateVaries && Number.isFinite(type.nightlyRate) && ` · ${formatPeso(type.nightlyRate)} / night`}</span>
         {type.description && <p>{type.description}</p>}
@@ -98,12 +100,18 @@ function RoomPreview({ type }: { type: AvailableRoomType }) {
 
 /** How many rooms of each type, and the party spread over them. Room numbers are assigned later, as for one room. */
 export function SeveralRooms({ group }: { group: ReturnType<typeof useSeveralDeskRooms> }) {
+  const [floorPlan, setFloorPlan] = useState(false);
+  const [search, setSearch] = useState("");
+  const offers = group.offers.filter(({ type }) => matchesRoom(search, type.name, type.beds, "sleeps " + type.maxGuests));
   return <>
     <fieldset className={styles.rooms}>
       <legend>Available room types</legend>
-      <p>Choose 2 to {MAX_GROUP_ROOMS} rooms. Room assignment and readiness are checked separately.</p>
-      {group.offers.map(({ type, count, most }) => <div key={type.id} className={`${styles.room} ${styles.countedRoom}`} data-selected={count > 0}>
-          <RoomPreview type={type} />
+      <p>Choose 2 to {MAX_GROUP_ROOMS} rooms by type. Assign numbers later.</p>
+      <GroupRoomTools {...{ floorPlan, setFloorPlan, search, setSearch }} placeholder="Type, beds or capacity" />
+      {floorPlan && !!offers.length && <small className={styles.planHint}>Illustrative layouts</small>}
+      {!offers.length && <NoMatchingRooms clear={() => setSearch("")} />}
+      {offers.map(({ type, count, most }) => <div key={type.id} className={`${styles.room} ${styles.countedRoom}`} data-selected={count > 0}>
+          <RoomPreview type={type} diagram={floorPlan} />
           <RoomTypeFacts type={type} />
           <div className={styles.count} role="group" aria-label={`${type.name}, number of rooms`}>
             {Array.from({ length: MAX_GROUP_ROOMS + 1 }, (_, number) => <button key={number} type="button" data-room-count aria-pressed={number === count}
@@ -187,7 +195,7 @@ export function BookingReview({ guest, contact, dates, source, rooms, arrival, n
       {rooms.length === 1 ? <><strong>{rooms[0].type.name}</strong><span>{rooms[0].type.beds} · Room number not assigned yet</span></>
         : <><ol className={styles.reviewRooms}>{rooms.map(({ type, guests }, index) => <li key={index}>
           <strong>Room {index + 1}: {type.name}</strong><span>{guestCount(guests)} · {formatPeso(type.subtotal)}</span>
-        </li>)}</ol><span>Each room gets its own reference and folio. Room numbers not assigned yet.</span></>}
+        </li>)}</ol><span>Separate references and folios. Assign room numbers later.</span></>}
     </ReviewItem>
   </div>;
 }

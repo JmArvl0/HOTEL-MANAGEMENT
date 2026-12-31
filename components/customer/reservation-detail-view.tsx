@@ -228,8 +228,8 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
       {pending && <Link className="btn btn-accent manage-payment" href={`/booking/confirmation/${data.id}`}>Check payment status</Link>}
       {pending && <StayProgress stage={data.payments.some(payment => payment.status === "pending_verification" && ["manual_gcash", "manual_bank_transfer"].includes(payment.method)) ? "verification" : "payment"} />}
       {openRequestRow && <ChangeNotice request={openRequestRow} show={() => change.select(openRequestRow.id)} />}
-      {change.selected && <ChangeDetails request={change.selected} close={change.close}
-        current={openChangeStatus(change.selected.status) ? { checkIn: data.checkIn, checkOut: data.checkOut, roomType: data.roomType } : undefined} />}
+      {change.selected && <ChangeDetails request={change.selected} close={change.close} timeZone={cancellationPolicy.hotelTimezone}
+        current={openChangeStatus(change.selected.status) ? { checkIn: data.checkIn, checkOut: data.checkOut, roomType: data.roomType, photo: data.photo, illustrativePhoto: data.illustrativePhoto } : undefined} />}
       {closed && (
         <section className="crd-refund-status" aria-label="Refund status">
           <h2>Refund details</h2>
@@ -315,7 +315,7 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
           </section>
           <div className="manage-actions">
             <ReservationActions id={data.id} status={data.status} checkIn={data.checkIn} checkOut={data.checkOut}
-              roomType={data.roomType} openRequest={openRequestRow} breakfastIncluded={data.breakfastIncluded} group={data.bookingGroup} />
+              roomType={data.roomType} photo={data.photo} illustrativePhoto={data.illustrativePhoto} openRequest={openRequestRow} breakfastIncluded={data.breakfastIncluded} group={data.bookingGroup} />
             {data.canDownloadConfirmation && <HotelPdfDownload kind="booking-confirmation" id={data.id} label="Download confirmation PDF" />}
             {data.canDownloadFolio && <HotelPdfDownload kind="checkout-folio" id={data.id} label="Download folio PDF" />}
           </div>
@@ -426,7 +426,7 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
             {changeHistory.map((request) => (
               <button key={request.id} className="gc-history" type="button" aria-haspopup="dialog" onClick={() => change.select(request.id)}>
                 <TimelineDot tone="change" />
-                <span><strong>{changeStatus(request)}</strong><small>{formatHotelDateTime(request.createdAt)}</small></span>
+                <span><strong>{changeStatus(request)}</strong><small>{formatHotelDateTime(request.createdAt, cancellationPolicy.hotelTimezone)}</small></span>
                 {request.total != null && <span>Quote · {formatPeso(request.total)}</span>}
                 <ArrowRight size={16} aria-hidden="true" />
               </button>

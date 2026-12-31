@@ -14,7 +14,7 @@ import { ReceiptPaper } from "@/components/ui/receipt-paper";
 
 const methods = { cash: "Cash", card: "Card", gcash: "GCash", bank_transfer: "Bank transfer" };
 type Document = { documentNumber: string; snapshot?: { balance: number; creditBalance?: number } };
-type Receipt = { balance?: number; creditBalance?: number; documents: { label: string; number: string }[]; checkoutFolioNumber?: string };
+type Receipt = { balance?: number; creditBalance?: number; documents: { label: string; number: string; amount?: number }[]; checkoutFolioNumber?: string };
 type GroupPayment = { balance: number; payments: { position: number; confirmationNumber?: string; amount: number; receipt?: Document }[] };
 
 /** One room gives one receipt. Rooms booked together give one receipt for each room's folio. */
@@ -22,7 +22,7 @@ function readReceipt(data: unknown, group: boolean): Receipt {
   if (group) {
     const { balance, payments } = (data ?? {}) as Partial<GroupPayment>;
     if (!payments?.length || payments.some(payment => !payment.receipt?.documentNumber)) throw new Error("Incomplete payment receipt");
-    return { balance, documents: payments.map(payment => ({ label: `${payment.confirmationNumber || "Room " + payment.position} · ${deskMoney(payment.amount)}`, number: payment.receipt!.documentNumber })) };
+    return { balance, documents: payments.map(payment => ({ label: payment.confirmationNumber || "Room " + payment.position, amount: payment.amount, number: payment.receipt!.documentNumber })) };
   }
   const { receipt, checkoutFolioNumber } = (data ?? {}) as { receipt?: Document; checkoutFolioNumber?: string };
   if (!receipt?.documentNumber) throw new Error("Incomplete payment receipt");
@@ -175,7 +175,10 @@ function Collection({ reservation, role, drawerOpen, onRefreshDrawer, suggestedA
           balance={deskMoney(receipt.balance)}>
           {(folioAmount(receipt.creditBalance) ?? 0) > 0 &&
             <div className="desk-document">Folio credit <strong>{deskMoney(receipt.creditBalance)}</strong></div>}
-          {receipt.documents.map(document => <div key={document.number} className="desk-document">{document.label} <strong>{document.number}</strong></div>)}
+          {receipt.documents.map(document => <div key={document.number} className="desk-document">
+            {group ? <><span>{document.label}<strong>{document.number}</strong></span><b>{deskMoney(document.amount)}</b></>
+              : <>{document.label} <strong>{document.number}</strong></>}
+          </div>)}
           {receipt.checkoutFolioNumber && <div className="desk-document">Checkout folio <strong>{receipt.checkoutFolioNumber}</strong></div>}
         </ReceiptPaper>
         <p role="status" ref={receiptStatus} tabIndex={-1}>{busy ? "Checking the folio…" : settled ? <strong className="desk-settled"><CheckCircle2 size={18} /> Folio settled</strong>
@@ -226,10 +229,14 @@ function Collection({ reservation, role, drawerOpen, onRefreshDrawer, suggestedA
             : <><Info size={16} />Verify the payment with the provider first.</>}
         </p>}
         {group && <div className="desk-split">
-          <table aria-label="Payment by room"><thead><tr><th>Room</th><th>Due</th><th>Payment</th></tr></thead>
+          <table aria-label="Payment by room"><thead><tr><th scope="col">Room</th><th scope="col">Due</th><th scope="col">Payment</th></tr></thead>
             <tbody>{rooms.map((room, i) => <tr key={room.id}>
-              <th scope="row">{room.roomNumber || room.confirmationNumber}</th>
-              <td>{deskMoney(room.balance)}</td><td>{deskMoney(shares[i])}</td>
+              <th scope="row">{room.roomNumber || room.confirmationNumber}<small>{room.roomType}</small></th>
+              <td>{deskMoney(room.balance)}</td>
+              <td>{deskMoney(shares[i])}
+                {preview !== null && preview > 0 && shares[i] != null &&
+                  <small>{deskMoney(sumPesos([room.balance, -shares[i]]))} left</small>}
+              </td>
             </tr>)}</tbody>
           </table><p>One receipt per room receiving payment.</p>
         </div>}

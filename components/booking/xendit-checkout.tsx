@@ -58,8 +58,9 @@ export function XenditCheckout({ holdToken, amount, retry = false }: { holdToken
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const inFlight = useRef(false);
+  const [checking, setChecking] = useState(false);
   async function checkout() {
-    if (inFlight.current) return;
+    if (inFlight.current || checking) return;
     inFlight.current = true;
     setBusy(true); setError(""); setNotice("");
     try {
@@ -68,6 +69,7 @@ export function XenditCheckout({ holdToken, amount, retry = false }: { holdToken
       const body = await readResponse(response);
       if (!response.ok) { setError(userMessage(body.error, "We couldn't open online checkout. Please try again shortly.")); return; }
       if (body.data?.checkoutUrl) { window.location.assign(body.data.checkoutUrl); return; }
+      setChecking(true);
       setNotice(body.message ?? "We're waiting for payment confirmation. Check your reservation before making another payment.");
       if (!retry && body.data?.confirmationUrl) router.push(body.data.confirmationUrl);
       router.refresh();
@@ -83,7 +85,7 @@ export function XenditCheckout({ holdToken, amount, retry = false }: { holdToken
         <span className="xendit-test-label"><FlaskConical size={16} aria-hidden="true" />Test mode — no real money</span>
       </header>
       {canChooseAmount ? (
-        <fieldset className="xendit-method-group xendit-amount-group" aria-labelledby="xendit-payment-heading" disabled={busy}>
+        <fieldset className="xendit-method-group xendit-amount-group" aria-labelledby="xendit-payment-heading" disabled={busy || checking}>
           <div className="xendit-methods">
             <label className="xendit-method xendit-amount-option">
               <input type="radio" name="xendit-amount" value="deposit" aria-labelledby="xendit-deposit-label" aria-describedby="xendit-deposit-amount xendit-deposit-details" checked={payment.choice === "deposit"} onChange={() => payment.setChoice("deposit")} />
@@ -101,7 +103,7 @@ export function XenditCheckout({ holdToken, amount, retry = false }: { holdToken
         <span>Amount to pay</span>
         <strong>{formatPeso(due)}</strong>
       </div>}
-      <fieldset className="xendit-method-group" disabled={busy}>
+      <fieldset className="xendit-method-group" disabled={busy || checking}>
         <legend>Choose a wallet</legend>
         <div className="xendit-methods">
           <label className="xendit-method">
@@ -122,10 +124,13 @@ export function XenditCheckout({ holdToken, amount, retry = false }: { holdToken
           ? "Approve on Xendit. An existing checkout keeps its original wallet."
           : `Approve your ${wallet} payment on Xendit.`}</span>
       </p>
-      <button className="btn btn-accent xendit-proceed" type="button" disabled={busy} aria-busy={busy} onClick={() => void checkout()}>
-        <span aria-live="polite" aria-atomic="true">{busy ? "Opening checkout…" : retry ? "Retry payment" : payment ? `Pay ${formatPeso(due)} with ${wallet}` : `Continue with ${wallet}`}</span><ArrowRight size={17} aria-hidden="true" />
+      <button className="btn btn-accent xendit-proceed" type="button" disabled={busy || checking} aria-busy={busy} onClick={() => void checkout()}>
+        <span aria-live="polite" aria-atomic="true">{busy ? "Opening checkout…" : checking ? "Waiting for confirmation" : retry ? "Retry payment" : payment ? `Pay ${formatPeso(due)} with ${wallet}` : `Continue with ${wallet}`}</span><ArrowRight size={17} aria-hidden="true" />
       </button>
-    {notice && <p className="xendit-checkout-notice" role="status">{notice}</p>}
+    {notice && <div className="xendit-checkout-notice" role="status">{notice}
+      <button className="btn btn-soft" type="button" onClick={() => router.refresh()}>Check payment status</button>
+      <Link href="/account/help">Contact Front Desk</Link>
+    </div>}
     {error && <>
       <HavenErrorAlert title="Payment needs attention" body={error} variant="customer" />
       <p className="xendit-checkout-notice">

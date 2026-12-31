@@ -61,27 +61,8 @@
 .guest-change .gc-rooms .modal-tile { min-height: 68px; padding: 11px 13px; border-radius: 12px; }
 .guest-change .gc-rooms .modal-tile strong { font-size: 16px; }
 .guest-change .gc-rooms .modal-tile:has(:checked) { border-color: var(--modal-info); box-shadow: inset 0 0 0 1px var(--modal-info); }
-.guest-change .gc-current,
-.guest-change .gc-stays > div { display: grid; align-content: start; gap: 4px; }
-.guest-change .gc-current strong,
-.guest-change .gc-stays strong { font-size: 17px; line-height: 1.35; }
-.guest-change .gc-stays { display: flex; align-items: flex-start; gap: 14px; }
-.guest-change .gc-stays > div { min-width: 0; flex: 1; }
-.guest-change .gc-stays > svg { margin-top: 26px; color: var(--modal-muted); }
-.guest-change .gc-stays > div:last-child small { font-weight: 650; color: var(--modal-info); }
-.guest-change .gc-price { display: grid; margin: 0; }
-.guest-change .gc-price > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px 12px;
-  align-items: baseline;
-  justify-content: space-between;
-  padding-block: 10px;
-}
-.guest-change .gc-price > div + div { border-top: 1px solid var(--modal-line); }
-.guest-change .gc-price dt { color: var(--modal-muted); }
-.guest-change .gc-price dd { margin: 0 0 0 auto; text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; }
-.guest-change .gc-price > div:last-child dd { font-size: 17px; }
+.guest-change .gc-current { display: grid; align-content: start; gap: 4px; }
+.guest-change .gc-current strong { font-size: 17px; line-height: 1.35; }
 .guest-change .gc-reason,
 .guest-change .gc-status { display: flex; align-items: flex-start; gap: 10px; }
 .guest-change .gc-reason { white-space: pre-wrap; }
@@ -90,6 +71,7 @@
 .guest-change .gc-status { padding: 12px 14px; background: var(--modal-soft); border-radius: 12px; }
 .guest-change .gc-status p { margin-top: 4px; color: var(--modal-muted); }
 .guest-change .modal-aside {
+  --modal-paper: #11223a;
   --modal-ink: #f9fafb;
   --modal-muted: #c3cad6;
   --modal-line: #39465c;
@@ -119,9 +101,6 @@
   .guest-change .gc-rooms .modal-tiles { grid-template-columns: repeat(auto-fit,minmax(min(100%, 144px),1fr)); }
   .guest-change .gc-rooms .modal-tile { padding: 9px 10px; }
   .guest-change .gc-dates { grid-template-columns: repeat(auto-fit,minmax(min(100%, 157px),1fr)); gap: 10px; }
-  .guest-change .gc-stays { display: grid; gap: 10px; }
-  .guest-change .gc-stays > svg { display: none; }
-  .guest-change .gc-stays > div + div { padding-top: 10px; border-top: 1px solid var(--modal-line); }
   .guest-change .gc-stack { gap: 14px; }
 }
 

@@ -374,7 +374,7 @@ export async function getCustomerReservationDetail(userId:string,id:string){
   client.from("invoices").select("id,amount,paid,balance,credit_balance,terminal_settlement,status,method,due_date").eq("reservation_id",id).maybeSingle(),
   reservation.guest_id?client.from("guests").select("name,email,phone,nationality,address").eq("id",reservation.guest_id).maybeSingle():Promise.resolve({data:null}),
   readAllRows(() => client.from("refund_requests").select("id,reason,paid_deposit,refund_basis_points,eligible_amount,status,reference,processed_at,created_at").eq("reservation_id",id).order("created_at",{ascending:false})),
-  readAllRows(() => client.from("reservation_change_requests").select("id,requested_check_in,requested_check_out,requested_room_type,requested_guests,requested_special_requests,calculated_total,payment_difference,execution_status,reason,status,created_at").eq("reservation_id",id).order("created_at",{ascending:false})),
+  readAllRows(() => client.from("reservation_change_requests").select("id,requested_check_in,requested_check_out,requested_room_type,requested_guests,requested_special_requests,calculated_total,payment_difference,execution_status,reason,status,created_at,reviewed_at,original_check_in:amendment_quote->>checkIn,original_check_out:amendment_quote->>checkOut,original_room_type:amendment_quote->>roomType,quoted_rates:amendment_quote->nightlyRates").eq("reservation_id",id).order("created_at",{ascending:false})),
   client.from("room_charge_postings").select(ROOM_NIGHT_FIELDS).eq("reservation_id",id),
  ]);
  for(const result of [invoiceResult,guestResult,roomNights]){

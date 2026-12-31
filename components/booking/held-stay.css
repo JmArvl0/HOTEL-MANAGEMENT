@@ -36,34 +36,11 @@
   font: 500 clamp(32px, 4cqi, 44px)/1.14 var(--font-display), Georgia, serif;
   letter-spacing: -.04em;
 }
-.customer-shell .held-stay-header .hold-countdown {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 7px 10px;
-  border: 1px solid transparent;
-  background: var(--stay-tint);
-  color: var(--stay-action);
-  border-radius: 9px;
-  margin: 0;
-  font: 550 14px/1.45 var(--font-sans), sans-serif;
-  font-variant-numeric: tabular-nums;
-}
-.held-stay .hold-countdown :is(svg, strong) { color: inherit; }
-.held-stay .hold-countdown strong { letter-spacing: 0; font-weight: 660; }
-.customer-shell .held-stay .hold-countdown[data-urgent] {
-  color: var(--st-warn-fg);
-  border-color: var(--st-warn-bd);
-  background: var(--st-warn-bg);
-}
-.held-stay .hold-countdown .sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  clip-path: inset(50%);
-  overflow: hidden;
-  white-space: nowrap;
-}
+.held-stay .held-title { flex: 1 1 210px; min-width: 0; }
+.held-stay .held-title p { color: var(--stay-muted); margin: 8px 0 0; font-size: 14px; }
+.held-stay .held-stay-header .hold-dial { width: 90px; }
+.held-stay .held-stay-header .payment-journey { flex-basis: 100%; }
+.hold-recovery .hold-support { color: var(--stay-ink); text-decoration: underline; text-underline-offset: 3px; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
 .held-stay-work { grid-area: work; min-width: 0; }
 .held-stay-summary { grid-area: summary; min-width: 0; }
 .held-summary-toggle { display: none; }
@@ -152,11 +129,8 @@
   text-decoration: none;
 }
 .customer-shell .held-stay .stay-review-pay:hover, .hold-recovery .btn:hover { filter: brightness(.92); }
-.hold-recovery { margin: 10vh auto; display: grid; justify-items: center; text-align: center; gap: 18px; max-width: 540px; }
+.hold-recovery { margin: 8vh auto; padding: clamp(18px, 4vw, 34px); background: var(--stay-panel); border: 1px solid var(--stay-line); border-radius: 16px; display: grid; justify-items: center; text-align: center; gap: 18px; max-width: 540px; }
 .hold-recovery p { color: var(--stay-muted); margin: 0; }
-.held-stay .my-stay-payment-recovery { margin: 0; }
-.held-stay .my-stay-payment-recovery h2 { margin-top: 0; font-size: 19px; }
-.held-stay .my-stay-payment-recovery .btn-row { flex-wrap: wrap; }
 
 /* Held rates and add-ons remain server values throughout review and payment. */
 .customer-shell .held-stay .review-stay-card {
@@ -241,6 +215,9 @@
   .held-stay .held-stay-header { gap: 10px; }
 }
 @container checkout (max-width: 470px) {
+  .held-stay .held-title { flex-basis: 150px; }
+  .customer-shell .held-stay-header h1 { font-size: clamp(25px, 7.7cqi, 32px); }
+  .held-stay .held-stay-header .hold-dial { width: 78px; }
   .customer-shell .held-stay .review-stay-body, .held-stay .held-room-head { padding: 16px; }
   .stay-review-guest dl > div { grid-template-columns: minmax(0,1fr) auto; }
   .stay-review-guest dl dt { grid-column: 1 / -1; }

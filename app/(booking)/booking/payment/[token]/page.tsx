@@ -17,6 +17,7 @@ import { PaymentRecovery } from "@/components/booking/payment-recovery";
 import { guestDepositsEnabled } from "@/lib/online-checkout";
 import { xenditConfigured } from "@/lib/xendit";
 import { parseFrozenRates } from "@/lib/rate-plans";
+import { formatHotelDateTime } from "@/lib/format";
 import { requestLabel } from "@/lib/request-options";
 type TransportLineRow = { name: string; price: number | string; note?: string | null };
 export default async function PaymentPage({params}:{params:Promise<{token:string}>}){const session=await getAuthenticatedSession();const{token}=await params;if(!session)redirect(`/login?booking=1&callbackUrl=${encodeURIComponent(`/booking/payment/${token}`)}`);if(session.user.role!=="guest")redirect("/manager_dashboard");const opened=await getOwnedHold(token,session.user.id);if(!opened)notFound();
@@ -24,7 +25,7 @@ export default async function PaymentPage({params}:{params:Promise<{token:string
 const rooms=await getHeldGroup(opened);const group=rooms&&heldGroupStay(rooms);const hold=group?.lead??opened;
 if((hold.status==="payment_submitted"||hold.status==="completed")&&hold.reservation_id)redirect(`/booking/confirmation/${hold.reservation_id}`);const recovery=group?.againHref??`/booking/rooms/${encodeURIComponent(hold.room_type)}?${new URLSearchParams({checkIn:hold.check_in,checkOut:hold.check_out,guests:String(hold.guest_count),expired:"1"})}`;if(hold.status!=="active"||new Date(hold.expires_at)<=new Date())return <BookingPageFrame session={session}><ExpiredStay recoveryUrl={recovery}/></BookingPageFrame>;const policy=policyFromSnapshot(hold.deposit_policy_snapshot);const total=group?.total??Number(hold.total),deposit=group?.deposit??Number(hold.deposit_required),remaining=total-deposit;const requested=Array.isArray(hold.request_options)?hold.request_options.map((value:string)=>requestLabel(value)):[];const transport=Array.isArray(hold.transport_lines)?(hold.transport_lines as TransportLineRow[]).filter((line)=>line&&Number(line.price)>0):[];const breadcrumb=[group?{label:"Your rooms",href:group.roomsHref}:{label:"Find a Room",href:`/account/find-room?${new URLSearchParams({checkIn:hold.check_in,checkOut:hold.check_out,guests:String(hold.guest_count)})}`},{label:"Guest details",href:group?.detailsHref??`/booking/details?${new URLSearchParams({roomType:hold.room_type,...(hold.selected_room_id ? { roomId: hold.selected_room_id } : {}),checkIn:hold.check_in,checkOut:hold.check_out,guests:String(hold.guest_count),hold:token})}`},{label:"Review",href:`/booking/review/${hold.token}`},{label:"Deposit",current:true}];
 const { data: checkoutPolicy } = supabase
-  ? await supabase.from("hotel_operational_policies").select("deposit_method").eq("key", "default").maybeSingle()
+  ? await supabase.from("hotel_operational_policies").select("deposit_method,hotel_timezone").eq("key", "default").maybeSingle()
   : { data: null };
 // Display-only room photo: DB photo_urls for the held room type, teal fallback when none.
 let stayPhotos:string[]=[];
@@ -33,7 +34,7 @@ const xendit = guestDepositsEnabled(checkoutPolicy?.deposit_method);
 const xenditReady = xendit && xenditConfigured();
 const depositBody = xenditReady
   ? <XenditCheckout holdToken={hold.token} amount={deposit} />
-  : <PaymentRecovery title="Online checkout unavailable" detail="Try again or contact Front Desk for help with your reservation." />;
+  : <PaymentRecovery held title="Online checkout unavailable" detail="Your room is on hold until the deadline above. Payment is still required to confirm your stay." />;
 const paidParts = {
   depositDue: xenditReady ? undefined : { label: `Required reservation deposit - ${depositPolicyLabel(policy)}`, amount: deposit },
   remainingBalance: xenditReady ? undefined : remaining,
@@ -50,7 +51,7 @@ const paidParts = {
 };
 const stage = (
   <section className="held-stay payment-checkout-stage">
-    <HeldStayHeader title={xenditReady ? "Choose how to pay" : "Reservation payment"} expiresAt={hold.expires_at} recoveryUrl={recovery} />
+    <HeldStayHeader title={xenditReady ? "Choose how to pay" : "Reservation payment"} checkout expiresAt={hold.expires_at} deadline={formatHotelDateTime(hold.expires_at, checkoutPolicy?.hotel_timezone || undefined)} recoveryUrl={recovery} />
     <div className="held-stay-work" id="payment-options">
       {depositBody}
     </div>

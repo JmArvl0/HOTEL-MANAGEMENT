@@ -3,7 +3,7 @@ import { GroupStaySummary } from "@/components/booking/group-stay-summary";
 import { getHeldGroup, heldGroupStay } from "@/lib/booking-groups";
 import { roomCount } from "@/lib/group-booking";
 import { displayTime, getOperationalPolicy } from "@/lib/hotel-policy";
-import { formatStayDay } from "@/lib/format";
+import { formatHotelDateTime, formatStayDay } from "@/lib/format";
 import { formatArrival } from "@/lib/arrival-time-options";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -56,7 +56,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ token: 
   }
   return <BookingPageFrame session={session} step="Review" breadcrumb={breadcrumb}>
     <section className="held-stay">
-      <HeldStayHeader title="Review your stay" expiresAt={hold.expires_at} recoveryUrl={recovery} />
+      <HeldStayHeader title="Review your stay" expiresAt={hold.expires_at} deadline={formatHotelDateTime(hold.expires_at, hotel.hotelTimezone)} recoveryUrl={recovery} />
       <div className="held-stay-work">
         <ReviewGuestCard firstName={hold.first_name} lastName={hold.last_name} email={hold.email} mobile={hold.mobile} address={hold.address} expectedArrival={hold.expected_arrival} requested={requested} specialRequests={hold.special_requests} detailsHref={detailsHref} />
         <div className="stay-review-extras">

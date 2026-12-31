@@ -28,7 +28,7 @@ export async function loadOwnerMoney(db: NonNullable<typeof supabase>, actorId: 
     all<Row<"handoffs">>("finance_handoffs", "id,kind,source_id,business_date,amount_centavos,payload,status,finance_reference,decision_note,created_at,resent_count,resent_at,resent_note"),
     all<Row<"audits">>("hotel_night_audits", "business_date,snapshot", "business_date"),
     readAllRows<Row<"reviews">>(() => db.from("xendit_payment_reviews").select("payment_id,reason,opened_at").eq("state", "open").returns<Row<"reviews">[]>(), "payment_id"),
-    all<Row<"payments">>("payments", "id,reservation_id,cash_shift_id,purpose,method,reference,amount,status,verified_at,created_at,gateway_checkout_amount,gateway_reference_id"),
+    all<Row<"payments">>("payments", "id,reservation_id,cash_shift_id,purpose,method,reference,amount,status,verified_at,created_at,gateway_checkout_amount,gateway_reference_id,gateway_channel,provider_reference_id,gateway_payment_id"),
     all<Row<"stays">>("reservations", "id,confirmation_number,guest_name"),
     openDrawers(),
     newest<Row<"checks">>("payment_reconciliations", "id,period_start,period_end,payment_method,expected_amount,settled_amount,variance,notes", "reconciled_at"),

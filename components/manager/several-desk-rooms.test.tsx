@@ -47,6 +47,17 @@ it("books several rooms in one request and recovers a lost answer without bookin
   click("Book several rooms together");
   const count = async (type: string, number: string) => fireEvent.click(within(await screen.findByRole("group", { name: `${type}, number of rooms` })).getByRole("button", { name: number }));
   await count("Deluxe King", "1");
+  const search = screen.getByRole("searchbox", { name: "Find a room" });
+  fireEvent.change(search, { target: { value: "twin" } });
+  expect(screen.queryByRole("group", { name: "Deluxe King, number of rooms" })).toBeNull();
+  click("Floor plan");
+  expect(screen.getByText("Illustrative layouts")).toBeTruthy();
+  click("Garden Twin details");
+  expect(screen.getByText("Illustrative layout")).toBeTruthy();
+  click("Back to rooms");
+  fireEvent.keyDown(search, { key: "Escape" });
+  expect((search as HTMLInputElement).value).toBe("");
+  click("Board");
   expect((screen.getByRole("button", { name: "Review reservation" }) as HTMLButtonElement).disabled).toBe(true);
   await count("Garden Twin", "1");
   fireEvent.change(screen.getByRole("spinbutton", { name: "Guests" }), { target: { value: "3" } });
@@ -111,4 +122,41 @@ it("only confirms refreshed group balances for the same rooms with known invoice
   expect(currentGroupBalance(group, fresh)).toBe(200);
   fresh.rooms[0].balanceAvailable = false;
   expect(currentGroupBalance(group, fresh)).toBeNull();
+});
+
+it("keeps the entire group in view-only totals and searches by status, guest or assigned floor", () => {
+  const onOpen = vi.fn();
+  const value = { ...group, rooms: [group.rooms[0], { ...group.rooms[1], roomNumber: "201", floor: 2 }, group.rooms[2]] };
+  render(<RoomsBookedTogether group={value} currentId="R1" today="2027-01-10" onOpen={onOpen} />);
+  expect(screen.getByRole("button", { name: "Board" }).getAttribute("aria-pressed")).toBe("true");
+  expect(screen.queryByRole("button", { name: /Collect|Cancel rooms|Assign|Check in/ })).toBeNull();
+  const field = screen.getByRole("searchbox", { name: "Find a room" });
+  fireEvent.change(field, { target: { value: "maria floor 2 checked" } });
+  fireEvent.click(screen.getByRole("button", { name: "Floor plan" }));
+  expect(screen.getByRole("heading", { name: "Floor 2" })).toBeTruthy();
+  expect(screen.getAllByRole("listitem")).toHaveLength(1);
+  expect(screen.getByText("₱300.30")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Open booking, room 2, Deluxe King" }));
+  expect(onOpen).toHaveBeenCalledWith("R2");
+  fireEvent.change(field, { target: { value: "nonexistent" } });
+  fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+  expect(screen.getAllByRole("listitem")).toHaveLength(3);
+  expect(screen.getByRole("heading", { name: "Floor pending" })).toBeTruthy();
+});
+
+it("withholds a partial group total and collect action if an active invoice is missing", () => {
+  const value = { ...group, rooms: [...group.rooms, { ...member(4, "confirmed", 0), balanceAvailable: false }] };
+  render(<RoomsBookedTogether group={value} currentId="R1" today="2027-01-10" onOpen={vi.fn()} onCollect={vi.fn()} />);
+  expect(screen.getByText("Due for active rooms").textContent).toContain("Unavailable");
+  expect(screen.queryByRole("button", { name: "Collect for all rooms" })).toBeNull();
+});
+
+it("shows partial shares and the exact remaining amount on each active folio before posting", () => {
+  render(<PaymentCollectionDialog reservation={{ id: "R1" }} role="front_desk" group={group} onClose={vi.fn()} onSaved={vi.fn()} />);
+  fireEvent.change(screen.getByRole("spinbutton", { name: "Amount (PHP)" }), { target: { value: "100" } });
+  fireEvent.click(screen.getByRole("button", { name: "Review payment" }));
+  const rows = within(screen.getByRole("table", { name: "Payment by room" })).getAllByRole("row");
+  expect(rows).toHaveLength(3);
+  expect(rows[1].textContent).toContain("₱33.34₱66.76 left");
+  expect(rows[2].textContent).toContain("₱66.66₱133.54 left");
 });

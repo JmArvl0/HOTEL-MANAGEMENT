@@ -5,6 +5,7 @@ import { displayTime, operationalPolicyFromSnapshot } from "@/lib/hotel-policy";
 import { getCustomerTransportation } from "@/lib/transportation";
 import { hotelToday, policyFromSnapshot } from "@/lib/booking";
 import { summarizeCollections } from "@/lib/accounting";
+import { changeRates, originalStay } from "@/lib/change-stay";
 import { roomPrimary } from "@/lib/room-images";
 import { supabase } from "@/lib/supabase";
 import { CancellationTimeline } from "@/components/reservations/cancellation-desk";
@@ -274,6 +275,8 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
         changeRequests: reservation.changeRequests.map((request) => ({
           id: request.id, reason: request.reason, status: request.status,
           executionStatus: String(request.execution_status ?? ""),
+          original: originalStay(request), nightlyRates: changeRates(request.quoted_rates),
+          reviewedAt: request.reviewed_at ? String(request.reviewed_at) : null,
           requestedCheckIn: request.requested_check_in ? String(request.requested_check_in) : null,
           requestedCheckOut: request.requested_check_out ? String(request.requested_check_out) : null,
           requestedRoomType: request.requested_room_type ? String(request.requested_room_type) : null,
