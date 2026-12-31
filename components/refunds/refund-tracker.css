@@ -1,0 +1,36 @@
+.haven-refund-tracker {
+  --rt-good: #76dfbf; --rt-accent: #aac4ff; --rt-hold: #ffcc8b; --rt-muted: #b3c0d5; --rt-line:#40506b;
+  container: refund-progress / inline-size; width:100%; min-width:0;
+}
+.theme-light .haven-refund-tracker {
+  --rt-good: #076549; --rt-accent: #294bb7; --rt-hold: #8b4b09; --rt-muted: #55647b; --rt-line:#c6d0df;
+}
+.haven-refund-tracker ol {display:flex; list-style:none; gap:0; padding:4px 0; margin:0; width:100%;}
+.haven-refund-tracker ol > li {
+  flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:start; gap:8px; padding:0; margin:0;
+  position:relative; text-align:center; border:none; color:var(--rt-muted); font-size:13px; line-height:1.4;
+}
+.haven-refund-tracker ol > li + li::before {
+  content:""; position:absolute; top:18px; left:calc(-50% + 25px); right:calc(50% + 25px); border-top:2px dashed var(--rt-line);
+}
+.haven-refund-tracker ol > li + li:not([data-state=future])::before {border-top:2px solid var(--rt-good)}
+.haven-refund-tracker ol > li[data-state=done] {color:var(--rt-good)}
+.haven-refund-tracker ol > li[data-state=active] {color:var(--rt-accent)}
+.haven-refund-tracker ol > li[data-state=hold] {color:var(--rt-hold)}
+.haven-refund-tracker ol > li > span {
+  display:grid; place-items:center; width:38px; height:38px; padding:0; flex:none; color:inherit;
+  border-radius:50%; background:color-mix(in srgb,currentColor 10%,transparent);
+}
+.haven-refund-tracker li[aria-current] > span {box-shadow:inset 0 0 0 1.5px currentColor}
+.haven-refund-tracker ol > li b {color:inherit; font-size:13px; font-weight:600}
+.haven-refund-tracker ol > li time {display:block; margin-top:2px; color:var(--rt-muted); font-size:12px}
+@container refund-progress (max-width:326px) {
+  .haven-refund-tracker ol {flex-direction:column; gap:14px}
+  .haven-refund-tracker ol > li {flex-direction:row; text-align:left; gap:12px}
+  .haven-refund-tracker ol > li > span {height:30px; width:30px}
+  .haven-refund-tracker ol > li > div {display:flex; flex:1; flex-wrap:wrap; align-items:baseline; gap:4px; justify-content:space-between}
+  .haven-refund-tracker ol > li + li::before {inset:-11px auto auto 14px; height:8px; border-top:0 !important; border-left:2px dashed var(--rt-line)}
+  .haven-refund-tracker ol > li + li:not([data-state=future])::before {border-left:2px solid var(--rt-good)}
+}
+
+.haven-refund-tracker .rt-future {position:absolute; width:1px; height:1px; overflow:hidden; white-space:nowrap; clip-path:inset(50%)}

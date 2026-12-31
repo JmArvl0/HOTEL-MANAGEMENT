@@ -212,10 +212,14 @@ describe("no fabricated payment provider state", () => {
 describe("accounting dashboard", () => {
   it("exposes every accounting workspace without inventing an empty module", () => { for (const target of ["transactions", "folios", "cash_shifts", "reconciliation", "documents"]) expect(dashboard).toContain(`${target}:`); });
   it("reads the ledger from the guarded accounting endpoint, not the generic resource surface", () => expect(dashboard).toContain('"/api/accounting/ledger"'));
-  it("routes every financial action to an accounting or front-desk endpoint", () => { for (const url of ["/api/accounting/adjustments", "/api/accounting/reconciliations", "/api/accounting/cash-shifts", "/api/accounting/documents"]) expect(dashboard).toContain(url); });
+  it("routes every financial action to an accounting or front-desk endpoint", () => {
+    for (const url of ["/api/accounting/reconciliations", "/api/accounting/cash-shifts", "/api/accounting/documents"]) expect(dashboard).toContain(url);
+    expect(dashboard).toContain("<ReservationCorrection");
+    expect(read("lib/folios.ts")).toContain("/api/accounting/adjustments");
+  });
   it("keeps operational charge posting behind the operational capability", () => expect(dashboard).toContain("canManage&&inHouse&&<button className=\"btn btn-soft\" onClick={()=>postCharge(reservation)}"));
   it("reports no hard-coded operational metric", () => { expect(dashboard).not.toContain("<h2>92%</h2>"); expect(dashboard).not.toContain("8.2%"); });
-  it("offers a refund retry only through the server-validated refund endpoint", () => { expect(dashboard).toContain("isRefundActionable(String(item.status))"); expect(read("components/manager/refund-payout-dialog.tsx")).toContain("/process"); });
+  it("does not call retired hotel payout endpoints", () => { expect(dashboard).not.toContain("/api/accounting/refunds/"); });
 });
 
 describe("single open cash shift (20261024090000)", () => {

@@ -171,7 +171,7 @@ export async function getCustomerFolioDetails(financial: Awaited<ReturnType<type
       .select("id,invoice_id,reservation_id,description,category,amount,status,created_at")
       .in("invoice_id", invoiceIds).order("created_at", { ascending: false })) : [],
     readAllRows(() => client.from("financial_adjustments")
-      .select("id,invoice_id,reservation_id,transaction_type,direction,amount,reason,created_at")
+      .select("id,invoice_id,reservation_id,transaction_type,direction,amount,reason,source_charge_id,created_at")
       .in("reservation_id", ids).order("created_at", { ascending: false })),
   ]);
   const chargesByInvoice = groupGuestRows(charges, (row) => row.invoice_id);
@@ -384,7 +384,7 @@ export async function getCustomerReservationDetail(userId:string,id:string){
  const [payments,charges,adjustments] = invoice ? await Promise.all([
   readAllRows(() => client.from("payments").select("id,amount,method,reference,purpose,status,submitted_at,verified_at,proof_original_name,created_at,gateway_checkout_amount,gateway_channel").eq("invoice_id",invoice.id).order("created_at",{ascending:false})),
   readAllRows(() => client.from("folio_charges").select("id,description,category,amount,status,created_at").eq("invoice_id",invoice.id).order("created_at",{ascending:false})),
-  readAllRows(() => client.from("financial_adjustments").select("id,reason,direction,amount,created_at").eq("invoice_id",invoice.id).order("created_at",{ascending:false})),
+  readAllRows(() => client.from("financial_adjustments").select("id,reason,transaction_type,source_charge_id,direction,amount,created_at").eq("invoice_id",invoice.id).order("created_at",{ascending:false})),
  ]) : [[], [], []];
  return{...reservation,invoice,guest,adjustments,payments,charges,refunds,changeRequests,roomNights:toRoomNights(roomNights.data??[]),nights:calculateNights(reservation.check_in,reservation.check_out)};
 }

@@ -109,7 +109,7 @@ describe("moduleSummary counts", () => {
       { id: "4", status: "failed", exception_approval_id: null },
     ]), TODAY);
     expect(chips.map(({ label, value }) => [label, value])).toEqual([
-      ["Within policy, to settle", 2],
+      ["Within policy", 2],
       ["Awaiting Manager approval", 1],
       ["Processed", 1],
       ["Failed", 1],

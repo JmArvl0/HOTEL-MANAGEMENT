@@ -5,6 +5,7 @@ import { useId, useState, useRef, type ComponentProps, type ReactNode } from "re
 import { ArrowUpRight, History, NotebookTabs, BedDouble, Bell, CalendarCheck, CarTaxiFront, ChevronDown, Ellipsis, Plus, RefreshCw, ClipboardCheck, DoorClosed, Eye, FileText, Users, Wallet, CheckCircle2 } from "lucide-react";
 import { deskMoney, folioAmount } from "@/components/front-desk/desk-finance";
 import { RoomsBookedTogether, payableRooms } from "@/components/front-desk/rooms-booked-together";
+import { BookingRefunds } from "@/components/refunds/reservation-refund";
 import { FolioLedger } from "@/components/front-desk/folio-ledger";
 import { requestLabel } from "@/lib/request-options";
 import { parseFrozenRates } from "@/lib/rate-plans";
@@ -81,7 +82,7 @@ export function ReservationDetailModal({ inline, guestQueue, billingOnly, onView
   const primaryCollection = canManage && activeTab === "payments" && canCollect;
   const closeTools = () => { setToolsOpen(false); toolsToggle.current?.focus(); };
   const tabs = ["overview", "payments", "requests", "history"] as const;
-  const hasTools = Boolean((canManage && (active || requestApproval)) || (viewGuestProfile && reservation.guest_id) || (canManage && (confirmed || inHouse)) || (canCollect && !primaryCollection) || (canRecoverTurnover && reservation.status === "checked_out" && (!detail.turnover || detail.turnover.status === "cancelled")) || (canAdjust && detail.invoice) || (canIssueDocument && detail.invoice) || (canFinancial && checkoutFolio));
+  const hasTools = Boolean((oversight && active) || (canManage && (active || requestApproval)) || (viewGuestProfile && reservation.guest_id) || (canManage && (confirmed || inHouse)) || (canCollect && !primaryCollection) || (canRecoverTurnover && reservation.status === "checked_out" && (!detail.turnover || detail.turnover.status === "cancelled")) || (canAdjust && detail.invoice) || (canIssueDocument && detail.invoice) || (canFinancial && checkoutFolio));
   const reference = label(reservation.confirmation_number || reservation.id);
   const stayStatus = ({ checked_in: "In-house", checked_out: "Checked out", no_show: "No-show" } as Record<string, string>)[String(reservation.status)] || label(reservation.status);
   const roomNumber = reservation.room_number ?? detail.room?.number;
@@ -133,6 +134,7 @@ export function ReservationDetailModal({ inline, guestQueue, billingOnly, onView
       </dl>
       {pending && <p role="status">Payment pending. Check Payments before collecting again.</p>}
     </div>
+    <BookingRefunds refunds={detail.refunds} />
     <FolioLedger key={reservation.id} detail={detail}
       documentActions={(issueDocument || downloadFolio) && <div className="desk-doc-actions">{issueDocument}{downloadFolio}</div>}
       onReceipt={canIssueDocument ? paymentId => generateDocument({ documentType: "receipt", paymentId }) : undefined}
@@ -203,7 +205,8 @@ export function ReservationDetailModal({ inline, guestQueue, billingOnly, onView
         </section>
         <section aria-label="Stay"><strong>Stay</strong>
           {canManage && requestApproval && <button type="button" className="btn btn-soft" onClick={() => requestApproval(reservation)}>Request an exception</button>}
-          {canManage && active && <button type="button" className="btn btn-soft danger-action" onClick={() => closeReservation("cancelled")}>{detail.group ? "Cancel this room" : "Cancel reservation"}</button>}
+          {oversight && !canManage && active && <button type="button" className="btn btn-soft" onClick={() => detail.group && cancelGroup ? cancelGroup() : closeReservation("cancelled")}>Cancellation preview</button>}
+          {canManage && active && <button type="button" className="btn btn-soft danger-action" onClick={() => detail.group && reservation.status === "pending" && cancelGroup ? cancelGroup() : closeReservation("cancelled")}>{detail.group ? reservation.status === "pending" ? "Cancel rooms" : "Cancel this room" : "Cancel reservation"}</button>}
           {canManage && confirmed && <button type="button" className="btn btn-soft" onClick={async () => { setRoomConflict(undefined); setRoomConflict(await assignRoom(reservation)); }}>{reservation.room_number ? "Reassign room" : "Pre-assign room"}</button>}
           {canManage && inHouse && <button type="button" className="btn btn-soft" onClick={async () => { const conflict = await changeRoom(reservation); if (conflict !== null) setRoomConflict(conflict); }}>{roomConflict ? "Refresh eligible rooms" : "Change room"}</button>}
           {canManage && confirmed && <button type="button" className="btn btn-soft" onClick={() => stayTime(reservation, "early_check_in")}>Early check-in</button>}

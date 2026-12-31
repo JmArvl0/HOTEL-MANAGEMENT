@@ -7,7 +7,7 @@ export type Drawer = {
 };
 export type LooseCash = { id: string; guest: string; booking: string; reference: string; at: string; amount: number; refund: boolean; note: string; version: number };
 export type RefundStage = "back" | "unsent" | "sent" | "accepted" | "paid";
-export type RefundTrack = { id: string; guest: string; booking: string; amount: number; stage: RefundStage; at: string; reason: string; exception: boolean; reference: string; note: string; recent: boolean };
+export type RefundTrack = { timeZone?: string; id: string; guest: string; booking: string; amount: number; stage: RefundStage; at: string; requestedAt?: string; sentAt?: string; updatedAt?: string; reason: string; exception: boolean; reference: string; note: string; recent: boolean };
 export type CashReview = { assigned: boolean; drawers: Drawer[]; loose: LooseCash[]; refunds: RefundTrack[] };
 
 type Money = number | string | null;
@@ -63,7 +63,9 @@ export function buildCashReview(source: CashReviewSource, today: string, zone: s
   const refunds = source.refunds.filter(request => request.status !== "cancelled" && cents(request.eligible_amount) > 0).map((request): RefundTrack => {
     const handoff = sent.get(request.id), stage = stageOf(request, handoff);
     const at = stage === "paid" ? request.processed_at ?? handoff?.decided_at ?? request.created_at : stage === "back" || stage === "accepted" ? handoff?.decided_at ?? request.created_at : handoff?.resent_at ?? handoff?.created_at ?? request.created_at;
-    return { id: request.id, ...guest(request.reservation_id), amount: pesos(cents(request.eligible_amount)), stage, at, reason: request.reason ?? "", exception: Boolean(request.exception_approval_id),
+    const sentAt = handoff?.resent_at ?? handoff?.created_at;
+    const updatedAt = stage === "paid" ? request.processed_at ?? handoff?.decided_at : stage === "sent" ? sentAt : handoff?.decided_at;
+    return { timeZone: zone, id: request.id, ...guest(request.reservation_id), amount: pesos(cents(request.eligible_amount)), stage, at, requestedAt: request.created_at, sentAt, updatedAt: updatedAt ?? undefined, reason: request.reason ?? "", exception: Boolean(request.exception_approval_id),
       reference: handoff?.finance_reference ?? request.reference ?? "", note: handoff?.decision_note ?? "", recent: ago(at) <= RECENT_DAYS };
   });
   const loose = source.loose.map((payment): LooseCash => {

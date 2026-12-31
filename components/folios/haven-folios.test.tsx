@@ -48,40 +48,45 @@ it("lists the nights already posted without adding them to the total", async () 
 it("removes a charge, shows the new balance first and reports the saved one", async () => {
   show();
   const dialog = await correct();
-  fireEvent.click(dialog.getByRole("radio", { name: /Remove a charge/ }));
-  fireEvent.click(dialog.getByRole("radio", { name: /Laundry/ }));
-  expect(dialog.getByText("₱3,500 due")).toBeTruthy();
-  fireEvent.click(dialog.getByRole("button", { name: "Save correction" }));
+  fireEvent.click(dialog.getByRole("button", { name: "Reverse charge" }));
+  fireEvent.click(dialog.getByRole("button", { name: /Laundry.*remaining/ }));
+  fireEvent.click(dialog.getByRole("button", { name: /Laundry/ }));
+  expect(dialog.getByText("₱3,500.00")).toBeTruthy();
+  fireEvent.click(dialog.getByRole("button", { name: "Review correction" }));
   expect(await dialog.findByText("Write a short reason first.")).toBeTruthy();
   expect(posts).toHaveLength(0);
   fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "Posted twice" } });
+  fireEvent.click(dialog.getByRole("button", { name: "Review correction" }));
+  expect(posts).toHaveLength(0);
   fireEvent.click(dialog.getByRole("button", { name: "Save correction" }));
   expect(await screen.findByText("Correction saved. Balance now: ₱3,500 due.")).toBeTruthy();
   expect(posts[0]).toMatchObject({ url: "/api/accounting/charges/c-1/reverse", body: { amount: 480, reason: "Posted twice" } });
-  expect(dialog.getByText("Laundry removed")).toBeTruthy();
+  expect(dialog.getByText("Laundry reversal")).toBeTruthy();
 });
 it("stops a correction above the Manager's limit before it is sent", async () => {
   show();
   const dialog = await correct();
-  fireEvent.click(dialog.getByRole("radio", { name: /Give a credit/ }));
+  fireEvent.click(dialog.getByRole("button", { name: "Give credit" }));
   fireEvent.change(dialog.getByLabelText("Amount"), { target: { value: "6,000" } });
   expect(dialog.getByText("This is above your ₱5,000 limit. The Owner must make it.")).toBeTruthy();
   fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "Water leak" } });
-  fireEvent.click(dialog.getByRole("button", { name: "Save correction" }));
+  fireEvent.click(dialog.getByRole("button", { name: "Review correction" }));
   expect(posts).toHaveLength(0);
 });
 it("keeps the entries after a failed save and retries with the same key", async () => {
   refuse = { error: "Unable to record this adjustment." };
   show();
   const dialog = await correct();
-  fireEvent.click(dialog.getByRole("radio", { name: /Give a credit/ }));
+  fireEvent.click(dialog.getByRole("button", { name: "Give credit" }));
   fireEvent.change(dialog.getByLabelText("Amount"), { target: { value: "500" } });
   fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "Water leak" } });
+  fireEvent.click(dialog.getByRole("button", { name: "Review correction" }));
   fireEvent.click(dialog.getByRole("button", { name: "Save correction" }));
   await dialog.findByRole("alert");
   fireEvent.click(dialog.getByRole("button", { name: "Save correction" }));
   await waitFor(() => expect(posts).toHaveLength(2));
   expect(posts[0].body.idempotencyKey).toBe(posts[1].body.idempotencyKey);
+  fireEvent.click(dialog.getByRole("button", { name: "Back" }));
   expect((dialog.getByLabelText("Reason") as HTMLTextAreaElement).value).toBe("Water leak");
 });
 it.each([true, false])("refreshes a failed correction inside the dialog and rechecks assignment (%s)", async assigned => {
@@ -90,9 +95,11 @@ it.each([true, false])("refreshes a failed correction inside the dialog and rech
   const latest = { ...desk!, assigned };
   refuse = { error: "Unable to record this adjustment." };
   desk = null;
-  fireEvent.click(dialog.getByRole("radio", { name: /Remove a charge/ }));
-  fireEvent.click(dialog.getByRole("radio", { name: /Laundry/ }));
+  fireEvent.click(dialog.getByRole("button", { name: "Reverse charge" }));
+  fireEvent.click(dialog.getByRole("button", { name: /Laundry.*remaining/ }));
+  fireEvent.click(dialog.getByRole("button", { name: /Laundry/ }));
   fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "Posted twice" } });
+  fireEvent.click(dialog.getByRole("button", { name: "Review correction" }));
   const save = () => dialog.getByRole("button", { name: "Save correction" }) as HTMLButtonElement;
   fireEvent.click(save());
   const refresh = await dialog.findByRole("button", { name: "Refresh folio" });
@@ -102,8 +109,8 @@ it.each([true, false])("refreshes a failed correction inside the dialog and rech
   fireEvent.click(refresh);
   await waitFor(() => expect(dialog.queryByRole("button", { name: "Refresh folio" })).toBeNull());
   expect(posts).toHaveLength(1);
-  expect(dialog.getByDisplayValue("Posted twice")).toBeTruthy();
-  expect(dialog.getByDisplayValue("480")).toBeTruthy();
+  expect(dialog.getByText("Posted twice")).toBeTruthy();
+  expect(dialog.getByText("−₱480.00")).toBeTruthy();
   expect(save().disabled).toBe(!assigned);
   fireEvent.click(save());
   if (!assigned) {
@@ -167,4 +174,38 @@ it("keeps the chosen guest and refreshes amounts after a linked stay changes", a
   const detail = within(screen.getByRole("region", { name: "Selected folio" }));
   expect(await detail.findByText("₱630.00")).toBeTruthy();
   expect(detail.getByRole("heading", { name: "Aisha Karim" })).toBeTruthy();
+});
+
+it("links a partial reversal to the original and caps the next correction at the remainder", async () => {
+  desk!.folios[0] = { ...base, total: 13860, due: 3860, charges: [{ ...base.charges[0], removed: 120 }],
+    fixes: [{ id: "fix-1", kind: "reversal", amount: -120, reason: "One towel returned unwashed", at: "2026-12-20T00:00:00Z", chargeId: "c-1" }] };
+  show();
+  const dialog = await correct();
+  expect(dialog.getByDisplayValue("360")).toBeTruthy();
+  fireEvent.change(dialog.getByLabelText("Amount"), { target: { value: "360.01" } });
+  expect(dialog.getByRole("alert").textContent).toContain("₱360");
+  fireEvent.click(dialog.getByRole("button", { name: "History" }));
+  expect(dialog.getByText("One towel returned unwashed")).toBeTruthy();
+  fireEvent.click(dialog.getByText("Original charge"));
+  expect(dialog.getByText("Remaining").parentElement!.textContent).toContain("₱360.00");
+  fireEvent.click(dialog.getByRole("button", { name: "Back" }));
+  expect(dialog.getByDisplayValue("360.01")).toBeTruthy();
+  expect(posts).toHaveLength(0);
+});
+
+it("preserves a downward adjustment as a distinct transaction and requires review", async () => {
+  show();
+  const dialog = await correct();
+  fireEvent.click(dialog.getByRole("button", { name: "Adjust amount" }));
+  fireEvent.change(dialog.getByLabelText("Adjustment"), { target: { value: "reduce" } });
+  fireEvent.change(dialog.getByLabelText("Amount"), { target: { value: "3,990.50" } });
+  expect(dialog.getByText("Guest credit")).toBeTruthy();
+  expect(dialog.getByText("₱10.50")).toBeTruthy();
+  fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "Correct original rate" } });
+  fireEvent.click(dialog.getByRole("button", { name: "Review correction" }));
+  expect(posts).toHaveLength(0);
+  fireEvent.click(dialog.getByRole("button", { name: "Save correction" }));
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0]).toMatchObject({ url: "/api/accounting/adjustments",
+    body: { reservationId: "R-1", transactionType: "adjustment", direction: "credit", amount: 3990.5 } });
 });

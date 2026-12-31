@@ -3,6 +3,9 @@
 import { useId, useState, type ReactNode } from "react";
 import { BedDouble, ChevronDown, FileText, History, PackageOpen, ReceiptText, RotateCcw, Rows3, Scale, Shirt, Utensils, Wallet } from "lucide-react";
 import { SlidingRail } from "@/components/ui/sliding-rail";
+import { Modal } from "@/components/ui/Modal";
+import { CorrectionJournal } from "@/components/folios/correction-journal";
+import { fromCentavos, toCentavos } from "@/lib/format";
 import { RoomNights } from "@/components/folios/room-nights";
 import type { RoomNight } from "@/lib/room-nights";
 import { bookedPromo } from "@/lib/promo-codes";
@@ -36,6 +39,23 @@ type Entry = {
 
 const describe = (value: unknown) => String(value || "").replaceAll("_", " ").replace(/^./, first => first.toUpperCase());
 const when = (entry: Entry) => Date.parse(entry.time) || 0;
+
+function StaffJournal({ detail, initial }: { detail: Entries; initial: string }) {
+  const reversed = new Map<string, number>();
+  const fixes = detail.adjustments.flatMap(item => {
+    const amount = folioAmount(item.amount);
+    if (amount === null) return [];
+    const chargeId = item.source_charge_id ? String(item.source_charge_id) : null;
+    if (item.transaction_type === "reversal" && chargeId) reversed.set(chargeId, (reversed.get(chargeId) ?? 0) + toCentavos(amount));
+    return [{ id: item.id, chargeId, amount: item.direction === "credit" ? -amount : amount,
+      at: String(item.created_at || ""), reason: String(item.reason || ""), kind: String(item.transaction_type || "adjustment") }];
+  });
+  const charges = detail.charges.flatMap(item => {
+    const amount = folioAmount(item.amount);
+    return amount === null ? [] : [{ id: item.id, name: String(item.description || "Charge"), amount, removed: fromCentavos(reversed.get(item.id) ?? 0) }];
+  });
+  return <CorrectionJournal folio={{ fixes, charges }} initial={initial} />;
+}
 
 // Requests, attempts and reversed charges are activity, not additional financial postings.
 // Only the server's invoice determines the balance.
@@ -105,6 +125,7 @@ export function FolioLedger({ detail, onReceipt, onReverse, documentActions }: {
 }) {
   const [filter, setFilter] = useState("");
   const [paymentId, setPaymentId] = useState<string>();
+  const [correction, setCorrection] = useState<string>();
   const selected = detail.payments.find(payment => payment.id === paymentId);
   const [tab, setTab] = useState<typeof tabs[number][0]>("Entries");
   const id = useId();
@@ -165,6 +186,7 @@ export function FolioLedger({ detail, onReceipt, onReverse, documentActions }: {
             <div className="desk-entry-detail">
               <span>{[kind, note, record.id].filter(Boolean).join(" · ")}</span>
               {kind === "Payment" && <button type="button" className="btn btn-soft" onClick={() => setPaymentId(record.id)}>Payment details</button>}
+              {kind === "Adjustment" && <button type="button" className="btn btn-soft" onClick={() => setCorrection(record.id)}>Correction details</button>}
               {receipt && <button type="button" className="btn btn-soft" onClick={() => receipt(String(record.id))}>View receipt</button>}
               {kind === "Charge" && record.status !== "reversed" && onReverse &&
                 <button type="button" className="btn btn-soft" onClick={() => onReverse(record)}>Reverse</button>}
@@ -174,6 +196,8 @@ export function FolioLedger({ detail, onReceipt, onReverse, documentActions }: {
         {original && <OriginalStay stay={original} nights={detail.roomNights ?? []} />}
       </div>
       {selected && <PaymentDetailsDialog item={selected} stay={detail.reservation} onClose={() => setPaymentId(undefined)} />}
+      {correction && <Modal isOpen size="xl" title="Correction journal" description={String(detail.reservation?.guest_name || "Guest")}
+        onClose={() => setCorrection(undefined)}><StaffJournal detail={detail} initial={correction} /></Modal>}
     </section>
   );
 }

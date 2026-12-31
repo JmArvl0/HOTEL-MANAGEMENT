@@ -2,6 +2,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, BedDouble, CheckCircle2, ChevronRight, Info, ReceiptText, Scale, Undo2, Wallet } from "lucide-react";
 import { BookingReference } from "@/components/booking/booking-reference";
+import { ReservationRefund, requestLabel } from "@/components/refunds/reservation-refund";
+import { GuestCorrections } from "./guest-corrections";
 import { GuestActivity, WalletDialog } from "./guest-wallet";
 import { ReceiptAction } from "./receipt-action";
 import type { WalletStay } from "./payments-folio-panel";
@@ -62,9 +64,9 @@ function balanceSummary(record: FinancialRecord) {
     };
   }
   if (state === "refund") {
-    const refund = record.refunds[0];
+    const refund = record.refunds.find(row => row.status === "pending" || row.status === "failed") ?? record.refunds[0];
     return {
-      label: refund.status === "processed" ? "Refund issued" : "Refund · " + friendlyStatus(refund.status),
+      label: requestLabel(refund.status),
       amount: refund.eligible_amount, detail: refund.reason,
     };
   }
@@ -98,15 +100,9 @@ function Totals({ record, showBalance }: { record: FinancialRecord; showBalance:
 
 function Refunds({ record, timezone }: { record: FinancialRecord; timezone: string }) {
   return record.refunds.map(refund => (
-    <section className="wallet-refund" key={refund.id}>
-      <h3><Undo2 size={17} aria-hidden="true" />Refund · {friendlyStatus(refund.status)}</h3>
-      <dl className="wallet-totals">
-        <div><dt>Reason</dt><dd>{refund.reason}</dd></div>
-        <div><dt>Eligible amount</dt><dd>{formatPeso(refund.eligible_amount)}</dd></div>
-        <div><dt>{refund.processed_at ? "Processed" : "Requested"}</dt><dd>{formatHotelDateTime(refund.processed_at ?? refund.created_at, timezone)}</dd></div>
-        <div><dt>Reference</dt><dd>{refund.reference || "Pending"}</dd></div>
-      </dl>
-    </section>
+    <ReservationRefund key={refund.id} amount={refund.eligible_amount} status={refund.status}
+      requestedAt={refund.created_at} processedAt={refund.processed_at} reason={refund.reason}
+      reference={refund.reference} timeZone={timezone} />
   ));
 }
 
@@ -188,7 +184,12 @@ function Activity({ record, emailAvailable, timezone, latest }: {
       icon: Scale, reversed: false, payment: null,
     })),
   ].sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
-  return <GuestActivity entries={entries.map(entry => {
+  return <GuestActivity journal={record.adjustments.length > 0 && <GuestCorrections
+    charges={record.charges.map(item => ({ id: item.id, amount: Number(item.amount), description: item.description }))}
+    adjustments={record.adjustments.map(item => ({
+      id: item.id, amount: Number(item.amount), direction: item.direction, reason: item.reason ?? "",
+      createdAt: item.created_at, transactionType: item.transaction_type, sourceChargeId: item.source_charge_id,
+    }))} />} entries={entries.map(entry => {
     const { key, title, subtitle, date, amount, status, icon: Icon, reversed } = entry;
     const { payment } = entry;
     const time = formatHotelDateTime(date, timezone);

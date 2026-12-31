@@ -123,3 +123,15 @@ it("pauses review until the failed read recovers", async () => {
   expect(await dialog().findByRole("button", { name: "Finish review" })).toBeTruthy();
   expect(sent).toHaveLength(0);
 });
+
+it.each([true, false])("keeps both refund layouts read-only for Manager (assigned %s)", async assigned => {
+  desk = { ...desk!, assigned };
+  show();
+  fireEvent.click(await screen.findByRole("tab", { name: "Refunds" }));
+  expect(screen.getByRole("button", { name: "Settlement" }).getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(screen.getByRole("button", { name: "Ledger" }));
+  fireEvent.click(screen.getByRole("button", { name: /Paolo Rivera/ }));
+  expect(dialog().getByText("Wrong account name")).toBeTruthy();
+  expect(dialog().queryByRole("textbox")).toBeNull();
+  expect(dialog().queryByRole("button", { name: /resend|outcome/i })).toBeNull();
+});

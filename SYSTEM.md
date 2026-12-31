@@ -41,6 +41,20 @@ in the DB role type and in historical rows, but cannot be assigned; an existing 
 lands on `/role-retired` ("contact the Owner"). Older paragraphs below that describe Accounting
 duties are history and are superseded by this note and the §6 capability map.
 
+**Reservation closure, refunds and folio corrections (2026-12-31).**
+Guests review their own eligible cancellations. Front Desk handles staff cancellations and
+no-shows. Manager and Owner can review cancellation estimates. A read-only
+`GET /api/staff/reservations/[id]/cancellation-preview` uses the folio access gate,
+checks group membership and reads payments, transport charges, reversals and invoices
+in batches. The server calculates the cutoff using the booking policy. The existing
+write procedures remain authoritative for eligibility and settlement.
+Haven Money and Cash Review show refund handoffs and prior attempts. Only the Owner
+records Finance outcomes. Guest status uses the guest's own refund record.
+`GET /api/staff/reservations/[id]?view=correction` reads one folio for Manager or
+Owner, including current correction authority and the Manager limit. The shared
+correction dialog uses the existing idempotent posting routes and a receipt.
+The journal shows recorded changes and linked charges without reconstructing past balances.
+
 **Hotel subsystem scope (2026-11-23, local):** Front Desk opens billing from
 the selected reservation and uses `/api/front-desk/cash-drawer` for the open
 drawer, the latest shared closed drawer, and its 25 most recent own drawers.

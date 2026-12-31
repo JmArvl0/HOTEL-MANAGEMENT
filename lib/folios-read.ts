@@ -5,8 +5,12 @@ import { ROOM_NIGHT_FIELDS } from "@/lib/room-nights";
 import type { supabase } from "@/lib/supabase";
 
 /** Every folio with its stay, charges and corrections, plus what this Manager may correct. Read only. */
-export async function loadFolioDesk(db: NonNullable<typeof supabase>, actorId: string): Promise<FolioDesk> {
-  const all = <T>(table: string, fields: string) => readAllRows<T>(() => db.from(table).select(fields).returns<T[]>());
+export async function loadFolioDesk(db: NonNullable<typeof supabase>, actorId: string, reservationId?: string): Promise<FolioDesk> {
+  const all = <T>(table: string, fields: string) => readAllRows<T>(() => {
+    const query = db.from(table).select(fields);
+    if (reservationId !== undefined) query.eq(table === "reservations" ? "id" : "reservation_id", reservationId);
+    return query.returns<T[]>();
+  });
   const [policy, invoices, stays, charges, adjustments, nights] = await Promise.all([
     db.from("hotel_operational_policies").select("hotel_timezone,day_close_primary_id,day_close_backup_id,manager_correction_limit").eq("key", "default").single(),
     all<FolioSource["invoices"][number]>("invoices", "id,reservation_id,guest_name,amount,paid,balance,credit_balance,status,settled:terminal_settlement->>kind"),

@@ -17,6 +17,8 @@ export interface CancellationPolicyWindows {
 }
 
 export interface CancellationPreview {
+  checkIn?: string;
+  policy?: CancellationPolicyWindows;
   eligibility: CancellationEligibility;
   eligibleAmount: number;
   depositPaid: number;
@@ -81,6 +83,8 @@ export function previewCancellationRefund(input: {
     `${rate}% refund ${input.policy.partialRefundDays}–${Math.max(input.policy.partialRefundDays, input.policy.fullRefundDays - 1)} days before · ` +
     `no refund within ${input.policy.partialRefundDays} days.`;
   return {
+    checkIn: input.checkIn,
+    policy: input.policy,
     eligibility,
     eligibleAmount,
     feeAmount: feeCentavos / 100,

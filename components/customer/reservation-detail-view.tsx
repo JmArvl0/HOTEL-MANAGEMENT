@@ -14,7 +14,7 @@ import "./reservation-detail.css";
 import {
   ArrowLeft, ArrowRight, BedDouble, BookOpenText, CarTaxiFront,
   CheckCircle2, ChevronDown, CircleAlert, ClipboardCheck, Clock3, CreditCard,
-  FileText, HelpCircle, Info, ReceiptText, RotateCcw,
+  FileText, HelpCircle, ReceiptText, RotateCcw,
 } from "lucide-react";
 import type { AppliedPromo } from "@/lib/promo-codes";
 import { formatHotelDateTime, formatPeso } from "@/lib/format";
@@ -24,7 +24,9 @@ import { ReservationActions } from "@/components/customer/reservation-actions";
 import { HotelPdfDownload } from "@/components/ui/hotel-pdf-download";
 import LoyaltyRedemptionSelector from "@/components/booking/loyalty-redemption-selector";
 import { Modal } from "@/components/ui/Modal";
-import { SideSlip } from "@/components/ui/modal-parts";
+import { CancellationTimeline } from "@/components/reservations/cancellation-desk";
+import { requestLabel, ReservationRefund } from "@/components/refunds/reservation-refund";
+import { GuestCorrections } from "./guest-corrections";
 import { ReservationRides } from "./reservation-rides";
 import type { CustomerTransportationRequest } from "@/lib/transportation-display";
 
@@ -73,6 +75,7 @@ export type ReservationDetailViewData = {
   policyText: string;
   policyItems?: PolicyItem[];
   cancellationPolicy?: {
+    daysBefore?: number | null;
     fullRefundDays: number;
     partialRefundDays: number;
     partialRefundPercent: number;
@@ -89,11 +92,11 @@ export type ReservationDetailViewData = {
     nightly: number;
     creditBalance?: number;
   };
-  adjustments?: { id: string; reason: string; direction: string; amount: number; createdAt: string }[];
+  adjustments?: { id: string; transactionType?: string; sourceChargeId?: string | null; reason: string; direction: string; amount: number; createdAt: string }[];
   charges: { id: string; description: string; category: string; amount: number; status: string; createdAt: string }[];
   roomNights: RoomNight[];
   payments: { id: string; amount: number; method: string; purpose: string; status: string; createdAt: string }[];
-  refunds: { id: string; reason: string; eligibleAmount: number; status: string; createdAt: string }[];
+  refunds: { id: string; reference?: string | null; processedAt?: string | null; reason: string; eligibleAmount: number; status: string; createdAt: string }[];
   changeRequests: BookingChange[];
   transportation: CustomerTransportationRequest[];
   currentOrUpcoming?: boolean;
@@ -104,13 +107,6 @@ const friendly = (value: string) =>
 const formatStayDate = (value: string) =>
   new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`));
 
-// Presentation mapping only — database refund statuses are never renamed.
-// Pending refunds are handed to Finance (finance_handoffs) for payout.
-const REFUND_STATUS_LABEL: Record<string, string> = {
-  pending: "Refund in process",
-  processed: "Completed",
-  failed: "Failed",
-};
 const openChangeStatus = (status: string) => ["pending", "approved"].includes(status);
 const terminal = (status: string) => ["cancelled", "no_show"].includes(status);
 
@@ -169,12 +165,6 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
     noShowCutoffTime: "11:59 PM",
     hotelTimezone: "Asia/Manila",
   };
-  const isNoShow = data.status === "no_show" || Boolean(
-    data.cancellationReason &&
-    (data.cancellationReason.toLowerCase().includes("no-show") ||
-     data.cancellationReason.toLowerCase().includes("no show"))
-  );
-
   const tabNodes = useRef<Partial<Record<TabKey, HTMLButtonElement>>>({});
   const onTabKeyDown = (event: React.KeyboardEvent, key: TabKey) => {
     const order = TABS.map((t) => t.key);
@@ -212,13 +202,10 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
   const openRequestRow = data.changeRequests.find((request) => openChangeStatus(request.status)) ?? null;
   const change = useChangeDetails(data.changeRequests);
   const changeHistory = data.changeRequests.filter(request => request !== openRequestRow);
-  // The active refund outcome for a cancelled stay: prefer an actionable
-  // request, otherwise the most recent row. Policy refunds are created
-  // automatically on cancellation — the UI offers tracking, never a new claim.
-  const activeRefund =
-    data.refunds.find((refund) => refund.status === "pending" || refund.status === "processed") ??
-    data.refunds[0] ??
-    null;
+  const activeRefund = data.refunds.find(refund => refund.status === "pending" || refund.status === "failed")
+    ?? data.refunds[0];
+  const fee = data.settlement?.fee;
+  const hasSettlement = fee != null;
 
   return (
     <div className="customer-reservation-detail booking-result manage-stay">
@@ -243,30 +230,29 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
       {openRequestRow && <ChangeNotice request={openRequestRow} show={() => change.select(openRequestRow.id)} />}
       {change.selected && <ChangeDetails request={change.selected} close={change.close}
         current={openChangeStatus(change.selected.status) ? { checkIn: data.checkIn, checkOut: data.checkOut, roomType: data.roomType } : undefined} />}
-      {(data.status === "cancelled" || (closed && activeRefund)) && (
+      {closed && (
         <section className="crd-refund-status" aria-label="Refund status">
           <h2>Refund details</h2>
           {activeRefund ? (
             <>
-              <p className="crd-change-state">{activeRefund.status === "processed" ? "Refund issued" : "Eligible refund"} {formatPeso(activeRefund.eligibleAmount)}</p>
-              <dl>
-                <div><dt>Status</dt><dd>{REFUND_STATUS_LABEL[activeRefund.status] ?? friendly(activeRefund.status)}</dd></div>
-              </dl>
-              <p>{activeRefund.status === "processed" ? "Finance has processed your refund." : activeRefund.status === "failed" ? "Contact Front Desk for help with this refund." : "Finance is processing your refund."}</p>
-              <Link className="customer-inline-action" href="/account/payments?stay=cancelled&pay=refund"><ReceiptText size={15} />View refund status</Link>
+              <ReservationRefund amount={activeRefund.eligibleAmount} status={activeRefund.status}
+                requestedAt={activeRefund.createdAt} processedAt={activeRefund.processedAt}
+                reference={activeRefund.reference} timeZone={cancellationPolicy.hotelTimezone} />
+              <Link className="customer-inline-action" href={"/account/payments?q=" + encodeURIComponent(data.confirmationNumber)}>
+                <ReceiptText size={15} />View refund status
+              </Link>
             </>
           ) : (
             <>
-              <p className="crd-change-state">No refund due</p>
-              <p>This cancellation is not eligible for a refund under the policy that applies to this reservation.</p>
+              <p className="crd-change-state">{hasSettlement ? "No refund due" : "No refund recorded"}</p>
               <button
                 type="button"
                 className="customer-inline-action crd-refund-more-btn"
                 onClick={() => setRefundInfoOpen(true)}
-                aria-label="See more details about why no refund is due"
+                aria-label="Review refund policy"
               >
                 <HelpCircle size={15} aria-hidden="true" />
-                <span>See more</span>
+                <span>Review policy</span>
               </button>
             </>
           )}
@@ -416,13 +402,7 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
             ))}
           </ActivityGroup>
           <ActivityGroup title="Credits & adjustments" icon={ReceiptText} count={data.adjustments?.length ?? 0}>
-            {(data.adjustments ?? []).map((adjustment) => (
-              <div key={adjustment.id} className="crd-activity-row">
-                <TimelineDot tone="refund" />
-                <div><b>{adjustment.reason}</b><small>{formatHotelDateTime(adjustment.createdAt)}</small></div>
-                <span>{adjustment.direction === "credit" ? "−" : "+"}{formatPeso(adjustment.amount)}</span>
-              </div>
-            ))}
+            <GuestCorrections charges={data.charges} adjustments={data.adjustments ?? []} />
           </ActivityGroup>
           <ActivityGroup title="Transactions" icon={ReceiptText} count={data.payments.length}>
             {data.payments.map((payment) => (
@@ -437,7 +417,7 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
             {data.refunds.map((refund) => (
               <div key={refund.id} className="crd-activity-row">
                 <TimelineDot tone="refund" />
-                <div><b>{refund.reason}</b><small>{REFUND_STATUS_LABEL[refund.status] ?? friendly(refund.status)} · {formatHotelDateTime(refund.createdAt)}</small></div>
+                <div><b>{refund.reason}</b><small>{requestLabel(refund.status)} · {formatHotelDateTime(refund.createdAt)}</small></div>
                 <span>{formatPeso(refund.eligibleAmount)}</span>
               </div>
             ))}
@@ -490,102 +470,29 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
         isOpen={refundInfoOpen}
         onClose={() => setRefundInfoOpen(false)}
         className="stay-refund-dialog"
-        title="Refund Policy & Eligibility"
-        description={`Reservation ${data.confirmationNumber} · ${data.roomType}`}
-        size="md"
-        aside={<>
-          <h3>Reservation financial breakdown</h3>
-          <SideSlip title={data.confirmationNumber} sub={data.roomType} lines={[
-            { label: "Original stay total", value: formatPeso(money.stayTotal) },
-            { label: "Original payments", value: collected == null ? "Unavailable" : formatPeso(collected) },
-            { label: "Balance outstanding", value: balanceText },
-          ]} total={["Eligible refund due", formatPeso(0)]} />
-        </>}
-        portal={true}
-        footer={
-          <div className="prompt-actions">
-            <button
-              type="button"
-              className="btn btn-soft"
-              onClick={() => setRefundInfoOpen(false)}
-            >
-              Close
-            </button>
-            <Link
-              href="/account/help"
-              className="btn btn-accent"
-              onClick={() => setRefundInfoOpen(false)}
-            >
-              Help &amp; Support
-            </Link>
-          </div>
-        }
+        title="Refund policy"
+        description={data.confirmationNumber + " · " + data.roomType}
+        size="md" portal
+        footer={<div className="prompt-actions">
+          <button type="button" className="btn btn-soft" onClick={() => setRefundInfoOpen(false)}>Close</button>
+          <Link href="/account/help" className="btn btn-accent">Help &amp; Support</Link>
+        </div>}
       >
-        <div className="crd-refund-modal">
-          {collected == null ? (
-            <p>Payment history is unavailable. Contact the front desk to review this cancellation.</p>
-          ) : collected === 0 ? (
-            <div className="crd-refund-reason-card info">
-              <span className="crd-refund-reason-icon" aria-hidden="true">
-                <Info size={18} />
-              </span>
-              <div className="crd-refund-reason-text">
-                <h3>No payments or deposits collected</h3>
-                <p>
-                  No reservation deposit or stay payment was collected or verified before cancellation.
-                </p>
-              </div>
-            </div>
-          ) : isNoShow ? (
-            <div className="crd-refund-reason-card warning">
-              <span className="crd-refund-reason-icon" aria-hidden="true">
-                <Info size={18} />
-              </span>
-              <div className="crd-refund-reason-text">
-                <h3>No-show forfeiture</h3>
-                <p>
-                  Your stay was marked as a no-show after {cancellationPolicy.noShowCutoffTime}. The deposit is non-refundable.
-                </p>
-              </div>
-            </div>
-          ) : (
-            <div className="crd-refund-reason-card warning">
-              <span className="crd-refund-reason-icon" aria-hidden="true">
-                <Info size={18} />
-              </span>
-              <div className="crd-refund-reason-text">
-                <h3>Non-refundable notice window</h3>
-                <p>
-                  Your booking policy keeps the deposit for cancellations less than {cancellationPolicy.partialRefundDays} days before arrival.
-                </p>
-              </div>
-            </div>
-          )}
-
-          <div className="crd-refund-policy-section">
-            <h4>Booking cancellation policy rules</h4>
-            <div className="crd-refund-tiers-mini">
-              <div className="crd-refund-tier-chip">
-                <b>100% Refund</b>
-                <small>&ge; {cancellationPolicy.fullRefundDays} days before arrival</small>
-              </div>
-              <div className="crd-refund-tier-chip">
-                <b>{cancellationPolicy.partialRefundPercent}% Refund</b>
-                <small>&ge; {cancellationPolicy.partialRefundDays} days before arrival</small>
-              </div>
-              <div className={`crd-refund-tier-chip ${!isNoShow && collected != null && collected > 0 ? "active-outcome" : ""}`}>
-                <b>Non-Refundable</b>
-                <small>&lt; {cancellationPolicy.partialRefundDays} days before arrival</small>
-              </div>
-            </div>
-            <p className="crd-refund-policy-footnote">
-              Arrival day cutoff: past {cancellationPolicy.noShowCutoffTime} on arrival forfeits the deposit.
-            </p>
-          </div>
-
-          <div className="crd-refund-help-note">
-            For a medical emergency or travel disruption, request a review through Help &amp; Support or Guest Concierge.
-          </div>
+        <div className="stay-policy-outcome">
+          <dl>
+            <div><dt>Original payments</dt><dd>{collected == null ? "Unavailable" : formatPeso(collected)}</dd></div>
+            {hasSettlement && <div><dt>{data.status === "no_show" ? "No-show" : "Cancellation"} fee</dt>
+              <dd>{formatPeso(fee)}</dd></div>}
+            <div><dt>Final balance</dt><dd>{balanceText}</dd></div>
+          </dl>
+          <p>{!hasSettlement ? "There is no recorded settlement. Ask Front Desk to review this booking."
+            : collected === 0 ? "No verified payment was collected."
+            : data.status === "no_show" ? "The hotel retains the deposit after the " + cancellationPolicy.noShowCutoffTime + " no-show cutoff."
+            : "No refundable credit remained after the cancellation fee and other charges."}</p>
+          <CancellationTimeline checkIn={data.checkIn} historical daysBefore={cancellationPolicy.daysBefore ?? null}
+            policy={{ fullRefundDays: cancellationPolicy.fullRefundDays, partialRefundDays: cancellationPolicy.partialRefundDays,
+              partialRefundBasisPoints: Math.round(cancellationPolicy.partialRefundPercent * 100), hotelTimezone: cancellationPolicy.hotelTimezone }} />
+          <p>For a medical emergency or travel disruption, ask Help &amp; Support to review your booking.</p>
         </div>
       </Modal>
     </div>

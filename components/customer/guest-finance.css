@@ -106,11 +106,9 @@
 }
 .customer-shell .wallet-entry .wallet-receipt { color: var(--cp-info); font-size: 13.5px; gap: 5px; }
 .wallet-detail { display: grid; grid-template-columns: minmax(0,1fr); gap: 18px; }
-.wallet-detail > .wallet-totals + .wallet-totals, .wallet-refund + .wallet-refund {
+.wallet-detail > .wallet-totals + .wallet-totals {
   padding-top: 16px; border-top: 1px solid var(--cp-line);
 }
-.wallet-refund + .wallet-refund { margin-top: 14px; }
-.wallet-refund h3 { display: flex; align-items: center; gap: 8px; font: 630 16px/1.4 var(--font-sans); margin: 0 0 12px; }
 .wallet-detail p { margin: 0; color: var(--cp-muted); }
 
 .wallet-picker { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; }

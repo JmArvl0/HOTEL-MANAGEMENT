@@ -1,5 +1,13 @@
 # AI Session Handoff
 
+## Cancellation, refunds and folio corrections (2026-12-31)
+
+[[2026-12-31 - Haven Resolutions]] on `codex/haven-resolutions` from f0acb705.
+Desk, Settlement and Compare include Rooms, Timeline, Tracker, Ledger, Receipt
+and Journal. Full suite passed before two final regressions were added. Final
+focused tests, typecheck, lint, build and offline Edge passed. Review artifacts
+removed. Local changes only. No deployment or live writes.
+
 ## Guest flags, room assignment and stay changes (2026-12-31)
 
 [[2026-12-31 - Guest Flags Rooms and Stay Changes]] on

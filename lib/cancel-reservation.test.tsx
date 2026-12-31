@@ -286,16 +286,16 @@ describe("cancelled detail refund section", () => {
       />,
     );
     expect(screen.getByLabelText("Refund status")).toBeTruthy();
-    expect(screen.getByText(/Eligible refund/)).toBeTruthy();
+    expect(within(screen.getByLabelText("Refund status")).getByText("₱3,480")).toBeTruthy();
     expect(screen.getByText("Refund in process")).toBeTruthy();
     const link = screen.getByRole("link", { name: /View refund status/ });
-    expect(link.getAttribute("href")).toBe("/account/payments?stay=cancelled&pay=refund");
+    expect(link.getAttribute("href")).toBe("/account/payments?q=HVN-001");
   });
 
   it("explains the no-refund outcome without inventing a request", () => {
     render(<ReservationDetailView data={base} />);
-    expect(screen.getByText("No refund due")).toBeTruthy();
-    expect(screen.getByText(/not eligible for a refund under the policy/)).toBeTruthy();
+    expect(screen.getByText("No refund recorded")).toBeTruthy();
+    expect(screen.queryByText("No refund due")).toBeNull();
     expect(screen.queryByRole("link", { name: /View refund status/ })).toBeNull();
   });
 
@@ -308,46 +308,33 @@ describe("cancelled detail refund section", () => {
         }}
       />,
     );
-    expect(screen.getByText("Completed")).toBeTruthy();
+    expect(screen.getByText("Refund issued")).toBeTruthy();
+    expect(screen.getByText("Paid").closest("li")?.getAttribute("aria-current")).toBe("step");
   });
 
-  it("opens the refund explanation modal when clicking 'See more' on a no-refund reservation", () => {
-    render(<ReservationDetailView data={base} />);
-    const seeMoreBtn = screen.getByRole("button", { name: /see more/i });
-    expect(seeMoreBtn).toBeTruthy();
-
-    // Modal is initially closed
-    expect(screen.queryByRole("dialog")).toBeNull();
-
-    // Click "See more"
-    fireEvent.click(seeMoreBtn);
-
-    // Modal opens
-    const dialog = screen.getByRole("dialog");
-    expect(dialog).toBeTruthy();
-    expect(screen.getByText("Refund Policy & Eligibility")).toBeTruthy();
-    expect(screen.getByText("Non-refundable notice window")).toBeTruthy();
-    expect(screen.getByText("Reservation financial breakdown")).toBeTruthy();
-    expect(screen.getByText("Booking cancellation policy rules")).toBeTruthy();
-
-    // Click Close
-    const closeBtn = screen.getByRole("button", { name: "Close" });
-    fireEvent.click(closeBtn);
+  it("shows the frozen cancellation window, including the actual applied tier, without issuing a claim", () => {
+    render(<ReservationDetailView data={{
+      ...base, settlement: { fee: 3480, collected: 3480, balance: 0 },
+      cancellationPolicy: { fullRefundDays: 12, partialRefundDays: 5, partialRefundPercent: 60,
+        hotelTimezone: "Asia/Manila", noShowCutoffTime: "11:59 PM", daysBefore: 2 },
+    }} />);
+    expect(screen.getByText("No refund due")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Review refund policy" }));
+    const detail = within(screen.getByRole("dialog", { name: "Refund policy" }));
+    expect(detail.getByText("Original payments")).toBeTruthy();
+    expect(detail.getByText("Cancellation fee")).toBeTruthy();
+    expect(detail.getByRole("button", { name: /No deposit refund.*Applied/ }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(detail.getByRole("button", { name: /60% back/ }));
+    expect(detail.getByText(/40% of the settled deposit/)).toBeTruthy();
+    fireEvent.click(detail.getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("explains zero payments collected when deposit paid is 0", () => {
-    render(
-      <ReservationDetailView
-        data={{
-          ...base,
-          money: { ...base.money, paid: 0 },
-        }}
-      />,
-    );
-    fireEvent.click(screen.getByRole("button", { name: /see more/i }));
-    expect(screen.getByText("No payments or deposits collected")).toBeTruthy();
-    expect(screen.getByText(/No reservation deposit or stay payment was collected/)).toBeTruthy();
+  it("distinguishes no settled payments from a missing settlement", () => {
+    render(<ReservationDetailView data={{ ...base, settlement: { collected: 0, fee: 0, balance: 0 } }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Review refund policy" }));
+    expect(screen.getByText("No verified payment was collected.")).toBeTruthy();
+    expect(screen.queryByText("Applied")).toBeNull();
   });
 });
 

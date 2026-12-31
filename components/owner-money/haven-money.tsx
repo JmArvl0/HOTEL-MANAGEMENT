@@ -1,12 +1,13 @@
 "use client";
 
 import { useState, type ComponentProps } from "react";
-import { ChartNoAxesCombined, Files, RefreshCw, SlidersHorizontal } from "lucide-react";
+import { ChartNoAxesCombined, Files, Wallet, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { SlidingRail } from "@/components/ui/sliding-rail";
 import { ReviewDialog } from "@/components/cash-review/review-dialog";
 import { correctionSummary, FolioDialog, stayText } from "@/components/folios/folio-dialog";
 import { hotelRequest, useHotelResource } from "@/components/manager/hotel-operations-client";
 import { DayDialog, FeeDialog, FinanceDialog, LimitDialog, OnlineDialog, StatementDialog, type Send } from "@/components/owner-money/money-dialogs";
+import { OwnerRefunds } from "@/components/refunds/refund-desk";
 import { MoneyCommand } from "./money-command";
 import { MoneyRecords } from "@/components/owner-money/money-records";
 import { MoneyRules } from "@/components/owner-money/money-rules";
@@ -25,7 +26,7 @@ import "@/components/folios/haven-folios.css";
 import "@/components/cash-review/haven-cash-review.css";
 import "./haven-money.css";
 
-const TABS = [["Now", ChartNoAxesCombined], ["Records", Files], ["Rules", SlidersHorizontal]] as const;
+const TABS = [["Now", ChartNoAxesCombined], ["Records", Files], ["Rules", SlidersHorizontal], ["Refunds", Wallet]] as const;
 export type Opened = { kind: "record"; row: FinanceRecord; from?: MoneyDay } | { kind: "online"; row: OnlineCheck } | { kind: "drawer"; row: Drawer } | { kind: "bill"; row: Folio } | { kind: "day"; row: MoneyDay } | { kind: "fee"; row?: HotelFee } | { kind: "limit" } | { kind: "check" };
 
 /** Haven Money: who has each open amount, what every record says and the Owner's money rules. */
@@ -78,7 +79,7 @@ export default function HavenMoney({ startAtRules = false, startFeeCode }: { sta
   return <section className="si-workspace gv hs hr hf hc hm" aria-label="Haven Money">{head}
     <div className="hs-panel" id="hm-panel" role="tabpanel" aria-labelledby={`hm-tab-${view}`}>
       {error && <div className="si-box hs-cleared" role="alert"><p><strong>The latest update did not load.</strong> These are the records from {new Date(money.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" })}. You can read them, but changes are off until HAVEN checks again.</p><button className="si-button" disabled={loading} onClick={() => void refresh()}><RefreshCw size={15} aria-hidden />Check again</button></div>}
-      {view === 0 ? <MoneyCommand money={money} live={live} onOpen={open} bills={() => { setView(1); document.getElementById("hm-tab-1")?.focus(); }} /> : view === 1 ? <MoneyRecords money={money} live={live} onOpen={open} saveBill={saveBill} retryRead={retryRead} /> : <MoneyRules money={money} live={live} onOpen={open} />}
+      {view === 0 ? <MoneyCommand money={money} live={live} onOpen={open} bills={() => { setView(1); document.getElementById("hm-tab-1")?.focus(); }} /> : view === 1 ? <MoneyRecords money={money} live={live} onOpen={open} saveBill={saveBill} retryRead={retryRead} /> : view === 3 ? <OwnerRefunds money={money} edit={live ? row => open({ kind: "record", row }) : undefined} /> : <MoneyRules money={money} live={live} onOpen={open} />}
     </div>
     {item?.kind === "record" && <FinanceDialog key={item.row.id} record={latest(money.records, item.row)} live={can} send={send} onClose={close} back={item.from && { name: "Back to the day", go: () => open({ kind: "day", row: item.from! }) }} />}
     {item?.kind === "online" && <OnlineDialog key={item.row.id} item={item.row} waiting={money.online.some(other => other.id === item.row.id)} live={can} send={send} onClose={close} />}

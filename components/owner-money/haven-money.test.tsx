@@ -129,21 +129,22 @@ it("compares only consecutive closed dates and keeps missing values distinct fro
 
 it("saves Finance's payment with its reference", async () => {
   await open(); press("Record Finance's answer");
-  press("Save answer"); expect(screen.getByRole("alert").textContent).toBe("Choose what Finance said."); expect(sent).toHaveLength(0);
-  fireEvent.click(screen.getByRole("radio", { name: /Paid it/ }));
-  press("Save as paid"); expect(screen.getByRole("alert").textContent).toBe("Enter Finance's payment reference.");
-  type("Finance's payment reference", " FIN-20431 "); press("Save as paid");
+  press("Review"); expect(screen.getByRole("alert").textContent).toBe("Choose what Finance said."); expect(sent).toHaveLength(0);
+  fireEvent.click(screen.getByRole("radio", { name: /Paid/ }));
+  press("Review"); expect(screen.getByRole("alert").textContent).toBe("Enter Finance's payment reference.");
+  type("Finance's payment reference", " FIN-20431 "); press("Review"); expect(sent).toHaveLength(0); press("Record as paid");
   expect(await screen.findByText("Finance's answer is saved.")).toBeTruthy();
   expect(sent[0]).toMatchObject({ url: "/api/owner/finance-handoffs/H-1/outcome", method: "POST", body: { status: "paid", reference: "FIN-20431", idempotencyKey: expect.stringMatching(/^[0-9a-f-]{36}$/) } });
   expect(sent[0].body).not.toHaveProperty("note");
 });
 it("keeps the entries and the same key when a save fails, even if the refresh fails too", async () => {
   await open(); press("Record Finance's answer");
-  fireEvent.click(screen.getByRole("radio", { name: /Sent it back/ })); type("Finance's reason", "Wrong account name");
-  saveFails = readFails = true; press("Save as returned"); await screen.findByRole("button", { name: "Save as returned" });
+  fireEvent.click(screen.getByRole("radio", { name: /Returned/ })); type("Finance's reason", "Wrong account name");
+  saveFails = readFails = true; press("Review"); press("Record return"); await screen.findByRole("button", { name: "Record return" });
   await waitFor(() => expect(within(screen.getByRole("dialog")).getByRole("alert")).toBeTruthy());
+  press("Back");
   expect((screen.getByLabelText("Finance's reason") as HTMLTextAreaElement).value).toBe("Wrong account name");
-  saveFails = readFails = false; press("Save as returned"); await screen.findByText("Finance's answer is saved.");
+  saveFails = readFails = false; press("Review"); press("Record return"); await screen.findByText("Finance's answer is saved.");
   expect(sent[1].body).toEqual(sent[0].body);
 });
 it("sends a returned refund to Finance again with what was fixed", async () => {
@@ -151,9 +152,9 @@ it("sends a returned refund to Finance again with what was fixed", async () => {
   const dialog = within(screen.getByRole("dialog"));
   expect(dialog.getByText("The account name does not match.")).toBeTruthy();
   expect(dialog.queryByRole("radio")).toBeNull();
-  press("Send to Finance again"); expect(dialog.getByRole("alert").textContent).toBe("Write what was fixed."); expect(sent).toHaveLength(0);
+  press("Review"); expect(dialog.getByRole("alert").textContent).toBe("Write what was fixed."); expect(sent).toHaveLength(0);
   type("What was fixed?", " Corrected the account name "); money = { ...full, records: [refund, { ...back, state: "sent" }] };
-  press("Send to Finance again"); expect(await screen.findByText("The refund is with Finance again.")).toBeTruthy();
+  press("Review"); expect(sent).toHaveLength(0); press("Resend to Finance"); expect(await screen.findByText("The refund is with Finance again.")).toBeTruthy();
   expect(sent).toEqual([{ url: "/api/owner/finance-handoffs/H-2/resend", method: "POST", body: { note: "Corrected the account name", idempotencyKey: expect.stringMatching(/^[0-9a-f-]{36}$/) } }]);
 });
 it("shows a figure that was not saved differently from zero and offers no file for it", async () => {
@@ -234,5 +235,35 @@ it("keeps guest bills readable without correction controls after a failed refres
   expect(screen.queryByText("Correct folio")).toBeNull();
   press("Open folio");
   expect(within(screen.getByRole("dialog")).queryByText(/Correct this folio/)).toBeNull();
+  expect(sent).toHaveLength(0);
+});
+
+it("switches from Settlement to Ledger, follows an accepted refund and never repeats acceptance", async () => {
+  money = { ...full, records: [back, { ...refund, state: "accepted", booking: "HV-1234" }] };
+  await open();
+  fireEvent.click(screen.getByRole("tab", { name: "Refunds" }));
+  expect(screen.getByRole("button", { name: "Settlement" }).getAttribute("aria-pressed")).toBe("true");
+  press("Ledger");
+  expect(screen.getAllByText("₱10,900.00").length).toBeGreaterThan(0);
+  press(/Tomas Vega/);
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getByRole("list", { name: "Refund progress" }).querySelector("[aria-current]")?.textContent).toMatch(/Accepted/);
+  expect(dialog.getByText(/Payment is still pending/)).toBeTruthy();
+  fireEvent.click(dialog.getByRole("button", { name: "Record outcome" }));
+  expect(screen.queryByRole("radio", { name: /Accepted/ })).toBeNull();
+  expect(screen.getByRole("radio", { name: /Paid/ })).toBeTruthy();
+  expect(sent).toHaveLength(0);
+});
+it("keeps paid records readable and searchable without payment actions or assumed Finance acceptance", async () => {
+  money = { ...full, records: [back, { ...refund, state: "paid", reference: "FIN-9481" }] };
+  await open();
+  fireEvent.click(screen.getByRole("tab", { name: "Refunds" }));
+  type("Find a refund", "9481");
+  fireEvent.click(await screen.findByRole("button", { name: "Payout record" }));
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getByText("FIN-9481")).toBeTruthy();
+  expect(dialog.queryByText("Accepted")).toBeNull();
+  expect(dialog.queryByRole("radio")).toBeNull();
+  expect(dialog.getByRole("button", { name: "Print record" })).toBeTruthy();
   expect(sent).toHaveLength(0);
 });
