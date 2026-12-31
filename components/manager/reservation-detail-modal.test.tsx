@@ -153,3 +153,13 @@ describe("Reservation Desk", () => {
     expect(tools.queryByRole("button", { name: /assign room|cancel reservation|mark no-show|collect payment/i })).toBeNull();
   });
 });
+
+it("offers a read-only cancellation preview to oversight without granting cashier actions", async () => {
+  const props = stay(false);
+  render(<ReservationDetailModal {...props} canFinancial={false} oversight />);
+  fireEvent.click(screen.getByRole("button", { name: "Reservation tools" }));
+  const tools = within(await screen.findByRole("dialog", { name: "Reservation tools" }));
+  expect(tools.queryByRole("button", { name: /Mark no-show|Cancel reservation/ })).toBeNull();
+  fireEvent.click(tools.getByRole("button", { name: "Cancellation preview" }));
+  expect(props.closeReservation).toHaveBeenCalledWith("cancelled");
+});

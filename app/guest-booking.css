@@ -510,144 +510,6 @@
   color: #64748b;
 }
 
-/* 3. Cancellation Refund Tiers */
-.crd-policy-tiers {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 10px;
-}
-
-.crd-policy-tier {
-  padding: 12px 14px;
-  border-radius: 8px;
-  border: 1px solid transparent;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.crd-policy-tier.positive {
-  background: rgba(16, 185, 129, 0.08);
-  border-color: rgba(16, 185, 129, 0.25);
-}
-
-.theme-light .crd-policy-tier.positive {
-  background: #f0fdf4;
-  border-color: #bbf7d0;
-}
-
-.crd-policy-tier.warning {
-  background: rgba(245, 158, 11, 0.08);
-  border-color: rgba(245, 158, 11, 0.25);
-}
-
-.theme-light .crd-policy-tier.warning {
-  background: #fffbeb;
-  border-color: #fde68a;
-}
-
-.crd-policy-tier.critical {
-  background: rgba(239, 68, 68, 0.08);
-  border-color: rgba(239, 68, 68, 0.25);
-}
-
-.theme-light .crd-policy-tier.critical {
-  background: #fef2f2;
-  border-color: #fecaca;
-}
-
-.crd-tier-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.crd-tier-badge {
-  font-size: 11.5px;
-  font-weight: 800;
-  padding: 2px 7px;
-  border-radius: 6px;
-}
-
-.crd-policy-tier.positive .crd-tier-badge {
-  background: rgba(16, 185, 129, 0.2);
-  color: #34d399;
-}
-
-.theme-light .crd-policy-tier.positive .crd-tier-badge {
-  background: #dcfce7;
-  color: #15803d;
-}
-
-.crd-policy-tier.warning .crd-tier-badge {
-  background: rgba(245, 158, 11, 0.2);
-  color: #fbbf24;
-}
-
-.theme-light .crd-policy-tier.warning .crd-tier-badge {
-  background: #fef3c7;
-  color: #b45309;
-}
-
-.crd-policy-tier.critical .crd-tier-badge {
-  background: rgba(239, 68, 68, 0.2);
-  color: #f87171;
-}
-
-.theme-light .crd-policy-tier.critical .crd-tier-badge {
-  background: #fee2e2;
-  color: #b91c1c;
-}
-
-.crd-tier-timeline {
-  font-size: 11px;
-  font-weight: 650;
-  color: var(--cp-muted, #93a0b4);
-}
-
-.theme-light .crd-tier-timeline {
-  color: #64748b;
-}
-
-.crd-tier-desc {
-  margin: 0;
-  font-size: 11.5px;
-  line-height: 1.45;
-  color: var(--cp-text, #e8edf4);
-}
-
-.theme-light .crd-tier-desc {
-  color: #334155;
-}
-
-.crd-policy-tier-footer {
-  grid-column: 1 / -1;
-  padding: 10px 14px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--cp-line, rgba(255, 255, 255, 0.08));
-  font-size: 12px;
-  color: var(--cp-text, #e8edf4);
-}
-
-.theme-light .crd-policy-tier-footer {
-  background: #f1f5f9;
-  border-color: #e2e8f0;
-  color: #334155;
-}
-
-.crd-tier-alert-label {
-  font-weight: 800;
-  color: #f87171;
-  margin-right: 4px;
-}
-
-.theme-light .crd-tier-alert-label {
-  color: #dc2626;
-}
-
 /* 4. House Rules Grid */
 .crd-policy-rules-grid {
   display: grid;
@@ -878,41 +740,12 @@
 .crd-change-state{margin:6px 0 0;font-size:14px;font-weight:800;color:var(--cp-text,var(--ink))}
 /* Cancelled-stay refund outcome */
 .crd-refund-status{margin-top:12px;padding:14px 16px;border:1px solid var(--cp-line);border-radius:12px;background:var(--cp-panel-2,#f3f3f3);max-width:52ch}
-.crd-refund-status dl{margin:10px 0 0;display:grid;gap:8px}
-.crd-refund-status dl>div{display:grid;grid-template-columns:86px 1fr;gap:10px;font-size:12px}
-.crd-refund-status dt{color:var(--cp-muted,var(--muted));font-weight:700}
-.crd-refund-status dd{margin:0;color:var(--cp-text,var(--ink));line-height:1.55}
 .crd-refund-status>p{margin:8px 0 0;font-size:12px;line-height:1.6;color:var(--cp-text,var(--ink))}
 .crd-refund-status .customer-inline-action{margin-top:10px}
-button.customer-inline-action{background:none;border:0;padding:0;font-family:inherit;cursor:pointer;text-align:left;color:var(--cp-green);font-size:11px;font-weight:700;display:inline-flex;align-items:center;gap:6px}
+button.customer-inline-action{background:none;border:0;padding:0;min-height:36px;font-family:inherit;cursor:pointer;text-align:left;color:var(--cp-green);font-size:14px;font-weight:700;display:inline-flex;align-items:center;gap:6px}
 button.customer-inline-action:hover{text-decoration:underline;opacity:.9}
 button.customer-inline-action:focus-visible{outline:2px solid var(--cp-green);outline-offset:2px;border-radius:4px}
 .crd-refund-more-btn{margin-top:10px}
-.crd-refund-modal{display:grid;gap:16px}
-.crd-refund-reason-card{padding:14px 16px;border-radius:12px;display:flex;gap:12px;align-items:flex-start}
-.crd-refund-reason-card.info{background:rgba(59,130,246,.06);border:1px solid rgba(59,130,246,.2)}
-.crd-refund-reason-card.warning{background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.25)}
-.crd-refund-reason-icon{flex:none;width:30px;height:30px;border-radius:8px;display:grid;place-items:center}
-.crd-refund-reason-card.info .crd-refund-reason-icon{background:rgba(59,130,246,.12);color:#3b82f6}
-.crd-refund-reason-card.warning .crd-refund-reason-icon{background:rgba(245,158,11,.15);color:#d97706}
-.theme-dark .crd-refund-reason-card.warning .crd-refund-reason-icon{color:#fbbf24}
-.crd-refund-reason-text h3{margin:0 0 4px;font-size:12px;font-weight:700;color:var(--cp-text,#111827)}
-.crd-refund-reason-text p{margin:0;font-size:12px;line-height:1.55;color:var(--cp-muted,#5b6472)}
-.theme-dark .crd-refund-reason-text p{color:var(--cp-text,#e8edf4)}
-.crd-refund-policy-section{border:1px solid var(--cp-line,#d1d5db);border-radius:12px;padding:14px 16px;background:var(--cp-panel,#fff)}
-.crd-refund-policy-section h4{margin:0 0 10px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--cp-text,#111827)}
-.crd-refund-tiers-mini{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.crd-refund-tier-chip{padding:9px 11px;border-radius:8px;border:1px solid var(--cp-line,#d1d5db);background:var(--cp-panel-2,#f9fafb);display:flex;flex-direction:column;gap:3px;font-size:11px}
-.crd-refund-tier-chip.active-outcome{border-color:#fca5a5;background:#fef2f2}
-.theme-dark .crd-refund-tier-chip.active-outcome{border-color:rgba(239,68,68,.4);background:rgba(239,68,68,.1)}
-.crd-refund-tier-chip b{font-size:11px;color:var(--cp-text,#111827)}
-.crd-refund-tier-chip small{color:var(--cp-muted,#5b6472);line-height:1.35;font-size:10px}
-.crd-refund-policy-footnote{margin:10px 0 0;font-size:11px;color:var(--cp-muted,#5b6472);line-height:1.5}
-.crd-refund-help-note{font-size:11px;color:var(--cp-muted,#5b6472);line-height:1.55;padding:10px 12px;border-radius:8px;background:var(--cp-panel-2,#f9fafb);border:1px dashed var(--cp-line,#d1d5db)}
-.crd-refund-help-note strong{color:var(--cp-text,#111827)}
-@media(max-width:540px){.crd-refund-tiers-mini{grid-template-columns:1fr}}
-.cancel-dialog-footer{display:grid;gap:10px;width:100%;min-width:0}
-.cancel-dialog-footer>.prompt-actions{margin-top:0}
 /* Centered transient toasts on customer surfaces (shared ToastStack) */
 .customer-shell .toast-stack{position:fixed;top:76px;left:50%;transform:translateX(-50%);z-index:900;display:flex;flex-direction:column;gap:8px;width:min(520px,calc(100vw - 32px));pointer-events:none}
 .customer-shell .toast-stack .toast-card{pointer-events:auto;display:flex;align-items:flex-start;gap:10px;padding:12px 12px 12px 14px;background:var(--cp-panel,#fff);border:1px solid var(--cp-line);border-radius:12px;box-shadow:0 12px 32px rgba(8,75,85,.18)}
@@ -1000,14 +833,6 @@ p.guest-account-card{margin:20px 0}
 /* Easier to read inside a dialog: DESIGN.md section 6. */
 .haven-modal-portal .modal-content :is(
   .cgr-submit-success p,
-  .crd-refund-help-note,
-  .request-options-list .request-option,
-  .crd-refund-policy-footnote,
-  .crd-refund-policy-section h4,
-  .crd-refund-reason-text h3,
-  .crd-refund-reason-text p,
-  .crd-refund-tier-chip b,
-  .crd-refund-tier-chip small,
   .customer-request-form label,
   .customer-request-options legend,
   .request-options-list .request-option

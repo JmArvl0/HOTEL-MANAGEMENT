@@ -4,7 +4,7 @@
 // count. The dashboard filters rows before they reach this view
 // (filterStaffItems, lib/staff-search.test.ts); this view must render exactly
 // what it is given and report its count honestly.
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ResourceView } from "./manager-dashboard-client";
 import { filterStaffItems } from "@/lib/staff-search";
@@ -32,7 +32,7 @@ const all = [
   invoice({ id: "inv-3", guest_name: "Marco Reyes" }),
 ];
 
-function renderBilling(items: RecordItem[], search: string, resource: "invoices" | "reservations" = "invoices", viewReservation = noop, requestApproval = noop) {
+function renderBilling(items: RecordItem[], search: string, resource: "invoices" | "reservations" | "refunds" = "invoices", viewReservation = noop, requestApproval = noop) {
   render(
     <ResourceView
       resource={resource}
@@ -45,8 +45,6 @@ function renderBilling(items: RecordItem[], search: string, resource: "invoices"
       viewReservation={viewReservation}
       viewRoom={noop}
       viewGuest={noop}
-      processRefund={noop}
-      failRefund={noop}
       requestApproval={requestApproval}
       coordinateHousekeeping={noop}
       housekeepingAction={noop}
@@ -54,7 +52,6 @@ function renderBilling(items: RecordItem[], search: string, resource: "invoices"
       openWalkIn={noop}
       canHousekeep={false}
       canCheckIn={false}
-      canProcessRefund={false}
       canCoordinate={false}
       canRequestApproval={resource === "reservations"}
       manageRooms={null}
@@ -92,4 +89,11 @@ describe("Billing search narrows records and count", () => {
     renderBilling(all, "Sheniel");
     expect(screen.getByRole("searchbox")).toHaveProperty("value", "Sheniel");
   });
+});
+
+it("shows the refund basis and leaves payouts to Finance", () => {
+  renderBilling([{ id: "r1", eligible_amount: 80, status: "failed", finance_handoff_status: "rejected" } as RecordItem], "", "refunds");
+  expect(within(screen.getByRole("table")).getByText("Within policy")).toBeTruthy();
+  expect(screen.getByText("Returned by Finance")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Retry refund|Process refund|Record failure/ })).toBeNull();
 });

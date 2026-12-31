@@ -5,7 +5,7 @@ import { CheckCircle2, CirclePause, Download, RefreshCw } from "lucide-react";
 import { FeeArt } from "@/components/manager/fee-art";
 import { dateOf, possessive } from "@/components/cash-review/review-dialog";
 import { day as dayText, peso } from "@/components/folios/folio-dialog";
-import { Choice, Figure, FinanceSteps, MoneyDialog, NoteField, PesoField, plural, recordAbout, recordName, TextField, useTask, weekday } from "@/components/owner-money/money-parts";
+import { Choice, Figure, FinanceSteps, MoneyDialog, NoteField, PesoField, recordAbout, recordName, TextField, useTask, weekday } from "@/components/owner-money/money-parts";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { ModalRows, SideSlip } from "@/components/ui/modal-parts";
 import { hotelRequest } from "@/components/manager/hotel-operations-client";
@@ -14,6 +14,7 @@ import type { FinanceExportFormat } from "@/lib/finance-export";
 import { readAmount } from "@/lib/folios";
 import type { HotelFee, OperatingDayCoverage } from "@/lib/hotel-operations";
 import { answersFor, canResend, FINANCE_STATE, STATEMENT_METHODS, type FinanceAnswer, type FinanceRecord, type MoneyDay, type OnlineCheck, type OwnerMoney } from "@/lib/owner-money";
+import { RefundOutcome } from "@/components/refunds/refund-outcome";
 import { saveBlob } from "@/lib/receipt-image";
 
 export type Send = <T>(url: string, body: object, method?: string) => Promise<T>;
@@ -23,51 +24,29 @@ type Back = { name: string; go: () => void };
 const OFF = <p className="hs-note">Changes are off until HAVEN loads the latest records.</p>;
 const amountOrZero = (text: string) => /^0+(\.0{1,2})?$/.test(text.trim()) ? 0 : readAmount(text);
 
-/** Writes down what Finance said. HAVEN never sends money and never contacts Finance. */
-export function FinanceDialog({ record, live, back, send, onClose }: Base & { record: FinanceRecord; live: boolean; back?: Back }) {
-  // Kept from when the dialog opened, so the result stays on screen after the record changes.
-  const [resending] = useState(canResend(record));
+export function FinanceDialog(props: Base & { record: FinanceRecord; live: boolean; back?: Back }) {
+  return props.record.kind === "refund" ? <RefundOutcome {...props} /> : <FinanceReview {...props} />;
+}
+
+function FinanceReview({ record, live, back, send, onClose }: Base & { record: FinanceRecord; live: boolean; back?: Back }) {
   const [answer, setAnswer] = useState<FinanceAnswer>();
-  const [reference, setReference] = useState("");
   const [note, setNote] = useState("");
-  const refund = record.kind === "refund", choices = answersFor(record);
-  const body = { status: answer, ...(answer === "paid" && { reference: reference.trim() }), ...(answer === "rejected" && { note: note.trim() }) };
-  const task = useTask(!answer ? { field: "hm-answer", text: "Choose what Finance said." } : answer === "paid" && reference.trim().length < 2 ? { field: "hm-reference", text: "Enter Finance's payment reference." }
+  const choices = answersFor(record);
+  const body = { status: answer, ...(answer === "rejected" && { note: note.trim() }) };
+  const task = useTask(!answer ? { field: "hm-answer", text: "Choose what Finance said." }
     : answer === "rejected" && note.trim().length < 3 && { field: "hm-reason", text: "Enter Finance's reason." }, async idempotencyKey => {
     await send(`/api/owner/finance-handoffs/${record.id}/outcome`, { ...body, idempotencyKey });
     return "Finance's answer is saved.";
   }, body);
-  const options = ([["accepted", "Accepted it", refund ? "Finance will pay this" : "The amount is fine"], ["paid", "Paid it", "You have the reference"], ["rejected", "Sent it back", "Finance gave a reason"]] as [FinanceAnswer, string, string][]).filter(([key]) => choices.includes(key));
-  const effect = answer && { accepted: refund ? "Nothing changes on the guest's bill yet." : "HAVEN marks this as accepted.", paid: "HAVEN adds the refund to the guest's bill. It does not send money.",
-    rejected: refund ? "The refund comes back to you. Fix the problem, then send it to Finance again." : "This closes the record for good." }[answer];
-  const line = record.state === "back" ? refund ? "Fix the problem, then send it again." : "Finance closed this record." : record.state === "paid" ? record.reference ? `Finance reference ${record.reference}` : "No reference was saved." : refund ? `Sent ${dateOf(record.sentAt)}, ${record.wait ? `${plural(record.wait, "day")} ago` : "today"}` : recordAbout(record);
-
-  if (resending) return <ResendDialog record={record} live={live} back={back} send={send} onClose={onClose} />;
-  return <MoneyDialog title={recordName(record)} about={refund ? record.about : `Business day ${dayText(record.day)}`} task={task} action={answer ? { accepted: "Save as accepted", paid: "Save as paid", rejected: "Save as returned" }[answer] : "Save answer"} back={back} onClose={onClose}
-    aside={<Hero label={FINANCE_STATE[record.state]} value={`${record.amount < 0 ? "-" : ""}${peso(record.amount)}`}><FinanceSteps record={record} /><p>{line}</p>{effect && !task.saved && <p className="modal-aside-quote" role="status"><strong>After you save</strong><br />{effect}</p>}</Hero>}
+  const options: [FinanceAnswer, string, string][] = [["accepted", "Accepted it", "The amount is fine"], ["rejected", "Sent it back", "Finance gave a reason"]];
+  const effect = answer === "accepted" ? "HAVEN marks this as accepted." : "This closes the record for good.";
+  return <MoneyDialog title={recordName(record)} about={`Business day ${dayText(record.day)}`} task={task} action={answer === "accepted" ? "Save as accepted" : answer === "rejected" ? "Save as returned" : "Save answer"} back={back} onClose={onClose}
+    aside={<Hero label={FINANCE_STATE[record.state]} value={`${record.amount < 0 ? "-" : ""}${peso(record.amount)}`}><FinanceSteps record={record} /><p>{record.state === "back" ? "Finance closed this record." : recordAbout(record)}</p>{answer && !task.saved && <p className="modal-aside-quote" role="status"><strong>After you save</strong><br />{effect}</p>}</Hero>}
     form={live && choices.length > 0 && <>
       <Choice id="hm-answer" label="What did Finance say?" options={options} value={answer} onChange={setAnswer} task={task} />
-      {answer === "paid" && <TextField id="hm-reference" label="Finance's payment reference" value={reference} onChange={setReference} task={task} hint="Example: FIN-20431" />}
       {answer === "rejected" && <NoteField id="hm-reason" label="Finance's reason" value={note} onChange={setNote} task={task} hint="Example: the account name does not match" />}</>}>
     {record.state === "back" && record.note && <div className="hs-note hc-said"><span>Finance wrote</span><p>{record.note}</p></div>}
-    {record.resent && <div className="hs-note hc-said"><span>Sent again {record.resent.count === 1 ? "once" : `${record.resent.count} times`}. What was fixed</span><p>{record.resent.note}</p></div>}
     {!live && choices.length > 0 && !task.saved && OFF}
-  </MoneyDialog>;
-}
-
-/** Sends a returned refund to Finance again. It stays one record, so it is still paid once. */
-function ResendDialog({ record, live, back, send, onClose }: Base & { record: FinanceRecord; live: boolean; back?: Back }) {
-  const [fixed, setFixed] = useState(""), note = fixed.trim();
-  const task = useTask(note.length < 3 && { field: "hm-fixed", text: "Write what was fixed." }, async idempotencyKey => {
-    await send(`/api/owner/finance-handoffs/${record.id}/resend`, { note, idempotencyKey });
-    return "The refund is with Finance again.";
-  }, note);
-  return <MoneyDialog title={recordName(record)} about={record.about} task={task} action="Send to Finance again" back={back} onClose={onClose}
-    aside={<Hero label={FINANCE_STATE[record.state]} value={peso(record.amount)}><FinanceSteps record={record} /><p>HAVEN puts the same refund back on Finance&apos;s list, so it is still paid once.</p></Hero>}
-    form={live && <><NoteField id="hm-fixed" label="What was fixed?" value={fixed} onChange={setFixed} task={task} hint="Example: corrected the account name with the guest" />
-      <p className="hs-note">Your note stays in HAVEN, so give Finance the corrected details yourself.</p></>}>
-    {record.note && <div className="hs-note hc-said"><span>Finance wrote</span><p>{record.note}</p></div>}
-    {!live && OFF}
   </MoneyDialog>;
 }
 

@@ -52,3 +52,38 @@ it.each(["housekeeping", "guest", "accounting", "admin", "maintenance"])("reject
   expect((await read()).status).toBe(403);
   expect(db.from).not.toHaveBeenCalled();
 });
+
+const correctionRead = () => GET(new Request("https://haven.test/api/staff/reservations/stay-1?view=correction"), { params: Promise.resolve({ id: stay.id }) });
+
+it.each(["front_desk", "guest", "admin", "housekeeping", "maintenance", "accounting"])("keeps the correction snapshot out of %s", async role => {
+  db.session.mockResolvedValue({ user: { role, id: "primary" } });
+  expect((await correctionRead()).status).toBe(403);
+  expect(db.from).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["manager", "backup", true, 3700.5], ["manager", "other", false, 3700.5], ["owner", "owner", true, null],
+] as const)("reads just one folio and its actual limit for %s (%s)", async (role, id, canAdjust, limit) => {
+  db.session.mockResolvedValue({ user: { role, id } });
+  const filters = new Map<string, string>();
+  db.from.mockImplementation((table: string) => {
+    const query = {
+      select: () => query,
+      eq: (field: string, value: string) => { filters.set(table, field + "=" + value); return query; },
+      single: async () => ({ data: { ...policy, manager_correction_limit: "3700.50" } }),
+      order: () => query, returns: () => query,
+      range: async (start: number) => ({ data: !start && table === "invoices" ?
+        [{ id: "F", reservation_id: stay.id, amount: 2500, balance: 2200, paid: 300 }] : [] }),
+    };
+    return query;
+  });
+  const result = await correctionRead();
+  expect(result.status).toBe(200);
+  const { data } = await result.json();
+  expect(data).toMatchObject({ canAdjust, limit, folio: { id: "F", due: 2200, paid: 300 } });
+  expect(JSON.stringify(data)).not.toContain("day_close_");
+  expect(filters.get("reservations")).toBe("id=stay-1");
+  for (const name of ["invoices", "folio_charges", "financial_adjustments", "room_charge_postings"]) {
+    expect(filters.get(name)).toBe("reservation_id=stay-1");
+  }
+});

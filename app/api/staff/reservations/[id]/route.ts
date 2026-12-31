@@ -1,4 +1,5 @@
 import { GROUP_PAYMENT_PENDING_MESSAGE } from "@/lib/error-messages";
+import { loadFolioDesk } from "@/lib/folios-read";
 import { publicJson } from "@/lib/server-errors";
 import { validationBody } from "@/lib/errors";
 import { closureReasonGiven, closureReasonText } from "@/lib/reservation-closure";
@@ -16,13 +17,21 @@ async function assignedToDayClose(actorId: string) {
   }
 }
 
-export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(authOptions);
   if (!session || session.user.disabled || session.user.otpPending) return publicJson({ error: "Please sign in to continue." }, { status: 401 });
   const { role, id: actorId } = session.user;
   if (!canViewReservationFinancials(role)) return publicJson({ error: "You don't have permission to perform this action. Ask your system administrator if you need access." }, { status: 403 });
   try {
     const { id } = await params;
+    if (new URL(request.url).searchParams.get("view") === "correction") {
+      if (role !== "owner" && role !== "manager") return publicJson({ error: "Folio corrections belong to the day-close Manager or the Owner." }, { status: 403 });
+      if (!supabase) return publicJson({ error: "Unable to load reservation" }, { status: 503 });
+      const { folios, assigned, limit } = await loadFolioDesk(supabase, actorId, id);
+      const folio = folios.find(row => row.reservationId === id);
+      return folio ? publicJson({ data: { folio, canAdjust: role === "owner" || assigned, limit: role === "owner" ? null : limit } })
+        : publicJson({ error: "That reservation has no folio." }, { status: 404 });
+    }
     const [record, canAdjust] = await Promise.all([
       getStaffReservation(id, role),
       role === "manager" ? assignedToDayClose(actorId) : role === "owner",

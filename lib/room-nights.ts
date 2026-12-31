@@ -1,4 +1,9 @@
-import { calculateNights } from "@/lib/booking";
+import { isCalendarDate } from "@/lib/input-validation";
+
+export function calculateNights(checkIn: string, checkOut: string) {
+  if (!isCalendarDate(checkIn) || !isCalendarDate(checkOut)) return 0;
+  return Math.round((Date.parse(`${checkOut}T00:00:00Z`) - Date.parse(`${checkIn}T00:00:00Z`)) / 86_400_000);
+}
 
 /** One room charge posted by the night audit. It is part of the stay total, never on top of it. */
 export type RoomNight = { date: string; amount: number };

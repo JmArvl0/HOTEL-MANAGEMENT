@@ -14,7 +14,9 @@ vi.mock("next-auth", () => ({ getServerSession: state.auth }));
 vi.mock("@/lib/auth", () => ({ authOptions: {} }));
 vi.mock("@/lib/auth-request-budget", () => ({ authRequestBudget: async () => "allowed", requestAddress: () => "203.0.113.7" }));
 vi.mock("@/lib/notifications", () => ({ notifyWithOptionalEmail: state.notify }));
-vi.mock("@/lib/cancellation-preview-server", () => ({ loadCancellationPreview: state.preview }));
+vi.mock("@/lib/cancellation-preview-server", () => ({
+  loadCancellationPreviews: (_db: unknown, rooms: object[]) => Promise.all(rooms.map(room => state.preview(room))),
+}));
 vi.mock("@/lib/supabase", () => ({ supabase: {
   rpc: state.rpc,
   from: (table: string) => {

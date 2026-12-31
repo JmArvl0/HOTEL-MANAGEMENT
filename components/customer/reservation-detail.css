@@ -123,19 +123,13 @@
 }
 .manage-stay .crd-refund-status :is(p, dt, dd) { font-size: 14px; }
 .manage-stay .crd-refund-status h2 { margin: 0; font: 600 18px/1.35 var(--font-sans); }
-.stay-refund-dialog .crd-refund-tiers-mini { grid-template-columns: minmax(0,1fr); gap: 0; }
-.stay-refund-dialog .crd-refund-tier-chip {
-  flex-direction: row; align-items: baseline; flex-wrap: wrap; justify-content: space-between;
-  gap: 2px 12px; text-align: left; padding: 10px 0; border: none; border-radius: 0;
-  border-bottom: 1px solid var(--modal-line); background: transparent;
-}
-.stay-refund-dialog .crd-refund-tier-chip.active-outcome { background: transparent; border-color: var(--modal-line); }
-.stay-refund-dialog .crd-refund-tier-chip.active-outcome b { color: var(--cp-danger); }
-.stay-refund-dialog .crd-refund-modal :is(h3,h4,p,b,small,.crd-refund-help-note) {
-  font-size: 14px; line-height: 1.5; letter-spacing: normal; text-transform: none;
-}
-.stay-refund-dialog .crd-refund-modal h3 { font-size: 16px; }
-.stay-refund-dialog .crd-refund-help-note { background: none; padding: 0; border: 0; }
+.manage-stay .crd-refund-status > .stay-refund { margin-top: 14px; }
+.stay-policy-outcome { display: grid; gap: 16px; overflow-wrap: anywhere; }
+.stay-policy-outcome dl { margin: 0; padding: 15px; background: var(--cp-panel-2); border-radius: 12px; }
+.stay-policy-outcome dl > div { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.stay-policy-outcome dl > div + div { margin-top: 8px; }
+.stay-policy-outcome :is(p,dt,dd) { font-size: 14px; margin: 0; line-height: 1.55; }
+.stay-policy-outcome dd { font-weight: 620; font-variant-numeric: tabular-nums; }
 .manage-stay .crd-panel[hidden] { display: none; }
 .customer-shell .manage-stay .crd-panel {
   background: var(--cp-panel);
@@ -220,7 +214,7 @@
 .manage-stay .crd-policy-card summary:focus-visible { outline: 2px solid var(--cp-green); }
 .manage-stay .crd-policy-card details[open] summary svg { transform: rotate(180deg); }
 .manage-stay .crd-policy-body { padding: 0 0 18px; }
-.manage-stay .crd-policy-body :is(.crd-spec-desc, .crd-tier-desc, .crd-rule-info small, .crd-tier-timeline, .crd-metric-label, .crd-spec-label) { font-size: 13px; line-height: 1.5; letter-spacing: 0; text-transform: none; }
+.manage-stay .crd-policy-body :is(.crd-spec-desc, .crd-rule-info small, .crd-metric-label, .crd-spec-label) { font-size: 13px; line-height: 1.5; letter-spacing: 0; text-transform: none; }
 @container result (min-width: 851px) and (max-width: 960px) {
   .customer-shell .manage-stay .result-layout .customer-checkin-qr-strip {
     grid-template-columns: minmax(0, 1fr);
@@ -245,8 +239,7 @@
   .manage-stay .result-room > span { font-size: 13px; }
   .manage-stay .result-dates { padding-block: 12px; margin-block: 12px; }
   .manage-stay .result-finance dl > div:not(.result-balance) { padding-block: 8px; }
-  .manage-stay .crd-policy-body :is(.crd-policy-rules-grid, .crd-policy-metrics, .crd-policy-tiers, .crd-policy-spec-row) { display: grid; grid-template-columns: minmax(0, 1fr); }
-  .manage-stay .crd-policy-body .crd-tier-header { flex-wrap: wrap; }
+  .manage-stay .crd-policy-body :is(.crd-policy-rules-grid, .crd-policy-metrics, .crd-policy-spec-row) { display: grid; grid-template-columns: minmax(0, 1fr); }
 }
 @container result (min-width: 335px) and (max-width: 535px) {
   .customer-shell .manage-stay .result-layout .customer-checkin-qr-strip {

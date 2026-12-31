@@ -20,7 +20,7 @@ type Props = Pick<ComponentProps<typeof FolioDialog>, "save" | "readOnly" | "can
 const panels = [["bill", "Entries", ReceiptText], ["history", "Corrections", History], ["stay", "Stay details", NotebookTabs]] as const;
 
 export function BillingDesk({ folios, search, setSearch, onOpen, onPayments, onReservation, ...actions }: Props) {
-  const [dialog, setDialog] = useState<{ folio: Folio; edit: boolean }>();
+  const [dialog, setDialog] = useState<{ folio: Folio; edit: boolean; entry?: string }>();
   const [panel, setPanel] = useState("bill");
   const rows = useMemo(() => folios.map(folio => ({ ...folio, corrected: folio.fixes.length > 0,
     date: folio.when === "upcoming" ? folio.stay?.checkIn : folio.stay?.checkOut })), [folios]);
@@ -62,7 +62,11 @@ export function BillingDesk({ folios, search, setSearch, onOpen, onPayments, onR
                 {folio.booking !== 0 && <li><BedDouble aria-hidden /><span>{folio.booking > 0 ? "Room and booking" : "Other changes"}</span><b>{folio.booking < 0 ? "−" : ""}{asMoney(Math.abs(folio.booking))}</b></li>}
                 {folio.charges.map(charge => <li key={charge.id}><ReceiptText aria-hidden /><span>{charge.name}{charge.removed > 0 && <small>{asMoney(charge.removed)} reversed</small>}</span><b>{asMoney(charge.amount)}</b></li>)}
               </>}
-              {folio.fixes.toSorted((a, b) => b.at.localeCompare(a.at)).map(fix => <li key={fix.id}><History aria-hidden /><span>{fixTitle(folio, fix)}<small>{day(fix.at)} · {fix.reason}</small></span><b>{signedPeso(fix.amount)}</b></li>)}
+              {folio.fixes.toSorted((a, b) => b.at.localeCompare(a.at)).map(fix => <li key={fix.id}>
+                <button type="button" className={css.correction} onClick={() => setDialog({ folio, edit: false, entry: fix.id })}>
+                  <History aria-hidden /><span>{fixTitle(folio, fix)}<small>{day(fix.at)} · {fix.reason}</small></span><b>{signedPeso(fix.amount)}</b><ChevronRight aria-hidden />
+                </button>
+              </li>)}
               {panel === "history" && !folio.fixes.length && <li>No corrections recorded</li>}
               {panel === "bill" && <li><WalletCards aria-hidden /><span>Payments applied</span><b>{folio.paid ? "−" : ""}{asMoney(folio.paid)}</b></li>}
             </ul>}
@@ -75,11 +79,11 @@ export function BillingDesk({ folios, search, setSearch, onOpen, onPayments, onR
       }}
     </BillingDirectory>
     {recent.length > 0 && <details className={css.recent}><summary>Recent corrections</summary>
-      {recent.map(({ f, fix }) => <button type="button" key={fix.id} onClick={() => setDialog({ folio: f, edit: false })}>
+      {recent.map(({ f, fix }) => <button type="button" key={fix.id} onClick={() => setDialog({ folio: f, edit: false, entry: fix.id })}>
         <span>{f.guest} · {fixTitle(f, fix)}<small>{day(fix.at)} · {fix.reason}</small></span><b>{signedPeso(fix.amount)}</b>
       </button>)}
     </details>}
-    {dialog && <FolioDialog key={dialog.folio.id} {...actions} canFix={actions.canFix && !!current} startFix={dialog.edit}
+    {dialog && <FolioDialog key={dialog.folio.id} {...actions} canFix={actions.canFix && !!current} startFix={dialog.edit} initialEntry={dialog.entry}
       folio={current ?? dialog.folio} stay={stayText(current ?? dialog.folio)} onClose={() => setDialog(undefined)} />}
   </>;
 }

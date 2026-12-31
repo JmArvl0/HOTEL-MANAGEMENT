@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { CheckCircle2, ChevronRight, CheckCheck } from "lucide-react";
+import { RefundDetails } from "@/components/refunds/refund-info";
 import { peso } from "@/components/folios/folio-dialog";
 import { Modal, ModalCloseButton } from "@/components/ui/Modal";
-import { needsReason, refundTone, STAGES, type Drawer, type LooseCash, type RefundTrack } from "@/lib/cash-review";
+import { needsReason, STAGES, type Drawer, type LooseCash, type RefundTrack } from "@/lib/cash-review";
 import { userMessage } from "@/lib/errors";
 
 export type ReviewItem = { kind: "drawer"; row: Drawer } | { kind: "cash"; row: LooseCash } | { kind: "refund"; row: RefundTrack };
@@ -18,10 +19,6 @@ export const offBy = ({ difference }: Pick<Drawer, "difference">) => difference 
 export const stageName = (refund: RefundTrack) => STAGES.find(([stage]) => stage === refund.stage)![1];
 export const possessive = (name: string) => `${name}'s`;
 
-const STEP = { unsent: 0, back: 1, sent: 1, accepted: 2, paid: 3 };
-export function RefundSteps({ refund }: { refund: RefundTrack }) {
-  return <span className="hc-steps" data-key={refundTone(refund)} role="img" aria-label={stageName(refund)}>{[1, 2, 3].map(step => <i key={step} data-on={step <= STEP[refund.stage] || undefined} />)}</span>;
-}
 export function Tile({ tone, mark, name, value, about, onOpen }: { tone: string; mark: string; name: string; value: string; about: string; onOpen: () => void }) {
   return <button className="hc-item" data-key={tone} aria-label={`${name}, ${mark}, ${value}, ${about}`} onClick={onOpen}>
     <b>{mark}</b><span>{name}</span><strong>{value}</strong><ChevronRight size={15} aria-hidden />
@@ -63,20 +60,16 @@ export function ReviewDialog({ item, canReview, readOnly = "Ask the Owner or the
     catch (problem) { setError(userMessage(problem, "Save unavailable. Keep your entries and retry.")); }
     finally { setBusy(false); }
   }
-  const title = kind === "drawer" ? `${possessive(row.who)} drawer` : kind === "cash" ? "Cash with no drawer" : `${possessive(row.guest)} refund`;
-  const about = kind === "drawer" ? hours(row) : kind === "cash" ? `${row.guest}, booking ${row.booking}` : `Booking ${row.booking}`;
+  if (kind === "refund") return <RefundDetails row={row} owner={false} onClose={onClose} />;
+  const title = kind === "drawer" ? `${possessive(row.who)} drawer` : "Cash with no drawer";
+  const about = kind === "drawer" ? hours(row) : `${row.guest}, booking ${row.booking}`;
 
   return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={title} description={about} className="staff-task-dialog ax-dialog hs-dialog hc-dialog"
     unsaved={!saved && note !== (kind === "cash" ? row.note : "")}
-    aside={kind === "drawer" ? undefined : kind === "cash" ? <>
+    aside={kind === "drawer" ? undefined : <>
       <h3>{row.refund ? "Cash refund" : "Cash payment"} on {dateOf(row.at)}</h3>
       <p className="modal-aside-value">{peso(row.amount)}</p>
       <p>Recorded without a drawer.</p>
-    </> : <>
-      <h3>{stageName(row)}</h3>
-      <p className="modal-aside-value">{peso(row.amount)}</p>
-      <RefundSteps refund={row} />
-      <p>{{ back: "Finance did not pay this. The Owner settles it with Finance.", unsent: "This refund has no Finance record yet. Tell the Owner.", sent: "Finance has not accepted this yet.", accepted: "Finance accepted this and has not paid it yet.", paid: "The guest's refund is paid." }[row.stage]}</p>
     </>}
     footer={open ? <div className="staff-task-actions hr-foot"><ModalCloseButton disabled={busy}>Cancel</ModalCloseButton>
       <button type="submit" form="hc-form" className="btn btn-accent" disabled={busy}>{kind === "drawer" && <CheckCheck size={17} aria-hidden />}{busy ? "Saving…" : kind === "drawer" ? "Finish review" : "Save note"}</button></div>
@@ -103,11 +96,6 @@ export function ReviewDialog({ item, canReview, readOnly = "Ask the Owner or the
         {row.reference && <ul className="hf-bill" aria-label="Payment"><Line name="Reference" value={row.reference} /></ul>}
         {!open && row.note && <Said who="Note">{row.note}</Said>}
       </>}
-      {kind === "refund" && <>
-        {row.note && <Said who="Note from Finance">{row.note}</Said>}
-        <ul className="hf-bill" aria-label="Refund"><Line name={{ back: "Returned on", unsent: "Requested on", sent: "Sent on", accepted: "Accepted on", paid: "Paid on" }[row.stage]} value={dateOf(row.at)} /><Line name="Basis" value={row.exception ? "Approved exception" : "Hotel refund policy"} />{row.reference && <Line name="Finance reference" value={row.reference} />}</ul>
-        {row.reason && <Said who="Reason for the refund">{row.reason}</Said>}
-      </>}
       {open && <form id="hc-form" onSubmit={event => void submit(event)} noValidate>
         <label className="hs-field">{required ? "What did you find?" : "What did you find? (optional)"}<textarea ref={field} rows={3} aria-label="What did you find?" aria-required={required} value={note} maxLength={kind === "cash" ? 1000 : 400} disabled={busy} placeholder={kind === "cash" ? "Receipt found in the October 12 envelope" : required ? "Explain the difference" : "Review note"}
           aria-invalid={tried && Boolean(wrong) || undefined} aria-describedby={tried && wrong ? "hc-note-error" : undefined} onChange={event => setNote(event.target.value)} />{tried && wrong && <span id="hc-note-error" role="alert">{wrong}</span>}</label>
@@ -122,7 +110,7 @@ export function ReviewDialog({ item, canReview, readOnly = "Ask the Owner or the
         {kind === "cash" && <p className="hs-note">A note does not change the payment or any drawer.</p>}
         {error && <p className="hs-note hr-error" role="alert">{error}</p>}
       </form>}
-      {!canReview && !saved && kind !== "refund" && !(kind === "drawer" && row.reviewed) && <div className="hs-note" role="status">{readOnly}
+      {!canReview && !saved && !(kind === "drawer" && row.reviewed) && <div className="hs-note" role="status">{readOnly}
         {retry && <button type="button" className="btn btn-soft" onClick={retry}>Refresh</button>}</div>}
     </div></Modal>;
 }

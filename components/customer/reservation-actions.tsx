@@ -321,7 +321,7 @@ export function ReservationActions({
             <CalendarClock size={16} aria-hidden="true" /> Change reservation
           </button>
         ))}
-        <CancelReservation id={id} status={status} group={group} />
+        <CancelReservation id={id} status={status} group={group} stay={[roomType, formatStayDate(checkIn), formatStayDate(checkOut)].join(" · ")} />
       </div>
       {breakfastIncluded && !openRequest && <p>Your booking includes breakfast. Front Desk can help change the dates or room and check whether breakfast is available for the updated stay.</p>}
 

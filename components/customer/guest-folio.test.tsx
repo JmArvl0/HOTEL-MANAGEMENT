@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { ReservationRefund } from "@/components/refunds/reservation-refund";
 import { FolioCard, walletStays } from "./guest-folio";
 
 afterEach(cleanup);
@@ -146,4 +147,30 @@ describe("Guest folio", () => {
     expect(within(dialog).getByText("₱1,200")).toBeTruthy();
     expect(within(dialog).getByText("RF-22")).toBeTruthy();
   });
+});
+
+it("links a partial reversal to its original line and keeps the journal read-only", () => {
+  render(<FolioCard emailAvailable={false} record={{ ...stay,
+    charges: [{ id: "c1", invoice_id: "bill1", reservation_id: "stay1", description: "Laundry", category: "other",
+      amount: 600, status: "partially_reversed", created_at: "2026-12-19T09:30:00Z" }],
+    adjustments: [{ id: "a1", invoice_id: "bill1", reservation_id: "stay1", reason: "Shirt returned unwashed",
+      transaction_type: "reversal", direction: "credit", source_charge_id: "c1", amount: 150, created_at: "2026-12-19T11:15:00Z" }],
+  }} />);
+  fireEvent.click(screen.getByRole("button", { name: "Corrections" }));
+  const journal = within(screen.getByRole("region", { name: "Correction journal" }));
+  fireEvent.click(journal.getByText("Original charge"));
+  expect(journal.getByText("₱600.00")).toBeTruthy();
+  expect(journal.getByText("₱450.00")).toBeTruthy();
+  expect(journal.queryByRole("button", { name: /Reverse charge/ })).toBeNull();
+});
+
+it("keeps refund progress and details on the same booking-local day across midnight", () => {
+  const at = "2026-12-20T18:30:00Z";
+  const { rerender } = render(<ReservationRefund amount={500} status="pending" requestedAt={at} timeZone="UTC" />);
+  const day = () => within(screen.getByRole("list", { name: "Refund progress" }));
+  expect(day().getByText("Dec 20")).toBeTruthy();
+  expect(screen.getByText(/Dec 20, 2026/)).toBeTruthy();
+  rerender(<ReservationRefund amount={500} status="pending" requestedAt={at} timeZone="Asia/Manila" />);
+  expect(day().getByText("Dec 21")).toBeTruthy();
+  expect(screen.getByText(/Dec 21, 2026/)).toBeTruthy();
 });

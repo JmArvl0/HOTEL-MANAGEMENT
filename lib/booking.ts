@@ -1,3 +1,4 @@
+import { calculateNights } from "@/lib/room-nights";
 import { validationMessage } from "@/lib/errors";
 import { calendarDate, isCalendarDate, integerInput, phoneInput, localTimePattern } from "@/lib/input-validation";
 import { z } from "zod";
@@ -203,12 +204,7 @@ export function parseSearchIntent(raw: Record<string, string | string[] | undefi
   } };
 }
 
-export function calculateNights(checkIn: string, checkOut: string) {
-  if (!isCalendarDate(checkIn) || !isCalendarDate(checkOut)) return 0;
-  return Math.round((Date.parse(`${checkOut}T00:00:00Z`) - Date.parse(`${checkIn}T00:00:00Z`)) / 86_400_000);
-}
-
-export { toCentavos, fromCentavos };
+export { toCentavos, fromCentavos, calculateNights };
 
 export function calculateReservationDeposit(total: number | string, policy: DepositPolicy) {
   const totalCentavos = Math.max(0, toCentavos(total));

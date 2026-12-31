@@ -8,6 +8,18 @@ This doc and `app/ui-primitives.css` are the current system.
 a check for clean rooms, and a calendar for arrivals and booking. Pair status
 icons with text so staff can read the state without relying on color.
 
+**Cancellation and no-show.** Use Desk for the decision, Rooms for group selection
+and Timeline for the booking policy. Show the estimated refund, retained charges and
+cutoff before confirmation. Keep the reason selected when staff retry a preview.
+
+**Refunds.** Pair Settlement with a searchable Ledger. Tracker separates a refund
+request, Finance handoff and confirmed payout. Show a reference only when available.
+Keep prior attempts in details and label actions by the outcome being recorded.
+
+**Folio corrections.** Compare the current and proposed balance before posting.
+Show the receipt after success. Journal pairs each signed change with the reason
+and original charge when available. Stack the history and detail in narrow panes.
+
 **Guest flags.** Desk pairs the active flag list with its instructions and expiry.
 On narrow screens open the selected flag in a sheet. Keep restricted notes
 and Do Not Rent exceptions inside Manager and Owner review. Confirm the

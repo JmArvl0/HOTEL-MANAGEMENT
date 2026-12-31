@@ -118,3 +118,8 @@
 @media (prefers-reduced-motion:no-preference) {
   .record {transition:background-color .15s,border-color .15s}
 }
+.entries .correction {display:flex;align-items:center;gap:11px;width:100%;min-width:0;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;text-align:left;padding:5px;border-radius:10px}
+.entries .correction svg {flex:none;width:17px;color:var(--bill-muted)}
+.entries .correction:hover {background:var(--bill-soft)}
+.entries .correction span {min-width:0;overflow-wrap:anywhere}
+@media(max-width:500px) {.entries .correction {gap:7px}.entries .correction svg:first-child {display:none}}

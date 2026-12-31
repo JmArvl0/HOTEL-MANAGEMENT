@@ -96,19 +96,23 @@ export const fixKinds = (folio: Folio): FixKind[] => folio.closed || folio.relea
 
 /** Reads "1,250.50". Anything that is not a plain peso amount is null. */
 export function readAmount(text: string) {
-  const plain = text.trim().replace(/,/g, "");
-  return /^\d{1,8}(\.\d{1,2})?$/.test(plain) && Number(plain) > 0 ? Number(plain) : null;
+  const plain = text.trim();
+  if (!/^(?:\d{1,8}|\d{1,3}(?:,\d{3}){1,2})(\.\d{1,2})?$/.test(plain)) return null;
+  const value = Number(plain.replace(/,/g, ""));
+  return value > 0 && value <= 10_000_000 ? value : null;
 }
-export const mostFor = (folio: Folio, kind: FixKind, charge?: FolioCharge) =>
-  kind === "charge" ? charge ? chargeLeft(charge) : 0 : kind === "off" ? folio.due : kind === "credit" ? folio.total : 10_000_000;
+// A downward adjustment and a credit use different accounting transaction types.
+export type CorrectionKind = FixKind | "reduce";
+export const mostFor = (folio: Folio, kind: CorrectionKind, charge?: FolioCharge) =>
+  kind === "charge" ? charge ? chargeLeft(charge) : 0 : kind === "off" ? folio.due : kind === "add" ? 10_000_000 : folio.total;
 
 /** The balance after a correction, computed the way the database does it. */
-export function balanceAfter(folio: Folio, kind: FixKind, amount: number) {
+export function balanceAfter(folio: Folio, kind: CorrectionKind, amount: number) {
   const total = Math.max(cents(folio.total) + (kind === "add" ? cents(amount) : -cents(amount)), 0), net = cents(folio.paid);
   return { due: pesos(Math.max(total - net, 0)), credit: pesos(Math.max(net - total, 0)) };
 }
-export function fixRequest(folio: Folio, kind: FixKind, amount: number, reason: string, chargeId: string) {
+export function fixRequest(folio: Folio, kind: CorrectionKind, amount: number, reason: string, chargeId: string) {
   if (kind === "charge") return { url: `/api/accounting/charges/${chargeId}/reverse`, body: { amount, reason } };
-  const transactionType = kind === "add" ? "adjustment" : kind === "off" ? "write_off" : "credit";
+  const transactionType = kind === "add" || kind === "reduce" ? "adjustment" : kind === "off" ? "write_off" : "credit";
   return { url: "/api/accounting/adjustments", body: { reservationId: folio.reservationId, transactionType, direction: kind === "add" ? "debit" : "credit", amount, reason } };
 }

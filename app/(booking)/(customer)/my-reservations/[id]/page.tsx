@@ -7,6 +7,8 @@ import { hotelToday, policyFromSnapshot } from "@/lib/booking";
 import { summarizeCollections } from "@/lib/accounting";
 import { roomPrimary } from "@/lib/room-images";
 import { supabase } from "@/lib/supabase";
+import { CancellationTimeline } from "@/components/reservations/cancellation-desk";
+import { cancellationWindowsFromSnapshot } from "@/lib/cancellation-preview";
 import { ReservationDetailView } from "@/components/customer/reservation-detail-view";
 import { StayReviewCard } from "@/components/customer/stay-review-card";
 import { BreakfastEntry } from "@/components/customer/breakfast-entry";
@@ -31,7 +33,7 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
 
   const invoice = reservation.invoice;
   const closed = ["cancelled", "no_show"].includes(reservation.status);
-  const settlement = invoice?.terminal_settlement as { feeAmount?: number } | null;
+  const settlement = invoice?.terminal_settlement as { feeAmount?: number; settledAt?: string } | null;
   const collections = closed ? summarizeCollections(reservation.payments) : null;
   const { remainingBalanceDue } = policyFromSnapshot(reservation.deposit_policy_snapshot);
   const stayTotal = Number(reservation.total || 0);
@@ -62,6 +64,14 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
     if (data) existingReview = { rating: Number(data.rating), comment: String(data.comment) };
   }
 
+  const windows = cancellationWindowsFromSnapshot(reservation.operational_policy_snapshot);
+  const settledAt = settlement?.settledAt && Number.isFinite(Date.parse(settlement.settledAt))
+    ? new Date(settlement.settledAt) : null;
+  const policyDay = closed
+    ? settledAt && new Intl.DateTimeFormat("sv-SE", { timeZone: policy.hotelTimezone }).format(settledAt)
+    : ["pending", "confirmed"].includes(reservation.status) ? hotelToday(policy.hotelTimezone) : null;
+  const daysBefore = policyDay == null ? null
+    : Math.round((Date.parse(reservation.check_in) - Date.parse(policyDay)) / 86_400_000);
   const partialPct = policy.cancellationPartialRefundBasisPoints / 100;
   const policyItems = [
     {
@@ -121,32 +131,10 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
     {
       title: "Cancellation refunds",
       body: (
-        <div className="crd-policy-tiers">
-          <div className="crd-policy-tier positive">
-            <div className="crd-tier-header">
-              <span className="crd-tier-badge">100% Refund</span>
-              <span className="crd-tier-timeline">≥ {policy.cancellationFullRefundDays} days before arrival</span>
-            </div>
-            <p className="crd-tier-desc">Full deposit refund returned to original payment method.</p>
-          </div>
-          <div className="crd-policy-tier warning">
-            <div className="crd-tier-header">
-              <span className="crd-tier-badge">{partialPct}% Refund</span>
-              <span className="crd-tier-timeline">≥ {policy.cancellationPartialRefundDays} days before arrival</span>
-            </div>
-            <p className="crd-tier-desc">Partial {partialPct}% refund of deposit paid.</p>
-          </div>
-          <div className="crd-policy-tier critical">
-            <div className="crd-tier-header">
-              <span className="crd-tier-badge">Non-Refundable</span>
-              <span className="crd-tier-timeline">&lt; {policy.cancellationPartialRefundDays} days before arrival</span>
-            </div>
-            <p className="crd-tier-desc">Cancellations made within {policy.cancellationPartialRefundDays} days of check-in are not eligible for a refund.</p>
-          </div>
-          <div className="crd-policy-tier-footer">
-            <span className="crd-tier-alert-label">No-show:</span> Past <strong>{displayTime(policy.noShowCutoffTime)}</strong> on arrival day forfeits the deposit.
-          </div>
-        </div>
+        <>
+          <CancellationTimeline checkIn={reservation.check_in} policy={windows} daysBefore={daysBefore} historical={closed} />
+          <p className="crd-spec-desc">No-show after {displayTime(policy.noShowCutoffTime)} on arrival day forfeits the deposit.</p>
+        </>
       ),
     },
     {
@@ -262,6 +250,7 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
         policyText: `Valid government ID is ${policy.validIdRequired ? "required" : "not required by the current configuration"} at check-in. Stay balance: ${remainingBalanceDue}. Incidental charges are due ${policy.incidentalsDue.toLowerCase()}. Deposit refund: 100% at least ${policy.cancellationFullRefundDays} days before arrival, ${policy.cancellationPartialRefundBasisPoints / 100}% at least ${policy.cancellationPartialRefundDays} days before arrival, otherwise non-refundable. Special requests are recorded but ${policy.specialRequestsGuaranteed ? "guaranteed" : "not guaranteed"}.`,
         policyItems,
         cancellationPolicy: {
+          daysBefore,
           fullRefundDays: policy.cancellationFullRefundDays,
           partialRefundDays: policy.cancellationPartialRefundDays,
           partialRefundPercent: partialPct,
@@ -277,11 +266,11 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
           nightly,
           creditBalance: Number(invoice?.credit_balance ?? 0),
         },
-        adjustments: reservation.adjustments.map((row) => ({ id: String(row.id), reason: String(row.reason), direction: String(row.direction), amount: Number(row.amount), createdAt: String(row.created_at) })),
+        adjustments: reservation.adjustments.map((row) => ({ id: String(row.id), reason: String(row.reason), transactionType: row.transaction_type, sourceChargeId: row.source_charge_id, direction: String(row.direction), amount: Number(row.amount), createdAt: String(row.created_at) })),
         roomNights: reservation.roomNights,
         charges: reservation.charges.map((charge) => ({ id: charge.id, description: charge.description, category: charge.category, amount: Number(charge.amount), status: charge.status, createdAt: String(charge.created_at) })),
         payments: reservation.payments.map((payment) => ({ id: payment.id, amount: Number(payment.amount), method: payment.method, purpose: payment.purpose, status: payment.status, createdAt: String(payment.created_at) })),
-        refunds: reservation.refunds.map((refund) => ({ id: refund.id, reason: refund.reason, eligibleAmount: Number(refund.eligible_amount), status: refund.status, createdAt: String(refund.created_at) })),
+        refunds: reservation.refunds.map((refund) => ({ id: refund.id, reason: refund.reason, eligibleAmount: Number(refund.eligible_amount), status: refund.status, reference: refund.reference, processedAt: refund.processed_at, createdAt: String(refund.created_at) })),
         changeRequests: reservation.changeRequests.map((request) => ({
           id: request.id, reason: request.reason, status: request.status,
           executionStatus: String(request.execution_status ?? ""),

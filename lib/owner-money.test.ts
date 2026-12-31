@@ -53,3 +53,11 @@ it("does not show guest credit twice while its refund is on the way", () => {
   expect(extraPaid([folio], [])).toHaveLength(1);
 });
 it("names payment methods in plain words", () => { expect([methodName("gateway_xendit"), methodName("bank_transfer"), methodName("")]).toEqual(["Xendit", "Bank transfer", "Method not saved"]); });
+
+it("keeps earlier paid refunds without handoffs in the ledger only once", () => {
+  const paid = { ...refund, stage: "paid" as const, updatedAt: "2026-12-21T05:00:00Z" };
+  expect(build({}, [], [paid]).priorRefunds).toEqual([paid]);
+  const result = build({ handoffs: [handoff] }, [], [paid]);
+  expect(result.priorRefunds).toEqual([]);
+  expect(result.records[0]).toMatchObject({ state: "paid", updatedAt: paid.updatedAt, booking: paid.booking });
+});

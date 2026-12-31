@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { requirePermission } from "@/lib/authorization";
-import { loadCancellationPreview } from "@/lib/cancellation-preview-server";
+import { loadCancellationPreviews } from "@/lib/cancellation-preview-server";
 import { validationBody } from "@/lib/errors";
 import { chosenRooms, roomCount, sumPesos } from "@/lib/group-booking";
 import { notifyWithOptionalEmail } from "@/lib/notifications";
@@ -34,14 +34,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const cancellable = data.filter(room => ["pending", "confirmed"].includes(room.status));
   const open = asked.length ? cancellable.filter(room => asked.includes(room.id)) : cancellable;
   if (!open.length || asked.some(room => !open.some(item => item.id === room))) return publicJson({ error: closed }, { status: 409 });
-  const previews = await Promise.all(open.map(room => loadCancellationPreview(db, room)));
-  if (previews.some(preview => !preview)) return unavailable();
-  const rooms = previews.map((preview, index) => ({ id: open[index].id, roomType: open[index].room_type, ...preview! }));
+  const previews = await loadCancellationPreviews(db, open);
+  if (!previews) return unavailable();
+  const rooms = previews.map((preview, index) => ({ id: open[index].id, roomType: open[index].room_type, ...preview }));
   const total = (key: "netPaid" | "feeAmount" | "retainedCharges" | "eligibleAmount" | "depositPaid") => sumPesos(rooms.map(room => room[key]));
   return publicJson({ data: {
     ...previews[0], netPaid: total("netPaid"), feeAmount: total("feeAmount"), retainedCharges: total("retainedCharges"),
     eligibleAmount: total("eligibleAmount"), depositPaid: total("depositPaid"),
-    rooms: rooms.map(({ id: room, roomType, eligibleAmount }) => ({ id: room, roomType, eligibleAmount })),
+    rooms,
   } });
 }
 

@@ -38,28 +38,6 @@ export function folioSide({ guest, invoice, name, note, change, foot }: {
 export const chargeSide = (item: RecordItem, invoice: RecordItem | null | undefined, values: FormValues) =>
   folioSide({ guest: item, invoice, name: text(values.description) || "New charge", note: titled(values.category), change: amountOf(values.amount) });
 
-export function reversalSide(charge: RecordItem, values: FormValues) {
-  const full = amountOf(charge.amount), back = text(values.amount) ? amountOf(values.amount) : full;
-  return <Side title="The charge after this" note="The original charge stays in the history.">
-    <SideSlip title={titled(charge.description ?? "Charge")} sub={charge.category ? titled(charge.category) : undefined} lines={[
-      { label: "Charged", value: pesoExact(full) }, { label: "Reversed", value: `-${pesoExact(back)}`, hot: true },
-    ]} total={["Left on the folio", pesoExact(Math.max(0, full - back))]} />
-  </Side>;
-}
-
-export const adjustmentSide = (guest: RecordItem, invoice: RecordItem | null | undefined, values: FormValues) => {
-  const adds = values.transactionType === "adjustment" && values.direction === "debit";
-  return folioSide({ guest, invoice, name: titled(values.transactionType), note: text(values.reason) || undefined,
-    change: amountOf(values.amount) * (adds ? 1 : -1), foot: "This is saved as a new line. Nothing is overwritten." });
-};
-
-export const refundSide = (refund: RecordItem, values: FormValues) => <Side title="Refund record">
-  <SideSlip title="Refund to the guest" sub={text(values.reference) ? `Reference ${text(values.reference)}` : "No reference yet"} lines={[
-    { label: values.payoutMethod ? values.payoutMethod === "gcash" ? "GCash" : titled(values.payoutMethod) : "No method yet", value: pesoExact(refund.eligible_amount), hot: true },
-  ]} />
-  {values.payoutMethod === "cash" && <p>This comes out of the open drawer.</p>}
-</Side>;
-
 export const drawerSide = (values: FormValues) => <Side title="The shared drawer" note={text(values.location) || "Every cashier uses this drawer until it is counted and closed."}>
   <SideDrawer label="Opens with" value={pesoExact(amountOf(values.openingAmount))} />
 </Side>;
@@ -69,12 +47,6 @@ export const reconciliationSide = (values: FormValues) => <Side title="What will
     lines={[{ label: "Statement says", value: pesoExact(amountOf(values.settledAmount)), hot: true }]} />
   <p>HAVEN adds up its own payments for these dates and saves the difference. No guest payment changes.</p>
 </Side>;
-
-/** The door of the room, with the status it gets. */
-export const doorSide = ({ item, status, tone, line, note }: { item: RecordItem; status: string; tone?: "ok" | "warn" | "bad"; line?: string; note?: string }) =>
-  <Side title="The room after this" note={note}>
-    <SideRoom top="Room" room={String(item.number ?? item.room_number ?? "")} line={line ?? (item.type || item.room_type ? titled(item.type ?? item.room_type) : undefined)} status={status} tone={tone} />
-  </Side>;
 
 export const keySide = (guest: RecordItem, room: string, type?: string, note?: string) => <Side title="The guest's room" note={note}>
   <SideRoom card top={titled(guest.guest_name ?? "Guest")} room={room} line={type} />
