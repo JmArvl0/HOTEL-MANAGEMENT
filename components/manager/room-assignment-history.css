@@ -6,6 +6,7 @@
   overflow-wrap:anywhere;
   border-block:1px solid var(--log-rule);
 }
+.room-log .room-log {border:0}
 .room-log > summary, .room-log article > div, .room-log article > div > span {display:flex;align-items:center;gap:8px}
 .room-log > summary {min-height:46px;cursor:pointer;font-weight:640;list-style:none}
 .room-log > summary::-webkit-details-marker {display:none}

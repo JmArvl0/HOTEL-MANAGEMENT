@@ -152,8 +152,8 @@ export default async function RoomsPage({params,searchParams}:{params:Promise<{t
      </section>
 
      {reviews.byType[room.name]?.count
-       ? <GuestReviews id="type-reviews" title={`Guests on ${room.name}`} summary={reviews.byType[room.name]} reviews={reviews.latestByType[room.name] ?? []} />
-       : <GuestReviews id="type-reviews" title="What guests say" scope="No reviews for this room type yet. These are from stays across the hotel." summary={reviews.hotel} reviews={reviews.latest} />}
+       ? <GuestReviews rooms={catalog} id="type-reviews" title={`Guests on ${room.name}`} summary={reviews.byType[room.name]} reviews={reviews.latestByType[room.name] ?? []} />
+       : <GuestReviews rooms={catalog} id="type-reviews" title="What guests say" scope="No reviews for this room type yet. These are from stays across the hotel." summary={reviews.hotel} reviews={reviews.latest} />}
 
      <section className="exact-room-policy" aria-label="Booking terms">
        <Clock3 size={20} aria-hidden="true" />

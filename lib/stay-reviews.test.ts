@@ -74,7 +74,8 @@ describe("stay review migration and surface contract", () => {
   it("renders verified-stay reviews on the landing page past the teaser", () => {
     expect(landing).toContain("getPublishedReviews");
     expect(landing).toContain('id="reviews"');
-    expect(landing).toContain("Verified stay");
+    expect(landing).toContain("<ReviewGallery reviews={reviews}");
+    expect(readFileSync("components/booking/review-reader.tsx", "utf8")).toContain("Verified stay");
     expect(landing).not.toContain("Occupancy outlook");
     expect(landing).not.toContain("requiring attention");
   });

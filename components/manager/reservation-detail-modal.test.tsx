@@ -163,3 +163,75 @@ it("offers a read-only cancellation preview to oversight without granting cashie
   fireEvent.click(tools.getByRole("button", { name: "Cancellation preview" }));
   expect(props.closeReservation).toHaveBeenCalledWith("cancelled");
 });
+
+describe("Reservation history", () => {
+  function history(canIssue = false) {
+    const props = stay(canIssue);
+    const at = "2026-12-26T16:10:00Z";
+    props.detail.reservation = { ...props.detail.reservation, created_at: "2026-12-24T01:10:00Z", identity_verified_at: at };
+    props.detail.charges = Array.from({ length: 14 }, (_, i) => ({
+      id: String(i), amount: 250, category: "laundry", description: "Laundry " + i, created_at: "2026-12-26T15:50:00Z",
+    }));
+    props.detail.adjustments = [{ id: "reversal", source_charge_id: "0", transaction_type: "charge_reversal",
+      amount: 250, direction: "credit", reason: "Duplicate", created_at: at }];
+    props.detail.assignments = [
+      { id: "old", assigned_at: "2026-12-25T03:10:00Z", released_at: at, room_number: "105", status: "released" },
+      { id: "next", assigned_at: at, room_number: "203", status: "active", reason: "Requested quiet side" },
+    ];
+    props.detail.payments = [{ id: "p1", amount: 550.25, status: "paid", method: "cash", purpose: "reservation_deposit",
+      submitted_at: "2026-12-25T11:10:00Z", verified_at: "2026-12-26T16:14:00Z" }];
+    props.detail.documents = [{ id: "d1", payment_id: "p1", document_type: "receipt", document_number: "RCP-562" }];
+    render(<ReservationDetailModal {...props} oversight={!canIssue} />);
+    fireEvent.click(screen.getByRole("tab", { name: "History" }));
+    const panel = within(screen.getByRole("tabpanel", { name: "History" }));
+    return { panel, props, list: within(panel.getByRole("group", { name: "Activity by date" })) };
+  }
+
+  it("groups by hotel day, keeps older entries and follows related charge details", async () => {
+    const { panel, list } = history();
+    expect(list.getByText("Dec 27, 2026")).toBeTruthy();
+    expect(list.getByText("Dec 26, 2026")).toBeTruthy();
+    expect(list.getAllByRole("button", { name: /Laundry/ })).toHaveLength(14);
+    const first = list.getByRole("button", { name: /Deposit confirmed/ });
+    expect(first.getAttribute("aria-current")).toBe("true");
+    fireEvent.keyDown(first, { key: "End" });
+    expect(document.activeElement).toBe(list.getByRole("button", { name: /Reservation created/ }));
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowUp" });
+    expect(document.activeElement?.getAttribute("aria-current")).toBe("true");
+    fireEvent.click(list.getByRole("button", { name: /Charge reversal/ }));
+    fireEvent.click(panel.getByRole("button", { name: "Original charge" }));
+    const original = within(await screen.findByRole("dialog", { name: "Laundry 0" }));
+    fireEvent.click(original.getByRole("button", { name: "View correction" }));
+    expect(within(await screen.findByRole("dialog", { name: "Charge reversal" })).getByText("Duplicate")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back to event" }));
+    expect(screen.getByRole("dialog", { name: "Laundry 0" })).toBeTruthy();
+  });
+
+  it("filters by receipt and opens room history with supporting records in oversight", async () => {
+    const { panel } = history();
+    fireEvent.change(panel.getByRole("searchbox"), { target: { value: "RCP-562" } });
+    expect(panel.getByText("RCP-562")).toBeTruthy();
+    expect(panel.queryByRole("button", { name: /Issue receipt/ })).toBeNull();
+    fireEvent.click(panel.getByRole("button", { name: "Rooms" }));
+    expect(panel.getByRole("status").textContent).toContain("No matching activity");
+    fireEvent.click(panel.getByRole("button", { name: "Clear filters" }));
+    fireEvent.click(panel.getByRole("button", { name: /Room transfer/ }));
+    const inspector = within(panel.getByRole("complementary"));
+    expect(inspector.getByText("105")).toBeTruthy();
+    expect(inspector.getByText("203", { selector: "strong" })).toBeTruthy();
+    fireEvent.click(inspector.getByRole("button", { name: "Room history" }));
+    const rooms = within(await screen.findByRole("dialog", { name: "Room history" }));
+    expect(rooms.getByText("Requested quiet side")).toBeTruthy();
+    expect(rooms.getByText("Room 105")).toBeTruthy();
+  });
+
+  it("uses the existing receipt confirmation and switches back to the actual folio", () => {
+    const { panel, props } = history(true);
+    expect(panel.queryByRole("button", { name: "Stay milestones" })).toBeNull();
+    fireEvent.click(panel.getByRole("button", { name: "Issue receipt" }));
+    expect(props.generateDocument).toHaveBeenCalledWith({ documentType: "receipt", paymentId: "p1" });
+    fireEvent.click(panel.getByRole("button", { name: "View folio" }));
+    expect(screen.getByRole("tabpanel", { name: "Folio" })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Folio" }));
+  });
+});

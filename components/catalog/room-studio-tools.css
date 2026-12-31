@@ -123,14 +123,10 @@
 .studio-tools .rst-photo-order [role="status"]:empty { display: none; }
 
 /* Rates */
-.studio-tools .rst-plan { display: grid; gap: 12px; border: 1px solid var(--modal-line); border-radius: 12px; padding: 16px; }
-.studio-tools .rst-plan-head, .studio-tools .rst-compare, .studio-tools .rst-breakdown > div {
+.studio-tools .rst-compare, .studio-tools .rst-breakdown > div {
   display: flex; justify-content: space-between; align-items: center; gap: 8px 20px; flex-wrap: wrap;
 }
-.studio-tools .rst-plan-head h3 { font-size: 17px; color: var(--modal-ink); margin: 0 0 4px; }
-.studio-tools .rst-plan p, .studio-tools .rst-plan-head span { font-size: 14px; color: var(--modal-muted); margin: 0; }
-.studio-tools .rst-plan details p { margin-top: 7px; }
-.studio-tools .rst-plan-head strong, .studio-tools .rst-compare strong { font-size: 20px; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.studio-tools .rst-compare strong { font-size: 20px; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .studio-tools .rst-compare { padding: 14px 16px; background: var(--modal-soft); border-radius: 12px; font-size: 14px; }
 .studio-tools .rst-compare strong { display: block; }
 .studio-tools .rst-compare > div:last-child { color: var(--modal-info); text-align: end; }

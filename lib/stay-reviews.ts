@@ -33,7 +33,7 @@ export function validateReview(
   return null;
 }
 
-function stayLabel(checkOut: string | null): string {
+export function stayLabel(checkOut: string | null): string {
   if (!checkOut) return "";
   const date = new Date(`${checkOut.slice(0, 10)}T00:00:00Z`);
   if (Number.isNaN(date.getTime())) return "";

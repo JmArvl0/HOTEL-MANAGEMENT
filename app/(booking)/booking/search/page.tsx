@@ -111,7 +111,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           resultSummary={resultSummary} focusRoomType={focusRoomType} stay={stay} searchHref="/booking/search" checkoutOpen={checkoutOpen} ratings={reviews.byType}
           severalRoomsHref={availability && `/booking/several-rooms?${stayQuery(availability)}`} />
 
-        <GuestReviews id="search-reviews" title="What guests say" summary={reviews.hotel} reviews={reviews.latest} />
+        <GuestReviews catalog={reviews} rooms={rooms} id="search-reviews" title="What guests say" summary={reviews.hotel} reviews={reviews.latest} />
 
         <aside className="booking-help" aria-label="Booking help">
           <div>

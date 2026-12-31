@@ -12,6 +12,12 @@ function day(value: unknown) {
 export function RoomAssignmentHistory({ assignments }: { assignments: RecordItem[] }) {
   return <details className="room-log">
     <summary><History size={17} aria-hidden />Room history<ChevronDown size={16} aria-hidden /></summary>
+    <RoomAssignments assignments={assignments} />
+  </details>;
+}
+
+export function RoomAssignments({ assignments }: { assignments: RecordItem[] }) {
+  return <div className="room-log">
     {!assignments.length && <p>No room assignments yet.</p>}
     {assignments.map(item => {
       const dates = [day(item.check_in), day(item.check_out)].filter(Boolean).join(" – ");
@@ -28,5 +34,5 @@ export function RoomAssignmentHistory({ assignments }: { assignments: RecordItem
         {item.released_at && <small>Released {formatHotelDateTime(String(item.released_at))}</small>}
       </article>;
     })}
-  </details>;
+  </div>;
 }
