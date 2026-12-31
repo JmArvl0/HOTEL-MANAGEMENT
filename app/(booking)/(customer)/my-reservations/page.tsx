@@ -91,7 +91,7 @@ export default async function MyReservationsPage({
   return (
     <ReservationHistory
       today={today} stays={stays} page={pagination.page}
-      holds={<BookingHoldsSection userId={session.user.id} />}
+      holds={<BookingHoldsSection userId={session.user.id} catalog={catalog} />}
       toolbar={reservations.length > 0 && (
         <ReservationHistoryToolbar
           key={`${query}:${status}:${sort}`}

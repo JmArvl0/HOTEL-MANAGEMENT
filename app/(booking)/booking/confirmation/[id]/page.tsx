@@ -8,7 +8,7 @@ import { folioMoney, friendlyStatus, getCustomerReservationDetail } from "@/lib/
 import { BookingReference } from "@/components/booking/booking-reference";
 import { verifiedReceipt, VerifiedPaymentReceipt } from "@/components/booking/verified-payment-receipt";
 import { displayTime, operationalPolicyFromSnapshot } from "@/lib/hotel-policy";
-import { formatStayDate } from "@/lib/format";
+import { formatHotelDateTime, formatStayDate } from "@/lib/format";
 import { bookedPromo } from "@/lib/promo-codes";
 import { summarizeCollections } from "@/lib/accounting";
 import { isBookingConfirmationStatus } from "@/lib/hotel-document-data";
@@ -18,6 +18,8 @@ import { ProofThumbnail } from "@/components/booking/proof-thumbnail";
 import { GuestAccountCard } from "@/components/booking/guest-account-card";
 import { ConfirmationActions } from "@/components/booking/confirmation-actions";
 import { GatewayPendingActions } from "@/components/booking/gateway-pending-actions";
+import { HoldCountdown } from "@/components/booking/hold-countdown";
+import { PaymentJourney } from "@/components/booking/payment-journey";
 import { PaymentStatusPoller } from "@/components/booking/payment-status-poller";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
@@ -27,7 +29,7 @@ import { FLEET_RIDE_STATUS_LABELS, getCustomerTransportation, isTerminalStatus, 
 import { CancelReservation } from "@/components/customer/cancel-reservation";
 import { RoomPasses } from "@/components/booking/room-passes";
 import { BookedTogether } from "@/components/booking/booked-together";
-import { getBookingGroup, groupRoomPhotos } from "@/lib/booking-groups";
+import { getBookingGroup } from "@/lib/booking-groups";
 import { roomCount, sumPesos } from "@/lib/group-booking";
 import { ReservationStay } from "@/components/booking/reservation-stay";
 import { roomPhotosFor } from "@/lib/room-images";
@@ -57,7 +59,6 @@ export default async function ConfirmationPage({
     ? catalogRoom.data.photo_urls.map(String).filter((url: string) => url.trim())
     : [];
   const allConfirmed = Boolean(group?.rooms.every(room => room.status === "confirmed"));
-  const passPhotos = group && allConfirmed ? await groupRoomPhotos(group.rooms.map(room => room.roomType)) : null;
   const groupRooms = group ? roomCount(group.rooms.length) : null;
   const finance = folioMoney(reservation);
   const confirmed = reservation.status === "confirmed";
@@ -85,6 +86,7 @@ export default async function ConfirmationPage({
   const xendit = reservation.payment_method === "gateway_xendit";
   const review = xendit && supabase ? await supabase.rpc("guest_xendit_review_status", { p_reservation: reservation.id, p_guest: session.user.id }) : null;
   const paymentUnderReview = review?.data === true;
+  const reviewUnavailable = xendit && (review?.data == null || Boolean(review.error));
   const stayTotal = Number(reservation.total);
   const promo = bookedPromo(reservation);
   const paidInFull = xendit && stayTotal > 0 && finance.paid >= stayTotal;
@@ -112,7 +114,7 @@ export default async function ConfirmationPage({
     (depositPayment.method === "manual_gcash" || depositPayment.method === "manual_bank_transfer");
   let xenditHold: string | null = null;
   let checkoutAmount = Number(reservation.deposit_required ?? 0);
-  if (xendit && pending && supabase) {
+  if (xendit && pending && !reviewUnavailable && !paymentUnderReview && supabase) {
     const [hold, payment] = await Promise.all([
       supabase.from("booking_holds").select("token").eq("reservation_id", id).eq("user_id", session.user.id).maybeSingle(),
       supabase.from("payments").select("gateway_checkout_amount").eq("reservation_id", id).eq("purpose", "reservation_deposit").eq("payment_gateway", "xendit").maybeSingle(),
@@ -138,7 +140,8 @@ export default async function ConfirmationPage({
   const schedule = operationalPolicyFromSnapshot(reservation.operational_policy_snapshot);
   const nights = calculateNights(reservation.check_in, reservation.check_out);
   const successful = fulfilled || completed;
-  const needsAttention = paymentUnderReview || manualDepositPending || gatewayPending || terminal;
+  const canResume = Number.isFinite(checkoutAmount) && checkoutAmount > 0 && (!group || group.rooms.every(room => room.onlineShare > 0));
+  const needsAttention = (pending && reviewUnavailable) || paymentUnderReview || manualDepositPending || gatewayPending || terminal;
   const StatusIcon = needsAttention ? CircleAlert : successful ? CheckCircle2 : Clock3;
   const title = confirmed ? groupRooms && allConfirmed ? `Confirmed for ${groupRooms}` : "Your stay is confirmed"
     : reservation.status === "checked_in" ? "You’re checked in"
@@ -146,6 +149,7 @@ export default async function ConfirmationPage({
     : reservation.status === "no_show" ? "Reservation closed as a no-show"
     : checkoutExpired ? "Checkout expired"
     : terminal ? "Reservation cancelled"
+    : reviewUnavailable ? "Payment status unavailable"
     : paymentUnderReview ? "Payment under review"
     : xendit && returned === "cancelled" ? "Checkout incomplete"
     : xendit ? "Waiting for payment verification"
@@ -168,6 +172,7 @@ export default async function ConfirmationPage({
                 <p role="status">{receipt.full ? "Full payment" : "Deposit"} received{groupRooms && !allConfirmed && ` for ${groupRooms}`}.{confirmed && " Keep your booking reference for check-in."}</p>
                 <p className="result-test">Xendit sandbox · Test mode · No real money</p>
               </div>
+              <PaymentJourney step="confirmed" />
             </header>
             <VerifiedPaymentReceipt receipt={receipt} />
             {actions}
@@ -183,6 +188,7 @@ export default async function ConfirmationPage({
                 : terminal ? "Review your payment details below or contact Front Desk with your booking reference."
                 : completed ? "Thank you for staying at Haven. You can review your final charges below."
                 : fulfilled ? "You can manage your reservation and review charges during your stay."
+                : reviewUnavailable ? "Check with Front Desk before paying again."
                 : paymentUnderReview ? "Contact Front Desk with your booking reference before paying again."
                 : xendit ? "Your stay will be confirmed once Haven verifies your payment."
                 : gatewayPending ? "If you attempted payment, ask Front Desk to check the transaction before paying again."
@@ -193,11 +199,34 @@ export default async function ConfirmationPage({
           </header>
         )}
 
-        {xendit && pending && <p className="result-test">Xendit sandbox · Test mode · No real money</p>}
-        {pending && !manualDepositPending && <PaymentStatusPoller reservationId={reservation.id} status={reservation.status} initialReview={paymentUnderReview} />}
+        {pending && !manualDepositPending && <section className="result-payment-status" aria-label="Payment updates">
+          <PaymentStatusPoller key={reservation.id + String(paymentUnderReview)} reservationId={reservation.id}
+            status={reservation.status} initialReview={paymentUnderReview} reviewUnavailable={reviewUnavailable} legacy={gatewayPending}
+            journey={xendit && !reviewUnavailable ? returned === "cancelled" ? "checkout" : "verification" : undefined}>
+            {xendit && !reviewUnavailable && !paymentUnderReview && <div className="result-payment-retry">
+              {reservation.payment_due_at && <div className="result-deadline">
+                <HoldCountdown expiresAt={reservation.payment_due_at} checkout />
+                <div>Checkout deadline<time dateTime={reservation.payment_due_at}>
+                  {formatHotelDateTime(reservation.payment_due_at, schedule.hotelTimezone)} · Hotel time
+                </time></div>
+              </div>}
+              {canResume && xenditHold && <details open={returned === "cancelled"}>
+                <summary>Resume checkout · {formatPeso(checkoutAmount)}</summary>
+                <p>Already paid? Wait for verification before retrying.</p>
+                <XenditCheckout holdToken={xenditHold} amount={checkoutAmount} retry />
+              </details>}
+            </div>}
+          </PaymentStatusPoller>
+          {xendit && <p className="result-test">Xendit sandbox · Test mode · No real money</p>}
+        </section>}
+        {manualDepositPending && <PaymentJourney step="review" />}
         {paymentUnderReview && !pending && <p role="status" className="result-alert">The hotel is reviewing your Xendit payment. Please don’t pay again.</p>}
-        {(manualDepositPending || paymentUnderReview) && <Link className="btn btn-soft" href="/account/help">Contact Front Desk</Link>}
-        {checkoutExpired && !paymentUnderReview && <Link className="btn btn-accent" href={roomsHref}>Find another room</Link>}
+        {(manualDepositPending || paymentUnderReview || gatewayPending || (xendit && (pending || checkoutExpired))) &&
+          <Link className="btn btn-soft" href="/account/help">Contact Front Desk</Link>}
+        {checkoutExpired && !paymentUnderReview && !reviewUnavailable && <>
+          <PaymentJourney step="checkoutExpired" />
+          <Link className="btn btn-accent" href={roomsHref}>Find another room</Link>
+        </>}
         {gatewayPending && (
           <GatewayPendingActions
             reservationId={reservation.id}
@@ -208,8 +237,8 @@ export default async function ConfirmationPage({
         )}
         {!receipt && actions}
 
-        {group && passPhotos ? <>
-          <RoomPasses rooms={group.rooms} photos={passPhotos} />
+        {group && allConfirmed ? <>
+          <RoomPasses rooms={group.rooms} reference={group.reference} />
           <div className="room-passes-cancel"><CancelReservation id={reservation.id} status={reservation.status} group={group} /></div>
         </> : group && <BookedTogether group={group} currentId={reservation.id} note={confirmed
           ? "Each room has its own pass and bill. Open a room to cancel it or the whole booking."
@@ -238,13 +267,6 @@ export default async function ConfirmationPage({
 
           <section className="result-finance" aria-labelledby="payment-summary">
             <h2 id="payment-summary">{group ? "Payment summary for this room" : "Payment summary"}</h2>
-            {xendit && pending && reservation.payment_due_at && (
-              <p className="result-deadline">Sandbox checkout deadline<br />
-                <time dateTime={reservation.payment_due_at}>{new Date(reservation.payment_due_at).toLocaleString("en-PH", {
-                  timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short",
-                })} (Philippine time)</time>
-              </p>
-            )}
             <dl>
               <div>
                 <dt>Payment status</dt>
@@ -286,7 +308,7 @@ export default async function ConfirmationPage({
                 </dt>
                 <dd>{formatPeso(finance.balance)}</dd>
               </div>
-              {xendit && depositPayment && <div><dt>{depositPayment.status === "paid" ? "Transaction reference" : "Payment reference"}</dt><dd>{depositPayment.reference}</dd></div>}
+              {(xendit || manualDepositPending || gatewayPending) && depositPayment?.reference && <div><dt>{depositPayment.status === "paid" ? "Transaction reference" : "Payment reference"}</dt><dd>{depositPayment.reference}</dd></div>}
               {depositPayment?.proof_original_name && (
                 <div>
                   <dt>Payment proof</dt>
@@ -303,7 +325,6 @@ export default async function ConfirmationPage({
           </section>
 
           <div className="result-extras">
-            {xenditHold && !paymentUnderReview && <XenditCheckout holdToken={xenditHold} amount={checkoutAmount} retry />}
             <BreakfastEntry id={reservation.id} snapshot={reservation.breakfast_snapshot} status={reservation.status} />
             {confirmed && (ride || rideRequests === null || reservation.transportation_preferences || canArrangeRide) ? (
               <section className="confirmation-transportation" aria-label="Transportation">

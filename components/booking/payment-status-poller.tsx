@@ -2,8 +2,9 @@
 
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { PaymentJourney } from "./payment-journey";
 
 /**
  * Live payment-status watcher for the gateway checkout flow. While the
@@ -20,12 +21,21 @@ export function PaymentStatusPoller({
   reservationId,
   status,
   initialReview = false,
+  reviewUnavailable = false,
+  legacy = false,
+  journey,
+  children,
 }: {
   reservationId: string;
   status: string;
   initialReview?: boolean;
+  reviewUnavailable?: boolean;
+  legacy?: boolean;
+  journey?: "verification" | "checkout";
+  children?: ReactNode;
 }) {
   const router = useRouter();
+  const [refreshing, startRefresh] = useTransition();
   const [state, setState] = useState<"watching" | "settling" | "stopped" | "done">(status === "pending" ? "watching" : "done");
   const [connectionFailed, setConnectionFailed] = useState(false);
   const [underReview, setUnderReview] = useState(initialReview);
@@ -33,7 +43,7 @@ export function PaymentStatusPoller({
   const inFlight = useRef(false);
 
   useEffect(() => {
-    if (state === "done" || state === "stopped") return;
+    if (state !== "watching") return;
     let attempts = 0;
     let cancelled = false;
     const timer = window.setInterval(async () => {
@@ -49,6 +59,7 @@ export function PaymentStatusPoller({
         if (response.ok) {
           setConnectionFailed(false);
           const body = (await readResponse(response)) as { data?: { status?: string; payment_status?: string; payment_under_review?: boolean } };
+          if (cancelled) return;
           const reservationStatus = body.data?.status;
           if (reservationStatus && reservationStatus !== "pending") {
             settled = true;
@@ -82,14 +93,21 @@ export function PaymentStatusPoller({
   }, [reservationId, router, state]);
 
   if (state === "done") return null;
-  return (
+  return <>
+    {journey && <PaymentJourney step={underReview ? "review" : journey} />}
     <p className="payment-status-poller" data-review={underReview || undefined} role="status" aria-live="polite">
       {state === "settling"
         ? "Updating your reservation status…"
         : state === "stopped" ? "Payment confirmation is taking longer than expected. Check your reservation or contact Front Desk before paying again."
         : connectionFailed ? "We couldn't refresh your payment status. Please check your connection, then check this reservation before paying again."
-        : underReview ? "Please don’t pay again while the hotel checks this transaction." : "This page updates automatically when the payment provider responds."}
+        : underReview ? "Please don’t pay again while the hotel checks this transaction."
+        : reviewUnavailable ? "We couldn’t verify the payment status."
+        : legacy ? "Check your original payment reference before cancelling this attempt."
+        : "This page updates automatically when the payment provider responds."}
+      {reviewUnavailable && state === "watching" && <button type="button" className="btn btn-soft"
+        disabled={refreshing} onClick={() => startRefresh(() => router.refresh())}>{refreshing ? "Checking…" : "Refresh status"}</button>}
       {state === "stopped" && <button className="btn btn-soft" type="button" onClick={() => { setConnectionFailed(false); setState("watching"); }}>Check status again</button>}
     </p>
-  );
+    {children && !underReview && !initialReview && <div hidden={state !== "watching" || connectionFailed}>{children}</div>}
+  </>;
 }

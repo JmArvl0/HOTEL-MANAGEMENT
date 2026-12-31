@@ -32,12 +32,12 @@ export function GroupStaySummary({ id, checkIn, checkOut, nights, rooms, total, 
               <strong>{room.roomType}</strong>
               <span className="group-stay-amount">{formatPeso(room.total)}</span>
             </div>
-            <span>{room.roomNumber && `Room ${room.roomNumber}, `}{guestCount(room.guests)}</span>
+            <span>{room.roomNumber ? "Room " + room.roomNumber : `Room ${index + 1} of ${rooms.length}`} · {guestCount(room.guests)}</span>
             {room.lines?.map(line => <div key={line.label} className="group-stay-line">
               <span>{line.amount < 0 ? <BadgePercent size={14} aria-hidden="true" /> : <ReceiptText size={14} aria-hidden="true" />} {line.label}</span>
               <span className="group-stay-amount">{formatPeso(line.amount)}</span>
             </div>)}
-            <div className="group-stay-line"><span>Deposit for this room</span><span className="group-stay-amount">{formatPeso(room.deposit)}</span></div>
+            <div className="group-stay-line"><span>Deposit</span><span className="group-stay-amount">{formatPeso(room.deposit)}</span></div>
           </li>)}
         </ol>
         <dl>

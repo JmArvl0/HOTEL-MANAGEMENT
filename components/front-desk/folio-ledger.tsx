@@ -10,6 +10,7 @@ import { RoomNights } from "@/components/folios/room-nights";
 import type { RoomNight } from "@/lib/room-nights";
 import { bookedPromo } from "@/lib/promo-codes";
 import { fmtDate } from "@/components/manager/manager-dashboard-shared";
+import { isBookingPayment, paymentCase, PaymentRecoveryDesk } from "@/components/payments/payment-recovery-desk";
 import PaymentDetailsDialog from "@/components/manager/payment-details-dialog";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { formatPaymentSubmittedAt, pendingPaymentLabel } from "@/lib/payment-display";
@@ -130,9 +131,10 @@ export function FolioLedger({ detail, onReceipt, onReverse, documentActions }: {
   const [tab, setTab] = useState<typeof tabs[number][0]>("Entries");
   const id = useId();
   const history = tab === "History";
+  const online = tab === "Payments" ? detail.payments.filter(isBookingPayment).map(row => paymentCase(row, detail.reservation)) : [];
   const entries = entriesFor(detail).filter(({ kind, record }) => {
     if (history) return kind.startsWith(filter);
-    if (tab === "Payments") return kind === "Payment" || kind.startsWith("Refund");
+    if (tab === "Payments") return (kind === "Payment" && !isBookingPayment(record)) || kind.startsWith("Refund");
     if (tab === "Documents") return Boolean(onReceipt && kind === "Payment" && record.status === "paid");
     return kind === "Charge" || kind === "Adjustment" || record.status === "paid";
   });
@@ -154,12 +156,13 @@ export function FolioLedger({ detail, onReceipt, onReverse, documentActions }: {
             {["Charge", "Payment", "Adjustment", "Refund"].map(kind => <option value={kind} key={kind}>{kind}s</option>)}
           </select>
         </div>}
+        {online.length > 0 && <PaymentRecoveryDesk scoped rows={online} onDetails={setPaymentId} onReceipt={onReceipt} />}
         {tab === "Documents" && documentActions}
         {docs.map(document => <div className="desk-issued" key={document.id}>
           <FileText size={17} /><strong>{document.document_number}</strong>
           <span>{describe(document.document_type)} · {formatPaymentSubmittedAt(document.created_at)}</span>
         </div>)}
-        {!entries.length && !docs.length && !original && <p className="desk-no-entries" role="status">
+        {!entries.length && !online.length && !docs.length && !original && <p className="desk-no-entries" role="status">
           <PackageOpen aria-hidden="true" size={21} />
           {history && filter ? "No matching transactions." : tab === "Documents" ? "No documents issued yet." :
             tab === "Payments" ? "No payments or refunds yet." : "No transactions recorded yet."}

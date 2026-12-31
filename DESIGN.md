@@ -209,6 +209,23 @@ Review Pocket, Wallet, Gallery and Tray with their connected screens in both
 themes. Include narrow screens, hold release, verification, unavailable bills
 and return focus when closing a task.
 
+**Linked rooms, booking holds and change requests (2026-12-31).** Start linked
+rooms on Board. Search by room, type, guest, status or floor. Floor plan uses
+illustrative room diagrams grouped by recorded floor. Keep unassigned rooms
+visible. Filtering changes the list only. Totals, collections and cancellations
+keep their original booking scope and each room has its own pass and folio.
+
+The guest hold ticket pairs the deadline with the amount due and Resume booking.
+Show the progress of verification separately from the reservation outcome.
+Keep release behind confirmation and provide a safe way back from expiry.
+The Owner's Online payments desk puts late captures and uncertain checkouts
+first. Keep references in details, then show findings before closing a review.
+
+Use Compare for the current and requested stay, Calendar for overlapping nights,
+and a timeline for the decision and subsequent application. Label the original
+stay only when a snapshot exists. Show quoted amounts only when available.
+Guest, staff and approval views use the same comparison and role-specific actions.
+
 **Reservation checkout (2026-12-15, local).** Review and payment show the hold
 timer by the heading. At desktop widths, the stay summary alongside the main
 panel shows the room photo, dates, guests, total, deposit and remaining balance.

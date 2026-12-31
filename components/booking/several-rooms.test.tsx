@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, expect, it, vi } from "vitest";
 import { formatPeso } from "@/lib/format";
 import type { GroupRoomType } from "@/lib/group-offer";
+import { RoomPasses } from "./room-passes";
 import { SeveralRooms } from "./several-rooms";
 
 const push = vi.hoisted(() => vi.fn());
@@ -52,4 +53,33 @@ it("returns focus to a removed room and explains when just one large room is fre
   fireEvent.click(button(/^Remove room 301$/));
   expect(document.activeElement).toBe(tile);
   expect(tile.getAttribute("aria-pressed")).toBe("false");
+});
+
+it("filters by floor or beds without changing the selected rooms across layouts", () => {
+  open();
+  fireEvent.click(button(/^Room 301,/));
+  const search = screen.getByRole("searchbox", { name: "Find a room" });
+  fireEvent.change(search, { target: { value: "floor 2 twin beds" } });
+  fireEvent.click(button(/^Floor plan$/));
+  expect(screen.getByRole("heading", { name: "Floor 2" })).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "Floor 3" })).toBeNull();
+  fireEvent.click(button(/^Room 201,/));
+  fireEvent.keyDown(search, { key: "Escape" });
+  fireEvent.click(button(/^Board$/));
+  expect(button(/^Room 301,/).getAttribute("aria-pressed")).toBe("true");
+  expect(button(/^Room 201,/).getAttribute("aria-pressed")).toBe("true");
+});
+
+it("opens the correct guest pass after a reference search without inventing an assignment", () => {
+  const rooms = [1, 2].map(position => ({
+    id: "R" + position, position, confirmationNumber: "HVN-" + position, roomType: "Garden Twin", guests: 2, guestName: "River",
+    status: "confirmed", checkIn: "2027-01-10", checkOut: "2027-01-12", roomNumber: null, roomReady: null, floor: null,
+    total: 3200, paid: 1200, onlineShare: 1200, balance: 2000, balanceAvailable: true,
+  }));
+  render(<RoomPasses rooms={rooms} reference="HVG-1" />);
+  fireEvent.change(screen.getByRole("searchbox", { name: "Find a room" }), { target: { value: "hvn-2" } });
+  fireEvent.click(button(/^Floor plan$/));
+  expect(screen.getByRole("heading", { name: "Floor pending" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Open pass for room 2 of 2" }).getAttribute("href")).toBe("/my-reservations/R2");
+  expect(screen.queryByRole("button", { name: /Check in|Cancel|Collect/ })).toBeNull();
 });

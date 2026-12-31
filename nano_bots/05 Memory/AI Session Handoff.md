@@ -1,5 +1,14 @@
 # AI Session Handoff
 
+## Group bookings, holds and reservation changes (2026-12-31)
+
+[[2026-12-31 - Haven Journeys]] on `codex/haven-journeys` from `f9a42e83`.
+Board with Floor plan and search, Ticket with Journey and payment Desk,
+Compare with Calendar and timelines. Typecheck, scoped lint, all 5,419 tests,
+production build, 125 offline Edge checks and six keyboard flows passed.
+Temporary previews and review files removed. All 96 post-cleanup tests passed.
+No live writes or deployment.
+
 ## Cancellation, refunds and folio corrections (2026-12-31)
 
 [[2026-12-31 - Haven Resolutions]] on `codex/haven-resolutions` from f0acb705.

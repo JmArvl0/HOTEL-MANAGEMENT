@@ -34,8 +34,10 @@ export function ApprovalRoomPicker({ row, value, onChange, disabled }: {
   const reservationId = String(row.item.reservation_id || "");
   const current = String(row.item.current_room || row.extension?.roomNumber || "");
   const currentType = String(row.item.current_room_type || row.extension?.roomType || row.proposal.originalRoomType || "");
-  const upgrade = row.type === "room_upgrade" ? row.proposal.requestedRoomType || row.proposal.roomType : "";
-  const target = upgrade || row.extension?.roomType;
+  const amendment = row.type === "reservation_modification";
+  const target = amendment ? row.proposal.roomType || currentType
+    : row.type === "room_upgrade" ? row.proposal.requestedRoomType || row.proposal.roomType : row.extension?.roomType;
+  const upgrade = target && currentType !== target && !row.extension ? target : "";
   const [manual, setManual] = useState(!reservationId || !target);
   const [attempt, retry] = useState(0);
   const [result, received] = useState<RoomChoice[] | "error" | null>(null);
@@ -73,6 +75,7 @@ export function ApprovalRoomPicker({ row, value, onChange, disabled }: {
     </div> : <>
       <RoomPicker compact candidate rooms={result} selected={value} currentRoom={current}
         currentType={currentType} label="Replacement rooms" onSelect={onChange} disabled={disabled} />
+      {amendment && <p>Rooms match the original dates. Haven checks the new dates when you apply the change.</p>}
       {row.extension && <p>Rooms shown match the original stay. Extra nights are checked when you extend.</p>}
     </>}
   </div>;

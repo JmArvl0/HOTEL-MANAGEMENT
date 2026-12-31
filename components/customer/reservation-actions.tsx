@@ -10,8 +10,8 @@ import Link from "next/link";
 import { ArrowRight, CalendarClock, CheckCircle2, Clock3, MessageSquareText } from "lucide-react";
 import { Modal, ModalCloseButton } from "@/components/ui/Modal";
 import { ModalTiles } from "@/components/ui/modal-parts";
-import { ChangePrice, StayComparison } from "./reservation-change";
-import { calculateNights } from "@/lib/booking";
+import { ChangePrice, StayComparison } from "@/components/shared/stay-change";
+import { calculateNights } from "@/lib/room-nights";
 import { CancelReservation, type CancelGroup } from "@/components/customer/cancel-reservation";
 import { formatPeso, formatStayDate } from "@/lib/format";
 import { useCustomerToast } from "@/components/customer/customer-toast";
@@ -41,6 +41,8 @@ export function ReservationActions({
   checkIn,
   checkOut,
   roomType,
+  photo,
+  illustrativePhoto,
   openRequest,
   breakfastIncluded = false,
   group = null,
@@ -50,6 +52,8 @@ export function ReservationActions({
   checkIn: string;
   checkOut: string;
   roomType: string;
+  photo?: string;
+  illustrativePhoto?: boolean;
   openRequest: OpenChangeRequest | null;
   breakfastIncluded?: boolean;
   group?: CancelGroup | null;
@@ -294,20 +298,23 @@ export function ReservationActions({
     hint: option.name === roomType ? "Your room type now" : checkingRoom ? "Requested room type" : `${option.availableUnits} available`,
   }));
   const live = canPrice && preview?.for === quoteUrl ? preview : null;
-  const currentStay = { checkIn, checkOut, roomType };
-  const requestedStay = { checkIn: newCheckIn, checkOut: newCheckOut, roomType: newRoomType };
-  const livePrice = <div className="gc-stack" role="status" aria-live="polite">
-    <div className="gc-current">
+  const currentStay = { checkIn, checkOut, roomType, photo, illustrativePhoto };
+  const requestedStay = { checkIn: newCheckIn, checkOut: newCheckOut, roomType: newRoomType,
+    ...(newRoomType === roomType ? { photo, illustrativePhoto } : {}) };
+  const livePrice = <div className="gc-stack">
+    {changed && datesFit ? <StayComparison current={currentStay} requested={requestedStay} /> : <div className="gc-current">
       <small>Current stay</small>
       <strong>{roomType}</strong>
       <span>{formatStayDate(checkIn)} – {formatStayDate(checkOut)}</span>
-    </div>
+    </div>}
+    <div className="gc-stack" role="status" aria-live="polite">
     {live?.quote ? <>
       <ChangePrice {...live.quote} nights={nights} />
       {live.quote.requiresReview && <p className="gc-status"><Clock3 size={16} aria-hidden="true" />Hotel review required</p>}
     </> : <p>{live?.note ?? (!datesFit ? "Check-out must be after check-in."
       : !changed ? "Change a date or room type to see the new price."
       : checkingRoom ? "Checking your room choice…" : canPrice ? "Checking price…" : "Choose another date or room type.")}</p>}
+    </div>
   </div>;
   const hasAlternatives = roomOptions !== null && roomOptions.some((option) => option.name !== roomType);
 
@@ -328,7 +335,7 @@ export function ReservationActions({
       <Modal
         isOpen={changeOpen && !openRequest}
         onClose={() => setChangeOpen(false)}
-        className="guest-change"
+        className="guest-change" size={quote ? "lg" : "xl"}
         title={quote ? "Review change" : "Change your reservation"}
         aside={quote ? undefined : livePrice}
         unsaved={changed || reason.trim() !== ""}

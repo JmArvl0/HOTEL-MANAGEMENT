@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { displayAmount, hasSeparateBalance, isBookingPayment, paymentCase, paymentState, PaymentStatus } from "@/components/payments/payment-recovery-desk";
 import { Modal } from "@/components/ui/Modal";
 import { ModalNote, ModalRows } from "@/components/ui/modal-parts";
 import { deskMoney as money, folioAmount, TenderIcon } from "@/components/front-desk/desk-finance";
@@ -23,7 +24,8 @@ export default function PaymentDetailsDialog({ item, stay, proofMeta, proof, onC
   onClose: () => void;
 }) {
   const reservation = stay ?? (item.reservation as RecordItem | null | undefined);
-  const amount = money(item.amount);
+  const online = isBookingPayment(item) ? paymentCase(item, reservation) : null;
+  const amount = online ? displayAmount(online.amount) : money(item.amount);
   const status = String(item.status ?? "");
   const pending = status === "pending_verification";
   const deposit = item.purpose === "reservation_deposit" || !item.purpose;
@@ -41,18 +43,20 @@ export default function PaymentDetailsDialog({ item, stay, proofMeta, proof, onC
     <div className="modal-stack">
       <div className="desk-proof-heading">
         <strong>{amount}</strong>
-        <span className="modal-tag" data-tone={tone}>{pendingPaymentLabel(item.status, item.method) ?? sentence(item.status)}</span>
-        <span><TenderIcon method={String(item.method)} /> {method}, {formatPaymentSubmittedAt(item.submitted_at ?? item.verified_at)}</span>
+        {online ? <PaymentStatus row={online} /> : <span className="modal-tag" data-tone={tone}>{pendingPaymentLabel(item.status, item.method) ?? sentence(item.status)}</span>}
+        <span><TenderIcon method={String(item.method)} /> {method}, {formatPaymentSubmittedAt(item.submitted_at ?? item.verified_at ?? item.created_at)}</span>
       </div>
-      {deposit && difference !== 0 && <ModalNote title={`${money(Math.abs(difference))} ${difference > 0 ? "more" : "less"} than the deposit`} tone="warn">The deposit for this stay is {money(expected)}.</ModalNote>}
+      {deposit && !gateway && difference !== 0 && <ModalNote title={`${money(Math.abs(difference))} ${difference > 0 ? "more" : "less"} than the deposit`} tone="warn">The deposit for this stay is {money(expected)}.</ModalNote>}
       {pending && isLegacyGuestPayment(item.method) && <ModalNote>Manual payment review has closed. This submission is kept in the payment record.</ModalNote>}
-      {pending && item.method === "gateway_xendit" && <ModalNote>Xendit confirms payments automatically after settlement.</ModalNote>}
+      {online && !isLegacyGuestPayment(item.method) && <ModalNote>{paymentState(online).advice}</ModalNote>}
       <ModalRows rows={[
         ["For", item.purpose === "reservation_deposit" || !item.purpose ? "Reservation deposit" : sentence(item.purpose)],
         reservation?.room_type && ["Room", text(reservation.room_type)],
         checkIn && checkOut && ["Stay", `${formatStayDate(String(checkIn))} to ${formatStayDate(String(checkOut))}`],
         reservation?.status && ["Reservation", <span key="status" className="modal-tag" data-tone={reservation.status === "cancelled" ? "bad" : undefined}>{sentence(reservation.status)}</span>],
-        ["Reference", text(item.reference)],
+        online && hasSeparateBalance(online) && ["Checkout including balance", displayAmount(online.checkoutAmount)],
+        online?.channel && ["Wallet", online.channel === "PAYMAYA" ? "Maya" : online.channel === "GCASH" ? "GCash" : online.channel],
+        ["Reference", item.reference ? String(item.reference) : "—"],
         item.decision_reason && ["Reason", text(item.decision_reason)],
         proofMeta !== undefined && ["Proof of payment", proofMeta || "None sent"],
       ]} />

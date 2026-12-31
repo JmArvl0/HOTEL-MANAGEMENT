@@ -259,6 +259,37 @@ describe("ManagerApprovalView", () => {
     expect(inbox().getByText("Tan")).toBeTruthy();
   });
 
+  it("compares a guest amendment and lets only Front Desk apply a replacement after a room conflict", async () => {
+    const amendment = {
+      ...approvedStayExtension, request_type: "reservation_modification", requested_by: "guest-account",
+      reservation_id: "stay", current_room_type: "Twin", current_room: "101", stay_dates: "2027-01-29 to 2027-02-01",
+      normal_policy_result: { requiresManagerApproval: true, policyDays: 3 },
+      requested_action: { checkIn: "2027-01-30", checkOut: "2027-02-02", roomType: "Twin", calculatedTotal: 6000, paymentDifference: -500 },
+    } as unknown as RecordItem;
+    const request = vi.fn().mockResolvedValueOnce(Response.json({ data: [
+      { number: "101", floor: 1, type: "Twin" }, { number: "201", floor: 2, type: "Twin" }, { number: "301", floor: 3, type: "Double" },
+    ] }));
+    vi.stubGlobal("fetch", request);
+    const save = vi.fn().mockResolvedValueOnce({ error: "A replacement room is required", roomRequired: true }).mockResolvedValueOnce(undefined);
+    const props = renderView({ items: [amendment], onSave: save });
+    expect(detail().getByText("Current stay")).toBeTruthy();
+    expect(detail().getByText("₱500 less")).toBeTruthy();
+    expect(detail().queryByRole("button", { name: "Apply changes" })).toBeNull();
+    props.update({ role: "front_desk" });
+    fireEvent.click(button("Apply changes"));
+    const dialog = within(screen.getByRole("dialog"));
+    fireEvent.click(dialog.getByRole("button", { name: "Calendar" }));
+    expect(dialog.getByText("Both stays")).toBeTruthy();
+    expect(save).not.toHaveBeenCalled();
+    expect(request).not.toHaveBeenCalled();
+    fireEvent.click(confirm());
+    fireEvent.click(await dialog.findByRole("radio", { name: /Room 201/ }));
+    expect(dialog.getAllByRole("radio")).toHaveLength(1);
+    expect(request).toHaveBeenCalledOnce();
+    fireEvent.click(confirm());
+    await waitFor(() => expect(save).toHaveBeenLastCalledWith(amendment, "execute", "201"));
+  });
+
   it("shows a stamped stay extension and requests a replacement in the same confirmation", async () => {
     const save = vi.fn().mockResolvedValueOnce({ error: "Same-type room move required", roomRequired: true }).mockResolvedValueOnce(undefined);
     renderView({ role: "front_desk", items: [approvedStayExtension], onSave: save });

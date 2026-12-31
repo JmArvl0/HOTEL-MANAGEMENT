@@ -17,7 +17,7 @@ let money: OwnerMoney, readFails: boolean, saveFails: boolean, sent: { url: stri
 beforeEach(() => {
   money = full; readFails = false; saveFails = false; sent = [];
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    if (init?.body) { sent.push({ url: String(input), method: init.method ?? "", body: JSON.parse(String(init.body)) }); if (String(input).includes("coverage")) return Response.json({ data: { ...cover, backupId: "M-3" } }); return saveFails ? Response.json({ error: "down" }, { status: 503 }) : Response.json({ data: { ok: true } }); }
+    if (init?.body) { sent.push({ url: String(input), method: init.method ?? "", body: JSON.parse(String(init.body)) }); if (!saveFails && String(input).includes("xendit-reconciliation")) return Response.json({ data: { outcome: sent.at(-1)?.body.action === "resolve" ? "resolved" : "active" } }); if (String(input).includes("coverage")) return Response.json({ data: { ...cover, backupId: "M-3" } }); return saveFails ? Response.json({ error: "down" }, { status: 503 }) : Response.json({ data: { ok: true } }); }
     if (String(input).includes("coverage")) return Response.json({ data: cover });
     if (String(input).includes("stay-time")) return Response.json({ error: "down" }, { status: 503 });
     return readFails ? Response.json({ error: "down" }, { status: 503 }) : Response.json({ data: money });
@@ -266,4 +266,74 @@ it("keeps paid records readable and searchable without payment actions or assume
   expect(dialog.queryByRole("radio")).toBeNull();
   expect(dialog.getByRole("button", { name: "Print record" })).toBeTruthy();
   expect(sent).toHaveLength(0);
+});
+
+const online = { id: "P-1", guest: "Elena Santos", booking: "RS-2", amount: 7000, late: false, needsSession: true, at: empty.at, merchant: "stay_128" };
+
+it("opens an owner review once, checks the session and confirms findings without collecting or refunding", async () => {
+  money = { ...empty, online: [online], payments: [{ ...online, amount: 3500, checkoutAmount: 7000, purpose: "reservation_deposit",
+    method: "gateway_xendit", reference: "", status: "pending_verification" }] };
+  await open();
+  fireEvent.click(screen.getByRole("tab", { name: "Online payments" }));
+  expect(screen.getAllByRole("button", { name: /Elena Santos/ })).toHaveLength(1);
+  expect(screen.queryByText("₱3,500.00")).toBeNull();
+  press("Review payment");
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getByText("stay_128")).toBeTruthy();
+  type("Xendit session ID", "bad");
+  press("Check Xendit status");
+  expect(dialog.getByRole("alert").textContent).toMatch(/ps-/);
+  expect(sent).toHaveLength(0);
+  type("Xendit session ID", "ps-match");
+  press("Check Xendit status");
+  expect(await dialog.findByText(/guest can still finish/)).toBeTruthy();
+  expect(sent[0]).toEqual({ method: "POST", url: "/api/accounting/xendit-reconciliation", body: { action: "check", paymentId: online.id, sessionId: "ps-match" } });
+  const input = dialog.getByRole("textbox", { name: /Findings/ });
+  fireEvent.change(input, { target: { value: "  short " } });
+  expect(dialog.getByRole("button", { name: "Review findings" }).hasAttribute("disabled")).toBe(true);
+  fireEvent.change(input, { target: { value: "  Matched ledger reference 129  " } });
+  press("Review findings");
+  expect(dialog.getByText(/does not issue a refund/)).toBeTruthy();
+  expect(sent).toHaveLength(1);
+  money = empty;
+  press("Save and close check");
+  expect(await dialog.findByText("Findings recorded.")).toBeTruthy();
+  expect(sent.map(row => row.body)).toEqual([{ action: "check", paymentId: online.id, sessionId: "ps-match" },
+    { action: "resolve", paymentId: online.id, evidence: "Matched ledger reference 129" }]);
+  press("Done");
+  expect(screen.getByText("No online payments recorded.")).toBeTruthy();
+});
+
+it("keeps a late payment draft after a failed refresh and blocks stale resolution", async () => {
+  money = { ...empty, online: [{ ...online, late: true, needsSession: false }] };
+  await open();
+  fireEvent.click(screen.getByRole("tab", { name: "Online payments" }));
+  press("Review payment");
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getByText("Paid after release")).toBeTruthy();
+  fireEvent.change(dialog.getByRole("textbox", { name: /Findings/ }), { target: { value: "Reference 432" } });
+  readFails = saveFails = true;
+  press("Check Xendit status");
+  const retry = await dialog.findByRole("button", { name: "Refresh payments" });
+  expect(dialog.queryByRole("button", { name: "Review findings" })).toBeNull();
+  readFails = saveFails = false;
+  fireEvent.click(retry);
+  expect(await dialog.findByDisplayValue("Reference 432")).toBeTruthy();
+  expect(sent).toHaveLength(1);
+});
+
+it("lists each receipt's share once when Xendit posted both deposit and balance", async () => {
+  const row = { ...online, method: "gateway_xendit", reference: "xendit_728", status: "paid" };
+  money = { ...empty, payments: [
+    { ...row, amount: 2100, checkoutAmount: 7000, purpose: "reservation_deposit" },
+    { ...row, id: "P-2", reference: "xendit_728:balance", amount: 4900, purpose: "stay_payment" },
+  ] };
+  await open();
+  fireEvent.click(screen.getByRole("tab", { name: "Online payments" }));
+  expect(screen.getByRole("button", { name: /Elena Santos.*2,100/ })).toBeTruthy();
+  expect(screen.getByText("Checkout including balance").parentElement?.textContent).toContain("₱7,000.00");
+  press(/Elena Santos.*4,900/);
+  expect(screen.getByText("Posted amount").parentElement?.textContent).toContain("₱4,900.00");
+  expect(screen.queryByText("Checkout including balance")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Review payment" })).toBeNull();
 });

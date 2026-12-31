@@ -10,6 +10,8 @@ import { canRequestApprovalType } from "@/lib/permissions";
 import { ROOM_TYPE_CHANGE_REASONS } from "@/lib/room-type-change-reasons";
 import type { RecordItem } from "@/lib/types";
 import { useHotelResource } from "./hotel-operations-client";
+import { StayComparison } from "@/components/shared/stay-change";
+import { changeText } from "@/lib/change-stay";
 import { ExtensionCalendar } from "@/components/shared/extension-calendar";
 import styles from "./staff-booking-dialog.module.css";
 import "./exception-intake.css";
@@ -97,6 +99,9 @@ export function ExceptionReview({ request, reservation, reason, onEdit, onClose,
         <strong>{type === "room_type_exception" ? "Room change at check-in" : labels[type]}</strong>
         <p>{effect}</p>
       </div>
+      {type === "reservation_modification" && <StayComparison
+        current={{ roomType: changeText(reservation.room_type), checkIn: changeText(reservation.check_in), checkOut: changeText(reservation.check_out) }}
+        requested={{ roomType: changeText(requestedAction.roomType), checkIn: changeText(requestedAction.checkIn), checkOut: changeText(requestedAction.checkOut) }}/>}
       <dl className="ex-facts">
         {facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
         <div><dt>{type === "room_type_exception" || type === "room_upgrade" ? "Note" : "Reason"}</dt><dd>{reason.trim()}</dd></div>
@@ -185,7 +190,6 @@ export function ExceptionIntake({ reservation, checkoutOnly, upgradeInitially, b
       effect = target.responsibility === "guest" ? "The guest must agree to any additional charge before the move." : "The hotel covers any increase. The guest keeps the booked price.";
     } else if (kind === "reservation_modification") {
       Object.assign(requestedAction, { checkIn, checkOut, roomType: roomType.trim() });
-      facts.push(["Requested stay", formatStayDate(checkIn) + " – " + formatStayDate(checkOut)], ["Requested room type", roomType]);
       effect = "The current booking stays in place until Front Desk applies the approved change.";
     } else if (kind === "stay_extension") {
       requestedAction.requestedCheckOut = checkOut;

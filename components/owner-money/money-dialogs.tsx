@@ -1,9 +1,8 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { CheckCircle2, CirclePause, Download, RefreshCw } from "lucide-react";
+import { CheckCircle2, CirclePause, Download } from "lucide-react";
 import { FeeArt } from "@/components/manager/fee-art";
-import { dateOf, possessive } from "@/components/cash-review/review-dialog";
 import { day as dayText, peso } from "@/components/folios/folio-dialog";
 import { Choice, Figure, FinanceSteps, MoneyDialog, NoteField, PesoField, recordAbout, recordName, TextField, useTask, weekday } from "@/components/owner-money/money-parts";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
@@ -13,7 +12,7 @@ import { userMessage } from "@/lib/errors";
 import type { FinanceExportFormat } from "@/lib/finance-export";
 import { readAmount } from "@/lib/folios";
 import type { HotelFee, OperatingDayCoverage } from "@/lib/hotel-operations";
-import { answersFor, canResend, FINANCE_STATE, STATEMENT_METHODS, type FinanceAnswer, type FinanceRecord, type MoneyDay, type OnlineCheck, type OwnerMoney } from "@/lib/owner-money";
+import { answersFor, canResend, FINANCE_STATE, STATEMENT_METHODS, type FinanceAnswer, type FinanceRecord, type MoneyDay, type OwnerMoney } from "@/lib/owner-money";
 import { RefundOutcome } from "@/components/refunds/refund-outcome";
 import { saveBlob } from "@/lib/receipt-image";
 
@@ -47,42 +46,6 @@ function FinanceReview({ record, live, back, send, onClose }: Base & { record: F
       {answer === "rejected" && <NoteField id="hm-reason" label="Finance's reason" value={note} onChange={setNote} task={task} hint="Example: the account name does not match" />}</>}>
     {record.state === "back" && record.note && <div className="hs-note hc-said"><span>Finance wrote</span><p>{record.note}</p></div>}
     {!live && choices.length > 0 && !task.saved && OFF}
-  </MoneyDialog>;
-}
-
-const CHECKED: Record<string, string> = { active: "The guest can still finish paying. Check again later.", review_required: "Xendit has this payment. Handle it, then write what you did." };
-/** An online payment HAVEN could not match. The check only reads Xendit's answer. */
-export function OnlineDialog({ item, waiting, live, send, onClose }: Base & { item: OnlineCheck; waiting: boolean; live: boolean }) {
-  const [note, setNote] = useState("");
-  const [session, setSession] = useState("");
-  const [asking, setAsking] = useState(false);
-  const [asked, setAsked] = useState("");
-  const [failed, setFailed] = useState("");
-  const url = "/api/accounting/xendit-reconciliation", evidence = note.trim();
-  const task = useTask(evidence.length < 8 && { field: "hm-found", text: "Write what you found and a reference." }, async () => {
-    await send(url, { action: "resolve", paymentId: item.id, evidence });
-    return "Payment check closed.";
-  }, evidence);
-  async function ask() {
-    const sessionId = session.trim();
-    if (item.needsSession && !/^ps-[a-zA-Z0-9-]{1,60}$/.test(sessionId)) { setFailed("Enter the session ID from Xendit. It starts with ps-."); document.getElementById("hm-session")?.focus(); return; }
-    setAsking(true); setFailed(""); setAsked("");
-    try { const { outcome } = await send<{ outcome: string }>(url, { action: "check", paymentId: item.id, ...(sessionId && { sessionId }) }); setAsked(CHECKED[outcome] ?? "Xendit's answer is saved in HAVEN."); }
-    catch (problem) { setFailed(userMessage(problem, "Xendit could not be checked. Try again.")); }
-    finally { setAsking(false); }
-  }
-  // Xendit's own answer can close the check, and then there is nothing left to write.
-  const closed = !waiting && !task.busy && !task.saved && !asking;
-  return <MoneyDialog title={`${possessive(item.guest)} online payment`} about={`${dateOf(item.at)}, booking ${item.booking}`} task={task} action="Save and close check" blocked={asking} onClose={onClose}
-    aside={<Hero label={item.late ? "Paid after the room was released" : "We do not know if this went through"} value={peso(item.amount)}><p>{item.late ? "Xendit has the guest's money, but the booking no longer holds a room." : "The checkout stopped before Xendit confirmed it."}</p></Hero>}
-    form={live && !closed && <>
-      <div className="hm-ask"><div><strong>Xendit status</strong></div><button type="button" className="btn btn-soft" disabled={asking || task.busy} onClick={() => void ask()}><RefreshCw size={16} aria-hidden />{asking ? "Checking…" : asked ? "Check again" : "Check status"}</button>
-        {item.needsSession && <TextField id="hm-session" label="Xendit session ID" value={session} onChange={setSession} task={task} hint="Starts with ps-" max={63} />}
-        {asked && <p role="status">{asked}</p>}{failed && <p className="hr-error" role="alert">{failed}</p>}</div>
-      <NoteField id="hm-found" label="What did you find?" value={note} onChange={setNote} task={task} hint={item.late ? "Example: refund reference, or the new booking" : "Example: not paid, checked in Xendit on December 23"} />
-      <p className="hs-note">Saving closes this check. It does not send money back.</p></>}>
-    {closed && <p className="hs-note" role="status">{asked || "This check is closed."} Nothing more is needed here.</p>}
-    {!live && !closed && OFF}
   </MoneyDialog>;
 }
 

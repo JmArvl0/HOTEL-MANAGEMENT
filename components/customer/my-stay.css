@@ -250,12 +250,6 @@
 .my-stay-status { color: var(--st-warn-fg); background: var(--st-warn-bg); }
 .my-stay-room h2 { font: 500 clamp(26px,3cqi,36px)/1.2 var(--font-display); margin: 10px 0 0; }
 .my-stay-room p { margin: 8px 0 0; font-size: 14px; }
-.my-stay-progress { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; list-style: none; margin: 0; padding: 18px 24px; border-block: 1px solid var(--cp-line-soft); }
-.my-stay-progress li { display: flex; align-items: center; gap: 8px; font: 500 13px/1.4 var(--font-sans); color: var(--cp-muted); }
-.my-stay-progress li>span { display: grid; place-items: center; width: 24px; height: 24px; flex: none; border: 1px solid var(--cp-line); border-radius: 50%; font-variant-numeric: tabular-nums; }
-.my-stay-progress li[data-state="current"] { color: var(--cp-text); font-weight: 700; }
-.my-stay-progress li[data-state="current"]>span { background: #294ecc; color: white; border-color: #294ecc; }
-.my-stay-progress li[data-state="complete"]>span { color: var(--cp-positive); border-color: var(--cp-positive); }
 .my-stay-next, .my-stay-empty { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 20px 24px; }
 .my-stay-next { background: var(--cp-panel-2); }
 .my-stay-next h3, .my-stay-payment h3 { font: 650 17px/1.35 var(--font-sans); }
@@ -282,7 +276,6 @@
   .my-stay-image { min-height: 155px; }
   .my-stay-room-copy, .my-stay-payment { padding: 18px; }
   .my-stay-preferences { padding-inline: 18px; }
-  .my-stay-progress { grid-template-columns: repeat(2,minmax(0,1fr)); padding: 16px; }
   .my-stay-payment dl { grid-template-columns: minmax(0,1fr); gap: 10px; }
   .my-stay-payment dl > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .my-stay-payment dd { margin: 0; font-size: 17px; }
@@ -310,7 +303,6 @@
   .my-stay-overview .pocket-actions a { min-height: 80px; gap: 7px; }
   .pocket-next .pocket-open { flex-grow: 1; }
   .pocket-next > div { flex-grow: 1; }
-  .my-stay-progress { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .pocket-pass, .pocket-actions a, .pocket-next .pocket-open, .pocket-links a { transition: background-color .15s ease, border-color .15s ease, transform .15s ease; }
@@ -323,10 +315,6 @@
 .booking-optional .booking-form-options { margin-top:0; }
 .booking-field-error { display:block; font-size:13px; color:var(--cp-danger,var(--danger)); line-height:1.5; margin-top:6px; }
 .customer-shell .arrival-field input[aria-invalid="true"] { border-color:var(--cp-danger); }
-.my-stay-payment-recovery { padding:24px 0; }
-.my-stay-payment-recovery h2 { font-size:22px; }
-.my-stay-payment-recovery p { font-size:14px; line-height:1.7; max-width:65ch; }
-.my-stay-payment-recovery>a { display:inline-flex; align-items:center; min-height:44px; text-decoration:underline; }
 .room-deposit-estimate { display:block; font-size:12px; color:var(--cp-muted,var(--muted)); margin-top:6px; }
 .customer-shell .booking-form-grid input,
 .customer-shell .booking-form-grid select,
