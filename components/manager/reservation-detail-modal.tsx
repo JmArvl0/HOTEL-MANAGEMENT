@@ -18,6 +18,7 @@ import type { RecordItem } from "@/lib/types";
 import ReservationPartyPanel from "@/components/manager/reservation-party-panel";
 import ReservationReadinessPanel from "@/components/manager/reservation-readiness-panel";
 import ReservationActivity from "./reservation-activity";
+import { RoomAssignmentHistory } from "./room-assignment-history";
 import { HotelPdfDownload } from "@/components/ui/hotel-pdf-download";
 import { ReservationDnrOverridePanel } from "@/components/manager/guest-flags-panel";
 import HotelFeePicker from "@/components/manager/hotel-fee-picker";
@@ -379,7 +380,7 @@ export function ReservationDetailModal({ inline, guestQueue, billingOnly, onView
           onEditState={setRegisterState} onChanged={refresh} canSetDnd={canSetDnd} />
       </Modal>}
     </>}
-    {oversight && <ReservationDnrOverridePanel reservationId={String(reservation.id)} />}
+    {oversight && <ReservationDnrOverridePanel reservationId={String(reservation.id)} reference={reference} status={String(reservation.status)} />}
     </div>
     <div role="tabpanel" id={`${tabId}-panel-payments`} aria-labelledby={`${tabId}-tab-payments`} hidden={activeTab !== "payments"} className="rd-tab-panel rd-tab-list">
     {folio}
@@ -404,7 +405,11 @@ export function ReservationDetailModal({ inline, guestQueue, billingOnly, onView
     {detail.requests.length > 0 && <section className="reservation-payment-history rd-list">
       <h3><Bell size={15} aria-hidden="true" /> Guest requests</h3>
       {detail.requests.map(request => <div className="rd-row" key={request.id}>
-        <div className="rd-row-main"><span className="rd-row-title">{label(request.request)} <span className="rd-row-sub">· {label(request.department)}</span></span></div>
+        <div className="rd-row-main">
+          <span className="rd-row-title">{label(request.request)} <span className="rd-row-sub">· {label(request.department)}</span></span>
+          {request.request_type === "stay_extension" && request.requested_check_out &&
+            <span className="rd-row-sub">Requested checkout · {fmtDate(request.requested_check_out)}</span>}
+        </div>
         <div className="rd-row-foot"><StatusBadge status={String(request.status)} label={label(request.status)} /></div>
       </div>)}
     </section>}
@@ -419,21 +424,7 @@ export function ReservationDetailModal({ inline, guestQueue, billingOnly, onView
     <div role="tabpanel" id={`${tabId}-panel-history`} aria-labelledby={`${tabId}-tab-history`} hidden={activeTab !== "history"} className="rd-tab-panel rd-tab-list">
     {oversight && <ReservationLifecycle detail={detail} />}
     <ReservationActivity reservation={reservation} assignments={detail.assignments} payments={detail.payments} closedAt={detail.closedAt} />
-    <details className="reservation-payment-history rd-list reservation-room-history">
-      <summary><DoorClosed size={15} aria-hidden="true" /> Room history · {detail.assignments.length} recorded allocations</summary>
-      {!detail.assignments.length && <p>No room allocations recorded.</p>}
-      {detail.assignments.map(assignment => <div className="rd-row" key={assignment.id}>
-        <div className="rd-row-main">
-          <span className="rd-row-title">
-            {label(assignment.room_id)} <span className="rd-row-sub">· {label(assignment.reason || "Room assignment")} ·{" "}
-              {label(assignment.check_in)} to {label(assignment.check_out)}</span>
-          </span>
-        </div>
-        <div className="rd-row-foot">
-          <StatusBadge status={String(assignment.status)} label={label(assignment.status)} />
-        </div>
-      </div>)}
-    </details>
+    <RoomAssignmentHistory assignments={detail.assignments} />
     {oversight && <section className="reservation-payment-history rd-list">
       <h3><BedDouble size={15} aria-hidden="true" /> Room &amp; readiness</h3>
       <div className="rd-row">

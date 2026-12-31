@@ -103,13 +103,14 @@ function renderView(overrides: Partial<Parameters<typeof ManagerApprovalView>[0]
   return { ...props, update: (next: Partial<typeof props>) => view.rerender(<ManagerApprovalView {...props} {...next}/>) };
 }
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 const cards = () => within(screen.getByRole("group", { name: "Approvals queue summary" }));
 const inbox = () => within(screen.getByRole("region", { name: "Request inbox" }));
 const detail = () => within(screen.getByRole("article", { name: "Request details" }));
 const button = (name: string) => screen.getByRole("button", { name });
-const confirm = () => within(screen.getByRole("dialog")).getByRole("button", { name: /^(?!Cancel|Close)/ });
+const confirm = () => within(screen.getByRole("dialog")).getAllByRole("button")
+  .find(button => button.getAttribute("type") === "submit") as HTMLButtonElement;
 const upgrade = {
   ...approvedStayExtension, request_type: "room_upgrade", guest_accepted_at: null,
   requested_action: { requestedRoomType: "Deluxe",
@@ -271,6 +272,33 @@ describe("ManagerApprovalView", () => {
     fireEvent.change(await screen.findByLabelText("Room number or ID"), { target: { value: "401" } });
     fireEvent.click(confirm());
     await waitFor(() => expect(save).toHaveBeenLastCalledWith(approvedStayExtension, "execute", "401"));
+  });
+
+  it("browses only approved upgrade candidates and never executes from the room search field", async () => {
+    const request = vi.fn()
+      .mockResolvedValueOnce(Response.json({ data: [], alternativeRoomTypes: [{roomTypeId:"deluxe",roomTypeName:"Deluxe"}] }))
+      .mockResolvedValueOnce(Response.json({ data: [
+        { number:"202", floor:2, type:"Deluxe" }, { number:"203", floor:2, type:"Twin" },
+        { number:"301", floor:3, type:"Deluxe" },
+      ]}));
+    vi.stubGlobal("fetch",request);
+    const approved = { ...upgrade, reservation_id:"stay/1", current_room:"202", guest_accepted_at:ago(1) };
+    const props = renderView({role:"front_desk",items:[approved]});
+    expect(request).not.toHaveBeenCalled();
+    fireEvent.click(button("Assign upgraded room"));
+    const choice = await screen.findByRole("radio", { name:/Room 301/ });
+    expect(request.mock.calls.map(call => call[0])).toEqual([
+      "/api/front-desk/reservations/stay%2F1/eligible-rooms",
+      "/api/front-desk/reservations/stay%2F1/eligible-rooms?roomTypeId=deluxe",
+    ]);
+    expect(screen.getAllByRole("radio")).toHaveLength(1);
+    expect(confirm().disabled).toBe(true);
+    fireEvent.click(choice);
+    expect(fireEvent.keyDown(screen.getByRole("searchbox", {name:"Search eligible rooms"}), {key:"Enter"})).toBe(false);
+    fireEvent.click(button("Compare"));
+    expect(props.onSave).not.toHaveBeenCalled();
+    fireEvent.click(confirm());
+    await waitFor(() => expect(props.onSave).toHaveBeenCalledWith(approved,"execute","301"));
   });
 
   it("separates guest acceptance from execution and reflects the updated queue after refresh", async () => {

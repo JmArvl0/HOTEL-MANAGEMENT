@@ -23,8 +23,7 @@ describe("arrival room suggestions", () => {
     expect(route).toContain('supabase.rpc("front_desk_arrival_room_suggestions", { p_reservation_id: id })');
   });
 
-  it("the arrival dialog lists suggestions and labels rooms that are not yet ready", () => {
+  it("loads the arrival-specific inventory in the check-in dialog", () => {
     expect(dialog).toContain("/arrival-rooms`");
-    expect(dialog).toContain('room.readyNow === false ? waitingLabel(room) : "Ready"');
   });
 });

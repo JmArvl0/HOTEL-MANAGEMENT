@@ -22,7 +22,7 @@ import type { FormDialogProps, FormField, ChecklistDialogProps, RoomSelectDialog
  *   const role = await dialogs.askSelect({...});       // string | null
  *   const data  = await dialogs.askForm({...});        // Record | null
  *   const data  = await dialogs.askMultiStep({...});   // Record | null
- *   const room  = await dialogs.askRoom({...});        // room number | null
+ *   const room  = await dialogs.askRoom({...});        // room and reason | null
  *   const flags = await dialogs.askChecklist({...});   // Record<string, boolean> | null
  *
  * Only one dialog can be open at a time; asking while one is pending dismisses
@@ -83,7 +83,7 @@ export interface AskMultiStepOptions extends Omit<AskFormOptions, "submit" | "as
   submitText?: string;
   steps: { title: string; description?: string; fields: FormField[] }[];
 }
-export type AskRoomOptions = Pick<RoomSelectDialogProps, "title" | "message" | "rooms" | "currentRoom" | "aside">;
+export type AskRoomOptions = Pick<RoomSelectDialogProps, "title" | "message" | "rooms" | "currentRoom" | "stay" | "loadRooms" | "aside">;
 export type AskChecklistOptions = Pick<ChecklistDialogProps, "title" | "message" | "items" | "submitText" | "cancelText">;
 
 export type AskFormData = Record<string, string | number | boolean>;
@@ -123,7 +123,7 @@ export function useActionDialogs() {
   const askMultiStep = (options: AskMultiStepOptions) =>
     ask("multistep", options) as Promise<AskFormData | null>;
   const askRoom = (options: AskRoomOptions) =>
-    ask("room", options) as Promise<string | null>;
+    ask("room", options) as Promise<{ room: string; reason: string } | null>;
   const askChecklist = (options: AskChecklistOptions) =>
     ask("checklist", options) as Promise<Record<string, boolean> | null>;
 
@@ -186,7 +186,7 @@ export function useActionDialogs() {
           <RoomSelectDialog
             isOpen
             onClose={cancel}
-            onSelect={(room) => commit(room)}
+            onSelect={(room, reason) => commit({ room, reason: reason ?? "" })}
             {...(pending.props as AskRoomOptions)}
           />
         );

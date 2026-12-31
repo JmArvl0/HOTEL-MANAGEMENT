@@ -1,75 +1,227 @@
 "use client";
-import { guestFlagBadges } from "@/lib/guest-directory";
-import { userMessage } from "@/lib/errors";
-import {useState} from "react";
-import {hotelRequest,useHotelResource} from "./hotel-operations-client";
-import type {Role} from "@/lib/types";
-import type {GuestOperationalFlags,GuestOperationalFlag} from "@/lib/guest-flags";
 
-const flagLabels = Object.fromEntries(guestFlagBadges.map(flag => [flag.type, flag.label]));
-export default function GuestFlagsPanel({guestId,role,onChanged}:{guestId:string;role:Role;onChanged?:()=>void}){
- const{data,error,loading,refresh}=useHotelResource<GuestOperationalFlags>(`/api/staff/guests/${encodeURIComponent(guestId)}/flags`);
- const[flagType,setFlagType]=useState<GuestOperationalFlag["flagType"]>("vip"),[instructions,setInstructions]=useState(""),[restricted,setRestricted]=useState(""),[expiry,setExpiry]=useState(""),[reason,setReason]=useState(""),[revokeReason,setRevokeReason]=useState(""),[selected,setSelected]=useState<string|null>(null),[busy,setBusy]=useState(false),[failure,setFailure]=useState(""),[notice,setNotice]=useState("");
- const canManage=role==="manager"||role==="owner";
- async function create(event:React.FormEvent){event.preventDefault();setBusy(true);setFailure("");setNotice("");
-  try{await hotelRequest(`/api/staff/guests/${encodeURIComponent(guestId)}/flags`,{flagType,instructions:instructions.trim()||null,restrictedNote:flagType==="do_not_rent"||flagType==="security_alert"?restricted.trim()||null:null,expiresAt:expiry?new Date(expiry).toISOString():null,reason:reason.trim()});
-   setInstructions("");setRestricted("");setExpiry("");setReason("");setNotice("Guest flag recorded.");await refresh();onChanged?.();
-  }catch(e){setFailure(userMessage(e, "Unable to record guest flag."));}finally{setBusy(false);}
- }
- async function revoke(flag:GuestOperationalFlag){setBusy(true);setFailure("");setNotice("");
-  try{await hotelRequest(`/api/staff/guests/${encodeURIComponent(guestId)}/flags`,{flagId:flag.id,version:flag.version,reason:revokeReason.trim()},"PATCH");
-   setSelected(null);setRevokeReason("");setNotice("Guest flag revoked and logged.");await refresh();onChanged?.();
-  }catch(e){setFailure(userMessage(e, "Unable to revoke guest flag."));}finally{setBusy(false);}
- }
- return <section className="hotel-ops guest-flags" aria-label="Guest operational flags">
-  <h3>Operational guest flags</h3>
-  <p>{canManage ? "Front Desk can see operational instructions. Restricted notes stay with management." : "Follow these instructions during the guest’s stay."}</p>
-  {(failure||error)&&<p role="alert">{failure||error}</p>}{notice&&<p role="status">{notice}</p>}
-  {loading&&!data?<p role="status">Loading guest flags…</p>:data?.items.length?<ul className="hotel-ops-list">{data.items.map(flag=><li key={flag.id}>
-   <div><strong className="guest-flag" data-tone={guestFlagBadges.find(item => item.type === flag.flagType)?.status}>{flagLabels[flag.flagType]}</strong><p>{flag.instructions??"No operational instruction recorded."}</p>
-    {canManage&&flag.restrictedNote?<small>Restricted management note: {flag.restrictedNote}</small>:flag.flagType==="security_alert"||flag.flagType==="do_not_rent"?<small>Restricted note available to Management only.</small>:null}
-    {flag.expiresAt&&<small>Expires {new Date(flag.expiresAt).toLocaleString()}</small>}
-   </div>
-   {canManage&&<div className="hotel-ops-fields">{selected===flag.id?<><label>Revocation reason<textarea required minLength={3} maxLength={500} value={revokeReason} onChange={event=>setRevokeReason(event.target.value)}/></label><div className="btn-row"><button type="button" className="btn btn-accent" disabled={busy||revokeReason.trim().length<3} onClick={()=>void revoke(flag)}>Confirm revoke</button><button type="button" className="btn btn-soft" onClick={()=>setSelected(null)}>Cancel</button></div></>:<button className="btn btn-soft" type="button" onClick={()=>{setSelected(flag.id);setRevokeReason("");}}>Revoke flag</button>}</div>}
-  </li>)}</ul>:error?<button type="button" className="btn btn-soft" onClick={()=>void refresh()}>Retry flags</button>:<p>No active operational flags.</p>}
-  {canManage&&<details className="guest-flag-create"><summary>Add operational flag</summary>
-  <form onSubmit={create} className="hotel-ops-fields">
-   <label>Flag type<select value={flagType} onChange={event=>setFlagType(event.target.value as GuestOperationalFlag["flagType"])}>{Object.entries(flagLabels).map(([key,value])=><option key={key} value={key}>{value}</option>)}</select></label>
-   <label>Operational instruction<textarea maxLength={500} value={instructions} onChange={event=>setInstructions(event.target.value)} placeholder="Instructions visible to Front Desk"/></label>
-   {flagType==="do_not_rent"||flagType==="security_alert"?<label>Restricted management note<textarea required={flagType==="do_not_rent"} minLength={3} maxLength={1000} value={restricted} onChange={event=>setRestricted(event.target.value)}/></label>:null}
-   <label>Expires at (optional)<input type="datetime-local" value={expiry} onChange={event=>setExpiry(event.target.value)}/></label>
-   <label>Reason<textarea required minLength={3} maxLength={500} value={reason} onChange={event=>setReason(event.target.value)}/></label>
-   <div className="btn-row"><button className="btn btn-accent" disabled={busy||reason.trim().length<3||(flagType==="do_not_rent"&&restricted.trim().length<3)}>{busy?"Saving…":"Add flag"}</button><button type="button" className="btn btn-soft" disabled={loading||busy} onClick={()=>void refresh()}>Refresh flags</button></div>
-  </form></details>}
- </section>;
+import { useRef, useState } from "react";
+import {
+  Accessibility, ArrowRight, Ban, Check, ChevronDown, ChevronRight, Clock3, Crown, DoorOpen, Flag,
+  HandHeart, LockKeyhole, Plus, RefreshCw, ShieldAlert, ShieldCheck, Trash2,
+} from "lucide-react";
+import { Modal } from "@/components/ui/Modal";
+import { formatHotelDateTime, formatStayDate, HOTEL_TIME_ZONE } from "@/lib/format";
+import type { GuestOperationalFlag, GuestOperationalFlags, ReservationDnrFlag } from "@/lib/guest-flags";
+import type { RecordItem, Role } from "@/lib/types";
+import { FlagChange, ManagementNote, expiryLabel, flagLabel, purposes, type Exception } from "./guest-flag-change";
+import { useHotelResource } from "./hotel-operations-client";
+import css from "./guest-flags.module.css";
+
+const icons = { vip: Crown, security_alert: ShieldAlert, do_not_rent: Ban, special_handling: HandHeart, accessibility: Accessibility };
+const shortDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: HOTEL_TIME_ZONE });
+const stayLabel = (stay: RecordItem) => String(stay.confirmation_number || stay.id);
+const stayStatus = (status: string) => ({ pending: "Pending", confirmed: "Confirmed", checked_in: "Checked in" })[status] || status.replaceAll("_", " ");
+
+function KeySleeve({ type }: { type: GuestOperationalFlag["flagType"] }) {
+  const Icon = icons[type];
+  return <svg className={css.sleeve} viewBox="0 0 156 114" fill="none" aria-hidden>
+    <g transform="rotate(10 103 57)">
+      <rect x="61" y="15" width="76" height="88" rx="8" fill="#f2cf9a" stroke="#234846" strokeWidth="2" />
+      <path d="M69 30h59M69 36h59M69 42h59M69 48h59M69 54h59M69 60h59M69 66h59M69 72h59M69 78h59" stroke="#bf945e" strokeWidth="1.5" />
+    </g>
+    <g transform="rotate(-10 79 58)">
+      <rect x="24" y="19" width="102" height="72" rx="9" fill="#fff9ef" stroke="#153c3b" strokeWidth="2.1" />
+      <path d="M25 36h100" stroke="#175951" strokeWidth="12" />
+      <path d="M36 58h26M36 65h18M36 72h23" stroke="#356761" strokeWidth="3" strokeLinecap="round" />
+      <rect x="76" y="50" width="37" height="31" rx="5" fill="var(--flag-tint)" />
+      <Icon x="84" y="55" width="21" height="21" color="var(--flag-tone)" strokeWidth="2.1" />
+    </g>
+    <path d="M18 96H7M146 35h7M29 13l-5-7" stroke="#8da69d" strokeWidth="2" strokeLinecap="round" />
+  </svg>;
 }
 
-type DnrItems={items:import("@/lib/guest-flags").ReservationDnrFlag[]};
-export function ReservationDnrOverridePanel({reservationId}:{reservationId:string}){
- const{data,error,loading,refresh}=useHotelResource<DnrItems>(`/api/staff/reservations/${encodeURIComponent(reservationId)}/flag-overrides`);
- const[purpose,setPurpose]=useState<"booking"|"check_in">("check_in"),[expiresAt,setExpiresAt]=useState(""),[reason,setReason]=useState(""),[busy,setBusy]=useState<string|null>(null),[failure,setFailure]=useState(""),[notice,setNotice]=useState("");
- async function create(flag:import("@/lib/guest-flags").ReservationDnrFlag){setBusy(flag.flagId);setFailure("");setNotice("");
-  if(!expiresAt){setFailure("Choose when this exception expires.");setBusy(null);return;}
-  try{await hotelRequest(`/api/staff/reservations/${encodeURIComponent(reservationId)}/flag-overrides`,{flagId:flag.flagId,purpose,flagVersion:flag.flagVersion,reason:reason.trim(),expiresAt:new Date(expiresAt).toISOString()});
-   setNotice("Reservation-specific Do Not Rent exception recorded.");setReason("");await refresh();
-  }catch(e){setFailure(userMessage(e, "Unable to record exception."));}finally{setBusy(null);}
- }
- async function revoke(id:string,version:number){setBusy(id);setFailure("");setNotice("");
-  try{await hotelRequest(`/api/staff/reservations/${encodeURIComponent(reservationId)}/flag-overrides/${id}`,{version,reason:reason.trim()},"DELETE");setNotice("Reservation exception revoked.");setReason("");await refresh();}
-  catch(e){setFailure(userMessage(e, "Unable to revoke exception."));}finally{setBusy(null);}
- }
- return <section className="hotel-ops" aria-label="Do Not Rent reservation review"><h3>Do Not Rent review</h3><p>Management exceptions apply to one reservation, one active flag version, one purpose and a stated expiry. They do not waive other arrival requirements.</p>
-  {(error||failure)&&<p role="alert">{failure||error}</p>}{notice&&<p role="status">{notice}</p>}
-  {loading&&!data?<p role="status">Checking active restrictions…</p>:data?.items.length?<>
-   {data.items.map(flag=><article key={flag.flagId} className="hotel-ops-list"><strong>{flag.guestName} · Do Not Rent</strong><p>{flag.restrictedNote}</p>{flag.instructions&&<p>Operational instruction: {flag.instructions}</p>}
-    {flag.overrides.map(item=><p key={item.id}>Active {item.purpose.replaceAll("_"," ")} exception until {new Date(item.expiresAt).toLocaleString()} <button type="button" className="btn btn-soft" disabled={busy===item.id||reason.trim().length<3} onClick={()=>void revoke(item.id,item.version)}>Revoke</button></p>)}
-    <div className="hotel-ops-fields"><label>Exception purpose<select value={purpose} onChange={event=>setPurpose(event.target.value as typeof purpose)}><option value="check_in">Check-in</option><option value="booking">Booking confirmation</option></select></label>
-     <label>Expires at<input type="datetime-local" value={expiresAt} onChange={event=>setExpiresAt(event.target.value)}/></label>
-     <label>Approval reason<textarea required minLength={3} maxLength={500} value={reason} onChange={event=>setReason(event.target.value)}/></label>
-     <button type="button" className="btn btn-accent" disabled={busy===flag.flagId||reason.trim().length<3||!expiresAt} onClick={()=>void create(flag)}>Approve this reservation exception</button>
+function Refresh({ label, disabled, refresh }: { label: string; disabled: boolean; refresh: () => void }) {
+  return <button className={css.iconButton} aria-label={label} title={label} type="button" disabled={disabled} onClick={refresh}>
+    <RefreshCw size={16} aria-hidden />
+  </button>;
+}
+
+type DnrProps = {
+  reservationId: string; reference?: string; status?: string; restriction?: GuestOperationalFlag;
+};
+
+export function ReservationDnrOverridePanel(props: DnrProps) {
+  return <DnrReview key={[props.reservationId, props.status, props.restriction?.id, props.restriction?.version].join("/")} {...props} />;
+}
+
+function DnrReview({ reservationId, reference = reservationId, status, restriction }: DnrProps) {
+  const url = "/api/staff/reservations/" + encodeURIComponent(reservationId) + "/flag-overrides";
+  const { data, error, loading, refresh } = useHotelResource<{ items: ReservationDnrFlag[] }>(url);
+  const [selected, select] = useState<string>();
+  const [change, edit] = useState<"approve" | Exception>();
+  const [notice, say] = useState("");
+  const rows = (data?.items ?? []).filter(row => !restriction ||
+    (row.flagId === restriction.id && row.flagVersion === restriction.version));
+  const row = rows.find(item => item.flagId === selected);
+  const context = reference + (status ? " · " + stayStatus(status) : "");
+  const allowed: Exception["purpose"][] = [];
+  if (status === "checked_in" || status === "confirmed") allowed.push("check_in");
+  if (status === "pending" || status === "confirmed") allowed.push("booking");
+  const choices = allowed.filter(purpose => !row?.overrides.some(item => item.purpose === purpose));
+  const reload = () => { say(""); void refresh(); };
+  const feedback = <>
+    {notice && <p className={css.notice} role="status">{notice}</p>}
+    {error && <p className={css.error} role="alert">{error}</p>}
+    {loading && <small role="status">Checking restrictions…</small>}
+  </>;
+
+  return <section className={css.surface + " " + css.bound} aria-label="Do Not Rent reservation review">
+    <div className={css.spread}>
+      {restriction ? <span className={css.meta}><DoorOpen aria-hidden size={16} />{context}</span>
+        : <h3><ShieldCheck aria-hidden size={18} />Do Not Rent review</h3>}
+      <Refresh label="Refresh flag review" disabled={loading} refresh={reload} />
     </div>
-   </article>)}
-  </>:<p>No active Do Not Rent flags are linked to this reservation.</p>}
-  <button type="button" className="btn btn-soft" disabled={loading} onClick={()=>void refresh()}>Refresh flag review</button>
- </section>;
+    {!row && feedback}
+    {!loading && !error && rows.length === 0 &&
+      <p>{restriction ? "This flag is unavailable for this stay. Refresh guest flags." : "No active Do Not Rent restrictions."}</p>}
+    {rows.map(item => <div key={item.flagId} className={css.binding}>
+      {!restriction && <strong>{item.guestName} · Do Not Rent</strong>}
+      {!error && !loading && (item.overrides.length ? item.overrides.map(ex =>
+        <p key={ex.id}>{purposes[ex.purpose]} exception · {expiryLabel(ex.expiresAt)}</p>) : <p>No active exception for this stay.</p>)}
+      <button className={css.action} type="button" aria-haspopup="dialog" disabled={!!error || loading}
+        onClick={() => { select(item.flagId); say(""); }}><ShieldCheck aria-hidden size={17} />Review exceptions</button>
+    </div>)}
+    {row && <Modal isOpen title="Do Not Rent review" description={row.guestName + " · " + context}
+      onClose={() => select(undefined)} footer={<>
+        <button type="button" className="btn btn-soft" onClick={() => select(undefined)}>Done</button>
+        {choices.length > 0 && <button type="button" className="btn btn-accent" disabled={!!error || loading} onClick={() => edit("approve")}>
+          <Plus size={16} aria-hidden />Add exception
+        </button>}
+      </>}>
+      <div className={css.surface + " " + css.stack}>
+        {feedback}
+        {error && <button type="button" className="btn btn-soft" disabled={loading} onClick={reload}>Retry review</button>}
+        <div><strong>Front Desk</strong><p>{row.instructions || "No instructions recorded."}</p></div>
+        {row.restrictedNote && <ManagementNote note={row.restrictedNote} />}
+        {!loading && !error && <div className={css.stack}>
+          <strong>Active exceptions</strong>
+          {row.overrides.length ? row.overrides.map(item => <div key={item.id} className={css.spread}>
+            <div><strong>{purposes[item.purpose]}</strong><small>{expiryLabel(item.expiresAt)}</small></div>
+            <button type="button" className="btn btn-soft" onClick={() => edit(item)}>Revoke</button>
+          </div>) : <p>No active exceptions.</p>}
+          {!allowed.length && <p>This reservation status doesn’t allow new exceptions.</p>}
+        </div>}
+      </div>
+      {change && <FlagChange change={change === "approve" ? { kind: "approve", flag: row, choices } : { kind: "withdraw", item: change }}
+        subject={row.guestName + " · " + context} url={url} close={() => edit(undefined)}
+        saved={message => { edit(undefined); say(message); void refresh(); }} />}
+    </Modal>}
+  </section>;
+}
+
+type Props = {
+  guestId: string; role: Role; guestName: string; stays: RecordItem[]; featuredId?: string;
+  onChanged?: () => void; onViewReservation: (id: string) => void;
+};
+
+export default function GuestFlagsPanel({ guestId, guestName, role, stays, featuredId, onChanged, onViewReservation }: Props) {
+  const url = "/api/staff/guests/" + encodeURIComponent(guestId) + "/flags";
+  const { data, error, loading, refresh } = useHotelResource<GuestOperationalFlags>(url);
+  const [selected, select] = useState<string>();
+  const [stayId, chooseStay] = useState(featuredId);
+  const [dialog, open] = useState<"add" | "detail" | "revoke" | "stay">();
+  const [notice, say] = useState("");
+  const inspector = useRef<HTMLDivElement>(null);
+  const canManage = (role === "manager" || role === "owner") && data?.mayManage === true;
+  const rows = data?.items ?? [];
+  const current = rows.find(row => row.id === selected) ?? rows[0];
+  const active = stays.filter(item => ["checked_in", "confirmed", "pending"].includes(String(item.status)));
+  const stay = active.find(item => item.id === stayId) ?? active[0];
+  const disabled = loading || !!error;
+  const detail = current && <div className={css.detail} key={current.id} data-flag={current.flagType}>
+    <div className={css.banner}>
+      <div>
+        <span className={css.badge}><Flag aria-hidden size={14} />Active flag</span>
+        <h4>{flagLabel(current.flagType)}</h4>
+        <span className={css.meta}><Clock3 aria-hidden size={15} />{expiryLabel(current.expiresAt)}</span>
+      </div>
+      <KeySleeve type={current.flagType} />
+    </div>
+    <div className={css.body}>
+      <div><span className={css.eyebrow}>Front Desk</span><p>{current.instructions || "No instructions recorded."}</p></div>
+      {canManage && current.restrictedNote && <ManagementNote note={current.restrictedNote} />}
+      {current.flagType === "do_not_rent" && (canManage
+        ? stay && !disabled ? <ReservationDnrOverridePanel reservationId={stay.id} reference={stayLabel(stay)}
+          status={String(stay.status)} restriction={current} /> : !stay && <small>No active or upcoming reservation.</small>
+        : <span className={css.meta}><LockKeyhole size={16} aria-hidden />Only a Manager or Owner can review exceptions.</span>)}
+      {dialog === "detail" ? <div className={css.spread}>
+        <small>Added {formatHotelDateTime(current.createdAt)} PHT</small>
+        {canManage && <button type="button" className="btn btn-soft" disabled={disabled} onClick={() => open("revoke")}>
+          <Trash2 aria-hidden size={16} />Revoke flag
+        </button>}
+      </div> : <button type="button" className={css.link} aria-haspopup="dialog" onClick={() => open("detail")}>
+        Flag details<ArrowRight aria-hidden size={16} />
+      </button>}
+    </div>
+  </div>;
+
+  return <section className={css.surface + " " + css.desk} aria-label="Guest operational flags">
+    <div className={css.spread}>
+      <h3>Guest flags</h3>
+      <div className={css.actions}>
+        <Refresh label="Refresh flags" disabled={loading} refresh={() => { say(""); void refresh(); }} />
+        {canManage && <button className={css.action} type="button" disabled={disabled} onClick={() => open("add")}>
+          <Plus size={17} aria-hidden />Add flag
+        </button>}
+      </div>
+    </div>
+    {notice && <p role="status" className={css.notice}>{notice}</p>}
+    {error && <div role="alert" className={css.error}>{error}
+      <button type="button" className={css.link} disabled={loading} onClick={() => void refresh()}>Retry flags</button>
+    </div>}
+    {loading && <p role="status">Checking guest flags…</p>}
+    {!disabled && !current && <div className={css.empty}><ShieldCheck size={22} aria-hidden />No active flags</div>}
+    {!error && current && <div className={css.split}>
+      <div className={css.inbox}>
+        {stay && <button className={css.stay} type="button" aria-haspopup="dialog" onClick={() => open("stay")}>
+          <DoorOpen size={18} aria-hidden /><span><strong>{stayLabel(stay)}</strong>
+            <small>{stay.room_number && "Room " + stay.room_number + " · "}{stayStatus(String(stay.status))}</small>
+          </span><ChevronDown size={16} aria-hidden />
+        </button>}
+        <span className={css.eyebrow}>Active flags</span>
+        {rows.map(row => {
+          const Icon = icons[row.flagType];
+          return <button className={css.item} key={row.id} type="button" aria-pressed={row === current} data-flag={row.flagType}
+            onClick={() => {
+              select(row.id);
+              if (row === current || (inspector.current && getComputedStyle(inspector.current).display === "none")) open("detail");
+            }}>
+            <span className={css.mark}><Icon size={19} aria-hidden /></span>
+            <span><strong>{flagLabel(row.flagType)}</strong>
+              <small>{row.expiresAt ? "Until " + shortDate.format(new Date(row.expiresAt)) : "No expiry"}</small>
+            </span><ChevronRight size={16} aria-hidden />
+          </button>;
+        })}
+      </div>
+      <div className={css.inspector} ref={inspector}>{dialog !== "detail" && detail}</div>
+    </div>}
+    {dialog === "stay" && <Modal isOpen title="Select reservation" description={guestName} confirmDiscard={false}
+      onClose={() => open(undefined)} footer={<>
+        <button type="button" className="btn btn-soft" onClick={() => open(undefined)}>Done</button>
+        {stay && <button type="button" className="btn btn-accent" onClick={() => { open(undefined); onViewReservation(stay.id); }}>Open booking</button>}
+      </>}>
+      <div className={css.surface + " " + css.stack}>
+        {active.map(item => <button className={css.stay} key={item.id} type="button" aria-pressed={item === stay}
+          onClick={() => { chooseStay(item.id); open(undefined); }}>
+          <span><strong>{stayLabel(item)} · {stayStatus(String(item.status))}</strong>
+            <small>{item.check_in && formatStayDate(String(item.check_in))}{item.room_number && " · Room " + item.room_number}</small>
+          </span>{item === stay && <Check size={18} aria-hidden />}
+        </button>)}
+      </div>
+    </Modal>}
+    {dialog === "detail" && <Modal isOpen title="Flag details" description={guestName} onClose={() => open(undefined)}
+      footer={<button type="button" className="btn btn-soft" onClick={() => open(undefined)}>Done</button>}>
+      <div className={css.surface}>{detail}</div>
+    </Modal>}
+    {canManage && (dialog === "add" || (dialog === "revoke" && current)) &&
+      <FlagChange change={dialog === "add" ? { kind: "add", inHouse: active.some(item => item.status === "checked_in") } : { kind: "revoke", flag: current }}
+        subject={guestName} url={url} close={() => open(dialog === "add" ? undefined : "detail")}
+        saved={(message, id) => { open(undefined); select(id); say(message); void refresh(); onChanged?.(); }} />}
+  </section>;
 }

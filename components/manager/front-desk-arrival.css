@@ -176,7 +176,7 @@
   padding: 5px 8px;
   font-size: 13px;
 }
-.arrival-row:focus-visible, .arrival-choice:has(:focus-visible), .arrival-photo:focus-visible, .arrival-info:focus-visible { outline: 3px solid var(--arr-link); outline-offset: 2px; }
+.arrival-row:focus-visible, .arrival-photo:focus-visible, .arrival-info:focus-visible { outline: 3px solid var(--arr-link); outline-offset: 2px; }
 .arrival-assessment {
   display: flex;
   align-items: center;
@@ -200,21 +200,7 @@
 .front-desk-arrival-dialog .arrival-section > .desk-summary { margin-bottom: 16px; }
 .front-desk-arrival-dialog .arrival-section > .desk-summary .desk-balance { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .front-desk-arrival-dialog .arrival-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-.arrival-choices { display: grid; gap: 10px; margin: 18px 0; }
-.arrival-choice {
-  display: grid;
-  align-items: center;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 14px;
-  background: var(--arr-bg);
-  padding: 11px 13px;
-  border: 1px solid var(--arr-line);
-  border-radius: 12px;
-  cursor: pointer;
-}
-.arrival-choice:has(:checked) { background: var(--arr-hover, #f2f6fa); border-color: var(--arr-link); box-shadow: inset 0 0 0 1px var(--arr-link); }
-.arrival-choice[data-ready="false"]:has(:checked) { background: var(--arr-cream); border-color: #bc8d49; box-shadow: inset 0 0 0 1px #bc8d49; }
-.arrival-other, .arrival-review button {
+.arrival-review button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -229,8 +215,6 @@
 .arrival-review dt { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px; }
 .arrival-review dd { align-self: center; }
 .arrival-review dd small { display: block; margin-top: 4px; color: var(--arr-muted); font-size: 15px; font-weight: 500; }
-.arrival-other[aria-expanded="true"] svg:last-child { transform: rotate(90deg); }
-.arrival-other:disabled { cursor: default; color: var(--arr-muted); }
 .arrival-blocker {
   display: flex;
   align-items: center;
@@ -243,30 +227,6 @@
   margin-bottom: 10px;
 }
 .arrival-blocker svg { flex: none; }
-.arrival-choice:has(:disabled) { cursor: wait; }
-.front-desk-arrival-dialog .arrival-choices input[type="radio"] {
-  appearance: auto;
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  accent-color: var(--arr-blue);
-}
-.arrival-choice-name { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 10px; }
-.arrival-choice-name strong { color: var(--arr-ink); font-size: 16px; }
-.arrival-choice-name small { flex-basis: 100%; font-size: 15px; color: var(--arr-muted); }
-.arrival-choice-name em { font: 600 15px/1.4 var(--font-sans, Inter, sans-serif); color: var(--arr-gold); }
-.arrival-availability {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--arr-green);
-  background: var(--arr-mint);
-  border-radius: 20px;
-  padding: 5px 10px;
-  font-size: 15px;
-  font-weight: 650;
-}
-.arrival-availability[data-wait="true"] { color: var(--arr-gold); background: var(--arr-cream); }
 .haven-modal-portal .front-desk-arrival-dialog .arrival-task .arrival-empty { padding: 18px; text-align: left; }
 .haven-modal-portal .front-desk-arrival-dialog .modal-content :is(.arrival-approval-detail,.arrival-approval-title,.arrival-notice,.arrival-error,.arrival-empty p,.arrival-exception-hint,.arrival-field) {
   font-size: 16px;
@@ -285,7 +245,6 @@
 .front-desk-arrival-dialog .arrival-task .btn { min-height: 44px; }
 @media (hover: hover) {
 
-  .arrival-choice:not(:has(:disabled)):hover { border-color: var(--arr-link); }
   .arrival-row:not(:disabled):hover, .arrival-info:hover { background-color: var(--arr-panel); }
   .arrival-info:hover { color: var(--arr-link); }
 }
@@ -336,8 +295,6 @@
   .arrival-review > div { grid-template-columns: minmax(80px, 31%) 1fr; gap: 10px; padding-block: 10px; }
   .front-desk-arrival-dialog.reservation-detail-modal .rd-party-register .rd-party-tally { flex-wrap: wrap; gap: 6px; }
   .front-desk-arrival-dialog.reservation-detail-modal .rd-party-register .rd-party-tally small { border: 0; padding: 0; white-space: normal; }
-  .arrival-choice { grid-template-columns: auto minmax(0,1fr); padding: 13px; gap: 7px 12px; }
-  .arrival-availability { grid-column: 2; justify-self: start; }
   .haven-modal-portal .front-desk-arrival-dialog .modal-footer .arrival-actions-row .btn { padding-inline: 12px; white-space: normal; line-height: 1.3; }
 }
 @media (max-width: 400px) {
@@ -348,11 +305,6 @@
 
 
   .arrival-review > div { padding-block: 4px; }
-  .arrival-choice { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; }
-  .arrival-availability { grid-column: 3; font-size: 15px; padding: 5px 7px; }
-  .arrival-availability[data-wait="true"] { grid-column: 2 / -1; }
-  .arrival-choice:has([data-wait="true"]) .arrival-choice-name { grid-column: 2 / -1; }
-  .arrival-choice-name small { font-size: 15px; }
   .front-desk-arrival-dialog .arrival-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
   .front-desk-arrival-dialog .arrival-heading .btn { width: 44px; height: 44px; padding: 0; }
   .front-desk-arrival-dialog .arrival-heading .btn span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
@@ -432,7 +384,7 @@ html:not(.theme-light) .haven-modal-portal.app-shell :is(.front-desk-arrival-dia
   :is(.rd-party-head svg, .rd-readiness-review:not(.has-blockers) .rd-readiness-heading svg,
       .desk-settled, .desk-guidance[data-clear=true] strong, .desk-entry strong[data-credit=true]) { color: var(--arr-green); }
   .rd-readiness-body li::before { background: transparent; border-color: var(--arr-muted); }
-  :is(.rd-readiness-foot button, .arrival-review button, .arrival-other) { color: var(--arr-link); }
+  :is(.rd-readiness-foot button, .arrival-review button) { color: var(--arr-link); }
   :is(input:not([type=radio], [type=checkbox]), select, textarea) {
     background-color: var(--arr-bg); color: var(--arr-ink); border-color: var(--arr-line);
   }

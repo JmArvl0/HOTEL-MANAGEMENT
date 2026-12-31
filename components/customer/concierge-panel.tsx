@@ -12,6 +12,7 @@ import { userMessage } from "@/lib/errors";
 import { askFor, describe, laterThan, MOST, quantityIn, serviceName, summary, whenText, type Ticket, type When } from "./concierge-ticket";
 import { Action, day, Details, requestLabel, requestState, requestTime, Timeline, topics, type Topic } from "./concierge-timeline";
 import "./concierge.css";
+import { RequestedCheckout, RoomWishes } from "./stay-request-fields";
 
 type Turn = { from: "guest" | "hotel"; text: string; ai?: boolean; help?: boolean; tickets?: string[] };
 type Stay = NonNullable<ConciergeDesk["stay"]>;
@@ -26,10 +27,11 @@ function EditTicket({ ticket, stay, onChange, review }: {
   const [missing, setMissing] = useState(false), note = useRef<HTMLTextAreaElement>(null);
   const options: When[] = late ? laterThan(stay.checkOutTime).map(time => ({ kind: "at", time }))
     : stay.status === "checked_in" ? [{ kind: "soon" }, { kind: "hour" }] : [{ kind: "arrival" }];
-  const custom = ticket.when.kind === "at" && !late, wrong = missing && ask.needsNote && !ticket.note.trim();
+  const needsNote = ask.needsNote && !(ticket.type === "room_change" && ticket.preference && ticket.preference !== "Other");
+  const custom = ticket.when.kind === "at" && !late, wrong = missing && needsNote && !ticket.note.trim();
   return <form className="cg-edit" onSubmit={event => {
     event.preventDefault();
-    if (ask.needsNote && !ticket.note.trim()) { setMissing(true); note.current?.focus(); return; }
+    if (needsNote && !ticket.note.trim()) { setMissing(true); note.current?.focus(); return; }
     review();
   }}>
     {ask.one && <div className="cg-count" role="group" aria-label="Quantity">
@@ -43,11 +45,10 @@ function EditTicket({ ticket, stay, onChange, review }: {
       {!late && <button type="button" aria-pressed={custom} onClick={() => onChange({ when: { kind: "at", time: "20:00" } })}>Pick a time</button>}
     </div>
     {custom && ticket.when.kind === "at" && <input type="time" required aria-label="Time" value={ticket.when.time} onChange={event => onChange({ when: { kind: "at", time: event.target.value } })} />}</fieldset>}
-    {ticket.type === "stay_extension" && <label>Requested new check-out
-      <input type="date" required min={new Date(Date.parse(stay.checkOut) + 86400000).toISOString().slice(0, 10)}
-        value={ticket.requestedCheckOut ?? ""} onChange={event => onChange({ requestedCheckOut: event.target.value })} />
-    </label>}
-    <label>{ask.note}{!ask.needsNote && " (optional)"}<textarea ref={note} rows={3} maxLength={300} value={ticket.note} aria-invalid={wrong || undefined} onChange={event => onChange({ note: event.target.value })} /></label>
+    {ticket.type === "stay_extension" && <RequestedCheckout current={stay.checkOut} value={ticket.requestedCheckOut ?? ""}
+      onChange={requestedCheckOut => onChange({ requestedCheckOut })} />}
+    {ticket.type === "room_change" && <RoomWishes value={ticket.preference ?? ""} onChange={preference => onChange({ preference })} />}
+    <label>{ask.note}{!needsNote && " (optional)"}<textarea ref={note} rows={3} maxLength={300} value={ticket.note} aria-invalid={wrong || undefined} onChange={event => onChange({ note: event.target.value })} /></label>
     {wrong && <p role="alert" className="cg-alert">Add a few words so the team knows what to do.</p>}
     <button type="submit" className="cg-primary">Review request</button>
   </form>;
@@ -208,11 +209,12 @@ export default function ConciergePanel({ host, open, onClose }: { host: Element;
         <dl>
           <div><dt>Stay</dt><dd>{stay.room ? "Room " + stay.room : day(stay.checkIn)}</dd></div>
           <div><dt>Request</dt><dd>{summary(ticket, services)}</dd></div>
+          {ticket.preference && ticket.preference !== "Other" && <div><dt>Preferred change</dt><dd>{ticket.preference}</dd></div>}
           {ticket.requestedCheckOut && <div><dt>New check-out</dt><dd>{day(ticket.requestedCheckOut)}</dd></div>}
           {askFor(ticket.type).when && <div><dt>Requested time</dt><dd>{whenText(ticket.when)}</dd></div>}
           {ticket.note.trim() && <div><dt>Note</dt><dd>{ticket.note.trim()}</dd></div>}
         </dl>
-        <p>{["stay_extension", "late_check_out"].includes(ticket.type) ? "Front Desk will confirm availability and any extra charges." : "The hotel team will review your request."}</p>
+        <p>{["stay_extension", "late_check_out", "room_change"].includes(ticket.type) ? "Front Desk will confirm availability and any extra charges." : "The hotel team will review your request."}</p>
         {ticket.error && <p className="cg-alert" role="alert">{ticket.error}</p>}
       </> : view === "request" || view === "withdraw" ? selected && <>
         <p>{selected.text}</p>

@@ -32,6 +32,44 @@ const button = (name: string | RegExp) => screen.getByRole("button", { name }) a
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("StayTimeDialog", () => {
+  it("quotes only the selected shortcut, keeps the same quote on a repeat tap and guards switching", async () => {
+    const posts = serve(priced);
+    const change = vi.fn();
+    render(<StayTimeDialog reservation={reservation} kind="late_checkout" onExtraNights={change} onClose={() => {}} onDone={() => {}}/>);
+    await screen.findByLabelText("New checkout time");
+    const shortcut = button(/1 hr 30 min 1:30 PM/);
+    fireEvent.click(shortcut);
+    expect(screen.getByDisplayValue("13:30")).toBeTruthy();
+    await reason();
+    fireEvent.click(screen.getByLabelText("Guest agreed to the fee"));
+    fireEvent.click(shortcut);
+    expect(button("Review request").disabled).toBe(false);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    fireEvent.click(button("Extra nights"));
+    expect(change).not.toHaveBeenCalled();
+    fireEvent.click(button("Keep editing"));
+    expect(screen.getByDisplayValue("Late flight")).toBeTruthy();
+    fireEvent.click(button("Extra nights"));
+    fireEvent.click(button("Discard and switch"));
+    expect(change).toHaveBeenCalledOnce();
+    expect(posts).toHaveLength(0);
+  });
+
+  it("keeps early arrival separate from checkout and clears consent on a new time", async () => {
+    serve({ ...priced, kind: "early_check_in" });
+    render(<StayTimeDialog reservation={reservation} kind="early_check_in" onExtraNights={vi.fn()} onClose={() => {}} onDone={() => {}}/>);
+    await screen.findByLabelText("Arrival time");
+    expect(screen.queryByRole("button", { name: "Extra nights" })).toBeNull();
+    fireEvent.click(button(/1 hr 11:00 AM/));
+    await reason();
+    fireEvent.click(screen.getByLabelText("Guest agreed to the fee"));
+    expect(button("Review request").disabled).toBe(false);
+    fireEvent.click(button(/30 min 11:30 AM/));
+    const response = await screen.findByLabelText("Guest agreed to the fee") as HTMLInputElement;
+    expect(response.checked).toBe(false);
+    expect(button("Review request").disabled).toBe(true);
+  });
+
   it("shows the normal time and the limit, and approves within it", async () => {
     const posts = serve(quote);
     const onDone = await open();

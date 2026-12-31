@@ -1,0 +1,26 @@
+.gr-extension, .gr-departure, .gr-wishes {display:grid;min-width:0;grid-template-columns:minmax(0,1fr);gap:14px}
+.gr-extension {container:extension / inline-size}
+.gr-departure {align-content:start;gap:10px}
+.gr-departure > div {display:flex;align-items:center;gap:10px;padding:14px;background:color-mix(in srgb,var(--cp-green) 8%,var(--cp-panel));border-radius:14px}
+.gr-departure span {flex:1;display:grid;gap:3px;color:var(--cp-muted);font-size:13px}
+.gr-departure > div strong {font-size:16px;color:var(--cp-text);line-height:1.35}
+.gr-departure > strong {font-size:15px;color:var(--cp-green)}
+.gr-departure input {min-width:0;max-width:100%;width:100%}
+.gr-wishes > div {display:flex;flex-wrap:wrap;gap:8px}
+.gr-wishes > div button {display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:9px 12px;min-height:44px;border-radius:12px;border:1px solid var(--cp-line);background:var(--cp-panel);color:var(--cp-text);font:570 14px/1.4 var(--font-sans,sans-serif);cursor:pointer}
+.gr-wishes > div button[aria-pressed=true] {color:var(--cp-green);border-color:currentColor;background:color-mix(in srgb,currentColor 7%,var(--cp-panel))}
+.gr-wishes > div button:focus-visible {outline:2px solid var(--cp-green);outline-offset:2px}
+.customer-shell .customer-guest-request-dialog.gr-review:has(.gr-extension) {--sheet-width:840px}
+.gr-extension .extension-calendar {max-width:440px;width:100%;justify-self:center}
+@container extension (min-width:610px) {
+  .gr-extension .extension-calendar {grid-column:1;grid-row:1}
+  .gr-extension .gr-departure {grid-column:2;grid-row:1;width:clamp(270px,41cqw,350px)}
+}
+@container extension (max-width:609px) {
+  .gr-extension .gr-departure {grid-row:1}
+}
+@media(max-width:480px) {
+  .gr-wishes > div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .gr-wishes > div button {padding-inline:5px}
+  .gr-departure > div strong {font-size:14px}
+}

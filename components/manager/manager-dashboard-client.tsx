@@ -51,6 +51,7 @@ import TransportationPanel from "@/components/manager/transportation-panel";
 import FrontDeskReportsPanel from "@/components/manager/front-desk-reports-panel";
 import GuestRequestsPanel from "@/components/manager/guest-requests-panel";
 import RoomDetailModal from "@/components/manager/room-detail-modal";
+import { RoomAssignmentHistory } from "./room-assignment-history";
 import RoomRosterPanel from "@/components/manager/room-roster-panel";
 import HousekeepingQueuePanel, { type CleaningDraft } from "@/components/manager/housekeeping-queue-panel";
 import type { AssignmentSuggestion } from "@/lib/housekeeping-suggestions";
@@ -104,7 +105,7 @@ import { AccountingView } from "./accounting-view";
 import { sectionSource } from "./section-source";
 import { ReservationDetailModal } from "./reservation-detail-modal";
 import { SideSlip, SideTicket } from "@/components/ui/modal-parts";
-import { Side, adjustmentSide, chargeSide, doorSide, drawerSide, keySide, reconciliationSide, refundSide, reversalSide } from "./action-asides";
+import { Side, adjustmentSide, chargeSide, doorSide, drawerSide, reconciliationSide, refundSide, reversalSide } from "./action-asides";
 import { GuestProfileModal, type GuestProfile } from "./guest-profile";
 const OperationalHandoverPanel = dynamic(() => import("./operational-handover-panel"), {
   loading: () => <p role="status">Loading handovers…</p>,
@@ -172,7 +173,7 @@ const required = (message = "This field is required.") => (v: string | number | 
   const checkoutAttempts = useRef(new Map<string, string>());
   const pendingDepartures = useRef(new Set<string>());
   const [requestStay, setRequestStay] = useState<RecordItem | null>(null);
-  const [exceptionStay, setExceptionStay] = useState<{ reservation: RecordItem; checkoutOnly: boolean } | null>(null);
+  const [exceptionStay, setExceptionStay] = useState<{ reservation: RecordItem; checkoutOnly: boolean; upgrade?: boolean } | null>(null);
   const [supplyEntry, setSupplyEntry] = useState<string>();
   const [queueStale, setQueueStale] = useState(false);
   const [approvalsStale, setApprovalsStale] = useState(false);
@@ -474,11 +475,37 @@ const required = (message = "This field is required.") => (v: string | number | 
         },
       });
     }
-  }, [dashboard, pushToast, user.role, setSection]); // Eligible-room picker shared by check-in, pre-arrival assignment, and room changes.
-  // Fetches the server's authoritative list, then asks the operator to choose through the
-  // in-app RoomSelectDialog (touch-friendly) - null means the operator cancelled.
-  async function chooseEligibleRoom(item: RecordItem, promptText: string, includeUpgrades = false): Promise<string | null> { const response = await fetchPublic(`/api/front-desk/reservations/${item.id}/eligible-rooms${includeUpgrades ? "?mode=change" : ""}`, { cache: "no-store" }); const body = await readResponse(response); if (!response.ok) { notify(body.error ?? "Unable to load eligible rooms.", body.outcome === "unknown" ? "warning" : "error"); return null; } const rooms = (body.data ?? []) as RecordItem[]; if (!rooms.length) { notify("No clean, serviceable, conflict-free room of this type is currently eligible.", "warning"); return null; } return dialogs.askRoom({ title: "Which room do they get?", message: promptText, rooms: rooms.map(r => ({ number: String(r.number), type: String(r.type), id: String(r.id), floor: r.floor == null ? undefined : String(r.floor), colorKey: r.badgeColorKey as string | null ?? null })), currentRoom: rooms.some(r => String(r.number) === String(item.room_number)) ? String(item.room_number) : String(rooms[0].number),
-    aside: room => keySide(item, room, rooms.find(r => String(r.number) === room)?.type as string | undefined, item.room_number && String(item.room_number) !== room ? `Now in room ${item.room_number}.` : undefined) }); } // Arrival → room assignment → check-in. The desk drives the same
+  }, [dashboard, pushToast, user.role, setSection]); // Room moves use the eligible inventory for this stay. Upgrades are executed in Approvals.
+  function chooseEligibleRoom(item: RecordItem, transfer = false) {
+    const stay = detail?.reservation.id === item.id ? detail : null;
+    const currentRoom = String(item.room_number ?? stay?.room?.number ?? "");
+    return dialogs.askRoom({
+      title: transfer ? "Transfer room" : currentRoom ? "Reassign room" : "Pre-assign room",
+      rooms: [],
+      stay: {
+        guest: String(item.guest_name || "Guest"),
+        reference: String(item.confirmation_number || ""),
+        currentRoom, currentType: String(stay?.room?.type || item.room_type || ""), currentFloor: stay?.room?.floor,
+        checkIn: String(item.check_in ?? ""), checkOut: String(item.check_out ?? ""), transfer,
+        history: stay && <RoomAssignmentHistory assignments={stay.assignments} />,
+        onUpgrade: transfer && item.status === "checked_in" && canRequestApprovalType(user.role, "room_upgrade")
+          ? () => setExceptionStay({ reservation: item, checkoutOnly: false, upgrade: true }) : undefined,
+        onApprovals: transfer && allowedSections.includes("approvals") ? () => reviewReservationException(item) : undefined,
+      },
+      loadRooms: async signal => {
+        const response = await fetchPublic(`/api/front-desk/reservations/${item.id}/eligible-rooms${transfer ? "?mode=change" : ""}`, { cache: "no-store", signal });
+        const body = await readResponse(response);
+        if (!response.ok) return { rooms: [], error: body.error ?? "Unable to load eligible rooms." };
+        return { rooms: ((body.data ?? []) as RecordItem[])
+          .filter(room => String(room.number) !== currentRoom && (!item.room_id || room.id !== item.room_id))
+          .map(room => ({
+            number: String(room.number), type: String(room.type), id: String(room.id), floor: room.floor,
+            colorKey: room.badgeColorKey as string | null ?? null,
+          })) };
+      },
+    });
+  }
+  // Arrival → room assignment → check-in. The desk drives the same
   // server-authoritative gates as the one-shot flow it replaces.
   function bookingsChanged() { setTodayVersion(value => value + 1); }
   async function openArrival(item: RecordItem, exceptionType?: string | null) {
@@ -505,17 +532,9 @@ const required = (message = "This field is required.") => (v: string | number | 
     await load(true);
   }
   async function executeException(item: RecordItem): Promise<boolean> { const reservationId = String(item.reservation_id ?? ""); if (!reservationId) { notify("This approval has no linked reservation to check in.", "warning"); return false; } const action = (item.requested_action ?? {}) as Record<string, unknown>; const roomType = typeof action.roomType === "string" && action.roomType ? action.roomType : null; await openArrival({ id: reservationId, guest_name: item.guest_name ?? "Guest" }, roomType); return true; } async function assignRoom(item: RecordItem): Promise<string | undefined> {
-    const room = await chooseEligibleRoom(item, "These rooms are clean and free for the whole stay.");
-    if (!room) return;
-    const reason = await dialogs.askPrompt({
-      title: `Assign room ${room}?`,
-      label: "Note (optional)",
-      placeholder: "Saved in the room history",
-      multiline: true, rows: 3,
-      submitText: `Assign room ${room}`,
-      aside: () => keySide(item, room),
-    });
-    if (reason === null) return;
+    const selection = await chooseEligibleRoom(item);
+    if (!selection) return;
+    const { room, reason } = selection;
     const response = await fetchPublic(`/api/front-desk/reservations/${item.id}/assign`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -528,23 +547,14 @@ const required = (message = "This field is required.") => (v: string | number | 
       notify(message, body.outcome === "unknown" ? "warning" : "error");
       return;
     }
-    notify("Room assigned with history and conflict protection.");
+    notify(`Room ${room} assigned.`);
     bookingsChanged();
     await viewReservation(item);
     await load(true);
   } async function changeRoom(item: RecordItem): Promise<string | null | undefined> {
-    const room = await chooseEligibleRoom(item, "These rooms are ready. The list includes upgrades that a Manager approved.", true);
-    if (!room) return null;
-    const reason = await dialogs.askPrompt({
-      title: `Why move to room ${room}?`,
-      label: "Reason",
-      multiline: true, rows: 3,
-      submitText: `Move to room ${room}`,
-      aside: () => keySide(item, room, undefined, item.room_number ? `Now in room ${item.room_number}.` : undefined),
-      required: true,
-      validation: required("A reason is required for the room change."),
-    });
-    if (!reason) return null;
+    const selection = await chooseEligibleRoom(item, true);
+    if (!selection) return null;
+    const { room, reason } = selection;
     const response = await fetchPublic(`/api/front-desk/reservations/${item.id}/change-room`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -557,7 +567,7 @@ const required = (message = "This field is required.") => (v: string | number | 
       notify(message, body.outcome === "unknown" ? "warning" : "error");
       return;
     }
-    notify("Guest transferred; the old assignment and turnover history were preserved.");
+    notify(`Guest transferred to room ${room}.`);
     bookingsChanged();
     await viewReservation(item);
     await load(true);
@@ -1263,6 +1273,7 @@ const required = (message = "This field is required.") => (v: string | number | 
         returnToCheckout={deskView === "checkout" && detail?.reservation.id === paymentTarget.id}
         group={paymentGroup} onClose={() => setPaymentTarget(null)} onSaved={paymentSaved} />}
       {exceptionStay && user.role === "front_desk" && <ExceptionIntake reservation={exceptionStay.reservation}
+        upgradeInitially={exceptionStay.upgrade}
         checkoutOnly={exceptionStay.checkoutOnly}
         balance={detail?.reservation.id === exceptionStay.reservation.id ? folioAmount(detail.invoice?.balance) : null}
         onClose={() => setExceptionStay(null)}
@@ -1395,8 +1406,29 @@ const required = (message = "This field is required.") => (v: string | number | 
       </StayTools>}
       justCreated={arrival.item.justCreated === true} reservationId={String(arrival.item.id)} guestName={String(arrival.item.guest_name ?? "Guest")} exceptionType={arrival.exceptionType} askForm={dialogs.askForm} resume={arrivalResume[arrivalKey] ?? null} onProgress={handleArrivalProgress} onClose={() => setArrival(null)} onCheckedIn={handleCheckedIn} />}
     {booking && <WalkInDialog hotelToday={new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date())} initialSource={booking.source} initialGuest={booking.guest} onClose={() => setBooking(null)} onCreated={handleBookingCreated} onReviewBookings={() => { setBooking(null); setSection("reservations"); }} />}
-    {stayTimeOpen && <StayTimeDialog reservation={stayTimeOpen.reservation} kind={stayTimeOpen.kind} onClose={() => setStayTimeOpen(null)} onDone={async message => { notify(message); bookingsChanged(); if (arrival?.item.id === stayTimeOpen.reservation.id) setArrival(null); await viewReservation(stayTimeOpen.reservation); await load(true); }} />}
-    {extendStayOpen && <ExtendStayDialog reservation={extendStayOpen.reservation} transportation={extendStayOpen.transportation} onClose={() => setExtendStayOpen(null)} onDone={async message => { notify(message); bookingsChanged(); await viewReservation(extendStayOpen.reservation); await load(true); }} />}
+    {stayTimeOpen && <StayTimeDialog reservation={stayTimeOpen.reservation} kind={stayTimeOpen.kind}
+      onExtraNights={stayTimeOpen.kind === "late_checkout" ? () => {
+        extendStay(stayTimeOpen.reservation);
+        setStayTimeOpen(null);
+      } : undefined}
+      onClose={() => setStayTimeOpen(null)} onDone={async message => {
+        notify(message);
+        bookingsChanged();
+        if (arrival?.item.id === stayTimeOpen.reservation.id) setArrival(null);
+        await viewReservation(stayTimeOpen.reservation);
+        await load(true);
+      }} />}
+    {extendStayOpen && <ExtendStayDialog reservation={extendStayOpen.reservation} transportation={extendStayOpen.transportation}
+      onLateCheckout={() => {
+        setStayTimeOpen({ reservation: extendStayOpen.reservation, kind: "late_checkout" });
+        setExtendStayOpen(null);
+      }}
+      onClose={() => setExtendStayOpen(null)} onDone={async message => {
+        notify(message);
+        bookingsChanged();
+        await viewReservation(extendStayOpen.reservation);
+        await load(true);
+      }} />}
     {dialogs.view}
     {cmdOpen && <CommandPalette pinScope={`${user.role}:${user.id}`} isOpen onClose={() => setCmdOpen(false)} items={staffCommandItems} />}
   </div>;

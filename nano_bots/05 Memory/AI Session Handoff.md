@@ -1,5 +1,14 @@
 # AI Session Handoff
 
+## Guest flags, room assignment and stay changes (2026-12-31)
+
+[[2026-12-31 - Guest Flags Rooms and Stay Changes]] on
+`codex/guest-flags-rooms-stay` from `b7d5a29f`. Desk, Floors with Compare
+and Calendar are implemented. Typecheck, scoped lint, build and offline
+Edge passed. The only full-suite failure was an outdated arrival source
+assertion. Replaced it with rendered readiness coverage and verified 216
+focused tests. Cleaned previews and reviews. No deployment or live writes.
+
 ## Occupants, identity review and fee posting (2026-12-30)
 
 [[2026-12-30 - Occupants Identity and Fee Counter]] on

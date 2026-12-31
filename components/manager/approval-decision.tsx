@@ -4,6 +4,7 @@ import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { ApprovalIcon } from "./approval-art";
 import { ChangeSummary } from "./approval-impact";
+import { ApprovalRoomPicker } from "./approval-room-picker";
 import styles from "./staff-booking-dialog.module.css";
 import type { ApprovalCommand, ApprovalRow, SaveApproval } from "@/lib/approval-workflow";
 
@@ -81,7 +82,7 @@ export function ApprovalDecision({ task, onClose, onSave, stale, confirmation }:
           value={value} onChange={event => setValue(event.target.value)}/>
         <small>{value.trim().length < 3 ? "At least 3 characters" : "Required"} · {value.length}/1000</small>
       </label>}
-      {room && <label className={styles.field}>Room number or ID<input required maxLength={100} value={value} disabled={busy || blocked} onChange={event => setValue(event.target.value)}/></label>}
+      {room && <ApprovalRoomPicker row={row} value={value} disabled={busy || blocked} onChange={setValue} />}
       {(error || stale) && <p className="ab-warning" role="alert">{stale ? "The request changed or could not be refreshed. Close this window and review the latest details." : error}</p>}
     </form>
   </Modal>;

@@ -1,0 +1,95 @@
+/* Inline version of Haven's shared keyboard calendar. Only the selected dates carry meaning. */
+.extension-calendar {
+  --ext-green:#126359;
+  --ext-mint:#e2f3ee;
+  --ext-chip:#0b5149;
+  --ext-chip-ink:#fff;
+  --ext-blue:#2157ba;
+  --ext-ice:#ecf3ff;
+  min-width:0;
+  color:var(--modal-ink,var(--st-text-primary,#172942));
+  font-variant-numeric:tabular-nums;
+}
+html:not(.theme-light) .extension-calendar {
+  --ext-green:#a6f0da;
+  --ext-mint:#194841;
+  --ext-chip:#9ae5d3;
+  --ext-chip-ink:#112d29;
+  --ext-blue:#b1ceff;
+  --ext-ice:#223d65;
+}
+.extension-calendar .hc-head {gap:6px}
+.extension-calendar .hc-calendar .hc-head button {
+  width:44px;
+  height:44px;
+  border:1px solid var(--hc-line);
+  border-radius:12px;
+  color:var(--hc-ink);
+}
+.extension-calendar .hc-calendar .hc-head .hc-title {
+  width:auto;
+  min-width:0;
+  font-size:clamp(15px,2.2vw,18px);
+  border:0;
+  padding-inline:3px;
+}
+.extension-calendar .hc-calendar .hc-days {margin:4px 0 11px;gap:3px 0}
+.extension-calendar .hc-calendar .hc-days > span {font-size:13px;line-height:28px}
+.extension-calendar .hc-calendar .hc-days button {
+  min-height:44px;
+  border-radius:11px;
+  font-size:15px;
+  font-weight:570;
+}
+.extension-calendar .hc-calendar .hc-days small {display:none}
+.extension-calendar .hc-calendar .hc-days button:disabled {color:var(--hc-muted);opacity:1}
+.extension-calendar .hc-calendar .hc-days button:has([data-checkout="current"]) {
+  color:var(--ext-blue);
+  background:var(--ext-ice);
+  border:1.5px solid var(--ext-blue);
+  border-radius:11px 0 0 11px;
+  font-weight:700;
+}
+.extension-calendar .hc-calendar .hc-days button:has([data-checkout="extra"]) {
+  color:var(--ext-green);
+  background:var(--ext-mint);
+  border-radius:0;
+}
+.extension-calendar .hc-calendar .hc-days button[aria-pressed="true"] {
+  background:var(--ext-chip);
+  color:var(--ext-chip-ink);
+  font-weight:700;
+}
+.extension-calendar .hc-calendar .hc-days button:enabled:focus-visible {outline:2px solid currentColor;outline-offset:-4px}
+@media (hover:hover) {
+  .extension-calendar .hc-calendar .hc-days button:enabled:hover {
+    box-shadow:inset 0 0 0 1.5px currentColor;
+  }
+}
+.extension-calendar .extension-key {
+  display:flex;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:6px 14px;
+  border-top:1px solid var(--modal-line,var(--st-border,#abb5c0));
+  padding-top:12px;
+  color:var(--modal-muted,var(--st-text-secondary,currentColor));
+  font-size:13px;
+  font-weight:540;
+}
+.extension-calendar .extension-key > span {display:flex;align-items:center;gap:6px}
+.extension-calendar .extension-key > span::before {
+  content:"";
+  display:block;
+  width:12px;
+  height:12px;
+  border:1.5px solid var(--ext-blue);
+  background:var(--ext-ice);
+  border-radius:4px;
+}
+.extension-calendar .extension-key > span:nth-child(2)::before {border-color:var(--ext-mint);background:var(--ext-mint);border-radius:0}
+.extension-calendar .extension-key > span:last-child::before {border-color:var(--ext-chip);background:var(--ext-chip)}
+@media (forced-colors:active) {
+  .extension-calendar .hc-calendar .hc-days button[aria-pressed="true"] {border:2px solid Highlight}
+  .extension-calendar .hc-calendar .hc-days button:has([data-checkout="extra"]) {text-decoration:underline}
+}

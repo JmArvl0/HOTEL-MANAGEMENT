@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ExtensionCalendar } from "@/components/shared/extension-calendar";
 import { ArrowRight, BookOpen, ChevronDown, TriangleAlert } from "lucide-react";
 import { formatDetail } from "@/lib/approval-display";
 import type { ApprovalRow } from "@/lib/approval-workflow";
@@ -85,6 +86,7 @@ export function ChangeSummary({ row, timeZone = HOTEL_TIME_ZONE }: { row: Approv
       impact={[extension.nights + (extension.nights === 1 ? " added night" : " added nights"), cashMoney(extension.additionalAmount)]}/>
     {extension.roomConflict && <p className="ab-warning"><strong>Conflict during added nights.</strong> Room {extension.roomNumber} was booked. A move to the same room type may be needed.</p>}
     <More title="Room & rate details">
+      <ExtensionCalendar current={extension.currentCheckOut} value={extension.requestedCheckOut} />
       <Facts rows={[["Room at request", [extension.roomNumber, extension.roomType].filter(Boolean).join(" · ")],
         ["Nightly rate", extension.rate != null ? cashMoney(extension.rate) : null],
         ["Projected folio total", cashMoney(extension.projectedTotal)]]}/>

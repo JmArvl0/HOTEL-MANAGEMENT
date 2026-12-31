@@ -1,0 +1,109 @@
+.surface {
+  --paper: var(--modal-paper, var(--st-bg-surface));
+  --soft: var(--modal-soft, var(--st-bg-surface-subtle));
+  --ink: var(--modal-ink, var(--st-text-primary));
+  --muted: var(--modal-muted, var(--st-text-secondary));
+  --line: var(--modal-line, var(--st-border-color));
+  --accent: var(--modal-ok, var(--gm-success, var(--success-fg)));
+  --bad: var(--modal-bad, var(--gm-danger, var(--danger-fg)));
+  --warning: var(--modal-warn, var(--gm-warn, var(--warning-fg)));
+  --focus: var(--modal-info, var(--gm-accent, var(--info-fg)));
+  --selected: color-mix(in srgb, var(--accent) 10%, var(--paper));
+  color:var(--ink); overflow-wrap:anywhere; min-width:0; font:450 15px/1.5 var(--font-sans,system-ui);
+}
+.surface svg {flex:none}
+.surface p {margin:0;white-space:pre-wrap;color:var(--ink);font-size:15px;line-height:1.5}
+.surface h3,.surface h4 {margin:0;color:var(--ink);letter-spacing:-.025em}
+.surface h3 {display:flex;align-items:center;gap:8px;font-size:17px}
+.surface small {display:block;margin-top:3px;color:var(--muted);font-size:14px;line-height:1.4}
+.surface :is(button,summary,input,select,textarea):focus-visible {outline:2px solid var(--focus);outline-offset:2px}
+.desk,.stack,.inbox,.detail,.body,.bound,.binding,.field,.target {
+  display:grid;grid-template-columns:minmax(0,1fr);gap:14px;min-width:0;
+}
+.desk {container:flag-desk / inline-size}
+.spread,.stay,.item,.empty,.meta,.actions,.privateNote summary,.warning,.notice,.badge,.action,.iconButton,.link,.mark {
+  display:flex;align-items:center;gap:8px;min-width:0;
+}
+.spread {flex-wrap:wrap;justify-content:space-between}
+.spread > * {min-width:0}
+.surface :is(.stay,.item,.iconButton,.action,.link) {
+  border:1px solid var(--line);border-radius:10px;cursor:pointer;min-height:41px;
+  background:var(--paper);color:var(--ink);font:600 14px/1.4 var(--font-sans,system-ui);padding:8px 12px;
+  text-align:left;max-width:100%;white-space:normal;justify-content:center;
+}
+.surface .action {background:#09554c;color:#fff;border-color:transparent;justify-self:start}
+.surface .iconButton {width:41px;padding:0;flex-shrink:0}
+.surface .link {border:none;background:transparent;color:var(--accent);justify-self:start;padding:4px 0}
+.surface button:disabled {opacity:.56;cursor:default}
+.split {display:grid;grid-template-columns:minmax(198px,.8fr) minmax(0,1.25fr);gap:12px;align-items:start}
+.inbox,.inspector,.empty {border:1px solid var(--line);border-radius:15px;background:var(--paper);min-width:0}
+.inbox {gap:4px;padding:8px}
+.empty {padding:20px;color:var(--muted)}
+.surface .stay,.surface .item {width:100%;font-size:15px;justify-content:flex-start;gap:9px;padding:10px}
+.surface .item,.inbox .stay {border-color:transparent}
+.surface .item > span:nth-child(2),.surface .stay span {flex:1;min-width:0}
+.surface :is(.item,.stay) small {font-weight:450}
+.surface :is(.item,.stay) > svg {color:var(--muted)}
+.surface :is(.item,.stay)[aria-pressed=true] {border-color:color-mix(in srgb,var(--accent) 40%,var(--paper));background:var(--selected)}
+.mark,.badge {color:var(--flag-tone);background:var(--flag-tint);justify-content:center}
+.mark {width:34px;height:34px;border-radius:10px;flex:none}
+.badge {width:fit-content;font-size:13px;font-weight:600;gap:6px;padding:4px 8px;border-radius:7px}
+.surface [data-flag] {--flag-tone:var(--ink);--flag-tint:color-mix(in srgb,var(--flag-tone) 9%,var(--paper))}
+.surface [data-flag="do_not_rent"] {--flag-tone:var(--bad)}
+.surface [data-flag="security_alert"] {--flag-tone:var(--warning)}
+.surface [data-flag="vip"] {--flag-tone:var(--accent)}
+.surface [data-flag="accessibility"] {--flag-tone:var(--focus)}
+.eyebrow {display:block;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-size:12px;font-weight:680;margin-bottom:5px}
+.inbox .eyebrow {padding:10px 10px 1px}
+.inbox .stay + .eyebrow {border-top:1px solid var(--line)}
+.detail {gap:0;container:flag-detail / inline-size}
+.banner {display:flex;align-items:center;gap:8px;justify-content:space-between;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.inspector .banner {padding:16px}
+.banner h4 {font:540 clamp(24px,7cqi,32px)/1.16 var(--font-display,Georgia,serif);margin:8px 0}
+.sleeve {width:clamp(70px,25%,127px);height:auto}
+.meta {color:var(--muted);line-height:1.45;font-size:14px;gap:6px;font-weight:470}
+.body {padding-top:16px}
+.inspector .body {padding:16px}
+.privateNote {background:var(--soft);border-radius:10px}
+.privateNote summary {padding:10px 12px;list-style:none;cursor:pointer;min-height:43px;font-weight:600;font-size:14px;border-radius:10px}
+.privateNote summary::-webkit-details-marker {display:none}
+.privateNote summary svg:last-child {margin-left:auto}
+.privateNote[open] summary svg:last-child {transform:rotate(180deg)}
+.privateNote p {padding:0 12px 12px}
+.bound,.binding {gap:9px}
+.bound,.binding + .binding {padding-top:12px;border-top:1px solid var(--line)}
+.bound .meta {flex:1}
+.field {font-size:15px;gap:6px;font-weight:600}
+.field small {font-weight:450;margin:0}
+.surface .field :is(input,textarea,select) {
+  box-sizing:border-box;min-width:0;max-width:100%;width:100%;min-height:44px;border-radius:9px;
+  color:var(--ink);background-color:var(--paper);border:1px solid var(--modal-control,var(--muted));
+  padding:9px 11px;font:450 16px/1.4 var(--font-sans,system-ui);
+}
+.surface .field textarea {resize:vertical}
+.surface .field select {padding-right:32px}
+.target,.notice,.warning {background:var(--soft);padding:12px 14px;border-radius:12px;font-size:15px}
+.target {gap:0}
+.surface .notice {color:var(--accent);background:var(--selected)}
+.surface .warning {color:var(--warning);background:color-mix(in srgb,var(--warning) 8%,var(--paper));align-items:flex-start}
+.warning svg {margin-top:2px}
+.surface .error {color:var(--bad)}
+@container flag-desk (max-width:515px) {
+  .split {display:block}
+  .inspector {display:none}
+  .surface .stay,.surface .item {padding:13px 10px}
+  .mark {width:40px;height:40px}
+}
+@container flag-detail (max-width:315px) {
+  .sleeve {display:none}
+  .surface .action {width:100%}
+}
+@media (hover:hover) {
+  .surface .action:not(:disabled):hover {background:#063e39}
+  .surface :is(.item,.stay,.iconButton):not(:disabled,[aria-pressed=true]):hover {background:var(--soft)}
+  .surface .link:hover {text-decoration:underline;text-underline-offset:3px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .detail {animation:appear .17s ease-out}
+  @keyframes appear {from {opacity:0;transform:translateY(3px)}}
+}

@@ -238,6 +238,17 @@ html:not(.theme-light) :is(.ab-workspace,.ab-sheet) {
 .ab-more[open] summary svg:last-child { transform: rotate(180deg); }
 .ab-more > :not(summary) { padding: 0 2px 13px; }
 .ab-more p { color: var(--secondary); font-size: 14px; }
+.ab-more .extension-calendar { max-width: 420px; margin-inline: auto; }
+.ab-room-pick { min-width: 0; display: grid; gap: 12px; grid-template-columns: minmax(0,1fr); }
+.ab-room-pick .roompick-picker .roompick-rail > button { padding:7px 12px; font-size:14px; color:var(--roompick-muted); }
+.ab-room-pick .roompick-picker .roompick-rail > button[aria-pressed=true] { color:var(--roompick-brand); }
+.ab-room-pick .roompick-picker .roompick-choose button { background:var(--roompick-paper); border:1px solid var(--roompick-control); }
+.ab-sheet .extension-calendar .hc-calendar .hc-days button,
+.ex-filing .extension-calendar .hc-calendar .hc-days button { padding-inline:0; }
+.ab-room-pick .ab-room-choice { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; color:var(--fg); }
+.ab-room-pick .ab-room-choice strong { font-size:16px; font-weight:650; overflow-wrap:anywhere; }
+.ab-sheet .ab-room-pick button.ab-link { cursor:pointer; background:none; border:0; font:600 14px/1.4 var(--font-sans,sans-serif); color:var(--accent); padding:8px 0; }
+.ab-sheet .ab-room-pick p { margin:0; font-size:14px; line-height:1.45; color:var(--secondary); }
 .ab-case :is(.ab-actions,.ab-guide,.ab-accepted), .ab-case .ab-warning:last-of-type { order: 2; }
 .ab-case .ab-actions { order: 3; }
 .ab-workspace :is(.ab-guide,.ab-warning), .ab-sheet .modal-content :is(.ab-guide,.ab-warning) {

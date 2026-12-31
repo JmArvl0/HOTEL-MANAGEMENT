@@ -13,6 +13,7 @@ import { formatStayDate } from "@/lib/format";
 import "./front-desk-arrival.css";
 import PaymentCollectionDialog from "@/components/manager/payment-collection-dialog";
 import { Modal } from "@/components/ui/Modal";
+import { RoomPicker, type RoomChoice } from "@/components/ui/room-picker";
 import { HavenErrorAlert } from "@/components/ui/haven-error-alert";
 import ReservationPartyPanel from "./reservation-party-panel";
 import { ExceptionReview } from "./exception-intake";
@@ -22,7 +23,7 @@ import type { AskFormOptions, AskFormData } from "@/components/ui/action-dialogs
 import { ROOM_TYPE_CHANGE_REASONS, roomTypeChangeResponsibility, roomTypeChangeReasonLabel, financialDifference, type RoomTypeChangeFinancials } from "@/lib/room-type-change-reasons";
 import { arrivalReadinessAction, readinessLabels, type Readiness } from "@/lib/hotel-operations";
 
-type EligibleRoom = { id: string; number: string; floor?: unknown; type: string; housekeeping?: string; readyNow?: boolean };
+type EligibleRoom = RoomChoice & { id: string };
 const waitingLabel = (room: EligibleRoom) => room.housekeeping === "dirty" ? "Needs cleaning" : "Not ready yet";
 type AlternativeRoomType = { roomTypeId: string; roomTypeName: string; eligibleRoomCount: number };
 type Detail = { reservation: RecordItem; invoice: RecordItem | null };
@@ -70,53 +71,6 @@ function RoomPhoto({ name, photos, onDetails }: { name: string; photos: unknown;
       unoptimized={illustrative || roomPhotoNeedsDirectUrl(src)} onError={() => setFailed(previous => [...previous, src])} />
     <span><BedDouble size={16}/>{illustrative ? "Illustrative photo" : "Room type"}</span>
   </button>;
-}
-
-function RoomChoices({ rooms, selected, preferredRoom, reservation, busy, roomIssue, onSelect }: {
-  rooms: EligibleRoom[];
-  selected: string;
-  preferredRoom: string;
-  roomIssue?: string;
-  reservation: RecordItem;
-  busy: boolean;
-  onSelect: (room: string) => void;
-}) {
-  const readyRooms = rooms.filter(room => room.readyNow !== false);
-  const waiting = rooms.filter(room => room.readyNow === false);
-  const [expanded, setExpanded] = useState(false);
-  const showWaiting = expanded || !readyRooms.length || waiting.some(room => room.number === selected);
-  const renderRoom = (room: EligibleRoom) => {
-    const assigned = room.id === reservation.room_id || room.number === reservation.room_number;
-    const preferred = room.number === preferredRoom;
-    const blocked = Boolean(selected === room.number && roomIssue);
-    const ready = !blocked && room.readyNow !== false;
-    return <label key={room.id || room.number} className="arrival-choice" data-ready={ready}>
-      <input type="radio" name="arrival-room" value={room.number} checked={selected === room.number}
-        onChange={event => onSelect(event.target.value)} disabled={busy} />
-      <span className="arrival-choice-name">
-        <strong>Room {human(room.number)}</strong>
-        {(assigned || preferred) && <em>{assigned ? "Assigned room" : "Suggested room"}</em>}
-        <small>{human(room.type)}{room.floor != null ? ` · Floor ${human(room.floor)}` : ""}</small>
-      </span>
-      <span className="arrival-availability" data-wait={!ready}>
-        {ready ? <CheckCircle2 size={14} /> : <Clock3 size={14} />}
-        {blocked && room.readyNow !== false ? "Recheck room" : room.readyNow === false ? waitingLabel(room) : "Ready"}
-      </span>
-    </label>;
-  };
-  return (
-    <div className="arrival-choices" role="radiogroup" aria-label="Eligible rooms" aria-busy={busy}>
-      {readyRooms.map(renderRoom)}
-      {waiting.length > 0 && <>
-        <button className="arrival-other" type="button" aria-expanded={showWaiting}
-          disabled={busy || !readyRooms.length || waiting.some(room => room.number === selected)}
-          onClick={() => setExpanded(!expanded)}>
-          <Clock3 size={16} aria-hidden="true" /> Awaiting room care ({waiting.length}) <ChevronRight size={16} aria-hidden="true" />
-        </button>
-        {showWaiting && waiting.map(renderRoom)}
-      </>}
-    </div>
-  );
 }
 
 // The parent caches open details (0 register, 1 folio, 2 split, 3 review), room
@@ -738,8 +692,10 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, justC
               )}
 
               {rooms.length > 0 && (
-                <RoomChoices rooms={rooms} selected={selected} preferredRoom={preferredRoom}
-                  reservation={reservation} busy={busy || roomsLoading} roomIssue={roomIssue} onSelect={room => { setSelected(room); setRoomHoldMessage(""); }} />
+                <RoomPicker compact key={exceptionMode ?? "reserved"} label="Eligible rooms" rooms={rooms} selected={selected}
+                  currentRoom={String(reservation.room_number ?? rooms.find(room => room.id === reservation.room_id)?.number ?? "")}
+                  currentType={human(reservation.room_type)} arrival={{ preferredRoom, roomIssue }}
+                  disabled={busy || roomsLoading} onSelect={room => { setSelected(room); setRoomHoldMessage(""); }} />
               )}
 
               {!exceptionMode && rooms.length > 0 && exceptionStatus === "pending" && <p className="arrival-notice">Room-type exception requested. Refresh rooms after approval.</p>}

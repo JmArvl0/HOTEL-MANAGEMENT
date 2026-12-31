@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useCallback, useId, type ReactNode } from 
 import { Fragment } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Modal, ModalProps } from "./Modal";
-import { RoomTypeBadge } from "./RoomTypeBadge";
+export { RoomSelectDialog, type RoomSelectDialogProps } from "./room-select-dialog";
 
 export type FormValue = string | number | boolean;
 export type FormValues = Record<string, FormValue>;
@@ -443,97 +443,6 @@ export function MultiStepFormDialog({
         {currentStepData.fields.map((field) => <FormControl key={field.key} field={field} value={values[field.key]} disabled={loading}
           error={touched[field.key] || submitted ? errors[field.key] : undefined} onChange={handleChange} onBlur={handleBlur} />)}
       </form>
-    </Modal>
-  );
-}
-
-export interface RoomSelectDialogProps {
-  isOpen: boolean;
-  onClose: () => void;
-  onSelect: (roomNumber: string) => void;
-  title: string;
-  message?: string;
-  rooms: { number: string; type: string; id?: string; colorKey?: string | null; floor?: string }[];
-  currentRoom?: string;
-  /** The live result for the chosen room. */
-  aside?: (room: string) => ReactNode;
-  loading?: boolean;
-  portal?: boolean;
-}
-
-export function RoomSelectDialog(props: RoomSelectDialogProps) {
-  return props.isOpen ? <OpenRoomSelectDialog key={props.currentRoom || props.rooms[0]?.number} {...props} /> : null;
-}
-
-function OpenRoomSelectDialog({
-  isOpen,
-  onClose,
-  onSelect,
-  title,
-  message,
-  rooms,
-  currentRoom,
-  aside,
-  loading = false,
-  portal = true,
-}: RoomSelectDialogProps) {
-  const [selectedRoom, setSelectedRoom] = useState(currentRoom || rooms[0]?.number || "");
-  const [error, setError] = useState("");
-
-  const handleSubmit = () => {
-    if (!selectedRoom) {
-      setError("Please select a room");
-      return;
-    }
-    if (!rooms.some((r) => r.number === selectedRoom || r.id === selectedRoom)) {
-      setError("Choose one of the eligible rooms shown");
-      return;
-    }
-    setError("");
-    onSelect(selectedRoom);
-    onClose();
-  };
-
-  return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      title={title}
-      size="md"
-      portal={portal}
-      aside={aside?.(selectedRoom)}
-      footer={
-        <div className="room-select-actions">
-          <button type="button" className="btn btn-soft" onClick={onClose} disabled={loading}>Cancel</button>
-          <button type="button" className="btn btn-accent" onClick={handleSubmit} disabled={loading}>
-            {loading ? "Selecting…" : selectedRoom ? `Assign room ${selectedRoom}` : "Choose a room"}
-          </button>
-        </div>
-      }
-    >
-      <div className="room-select-dialog">
-        {message && <p className="room-select-message">{message}</p>}
-        {error && <p className="room-select-error" role="alert">{error}</p>}
-        <div className="room-select-options" role="radiogroup" aria-label="Available rooms">
-          {rooms.map((room) => (
-            <label key={room.number || room.id} className="room-option">
-              <input
-                type="radio"
-                name="room-select"
-                value={room.number}
-                checked={selectedRoom === room.number}
-                onChange={(e) => setSelectedRoom(e.target.value)}
-                disabled={loading}
-              />
-              <div className="room-option-info">
-                <strong><span className="sr-only">Room </span>{room.number}</strong>
-                {room.floor && <small>Floor {room.floor}</small>}
-                <RoomTypeBadge name={room.type} colorKey={room.colorKey} />
-              </div>
-            </label>
-          ))}
-        </div>
-      </div>
     </Modal>
   );
 }
