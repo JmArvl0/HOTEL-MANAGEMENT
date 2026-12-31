@@ -228,7 +228,9 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
     return () => controller.abort();
   }, [load]);
 
+  const [confirmRefresh, setConfirmRefresh] = useState(false);
   const refresh = async () => {
+    setConfirmRefresh(false);
     setRefreshing(true);
     setToast("");
     try {
@@ -354,7 +356,7 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
         <div className={`page-header-actions ${styles.freshness}`}>
           <small>{data.databaseMode === "demo" ? "Demo outlook" : data.databaseMode === "supabase" ? "Live forecast calculated" : "Calculated"} · {fmtStamp(data.generatedAt)}
             {data.databaseMode !== "demo" && (data.snapshotUnavailable ? " · Saved forecast status is unavailable" : !data.lastSnapshotAt && " · No saved forecast yet")}</small>
-          {canRefreshForecasts(role) && <button type="button" className={styles.textButton} onClick={refresh} disabled={refreshing}>
+          {canRefreshForecasts(role) && <button type="button" className={styles.textButton} onClick={() => activeForecastTab === "rates" ? setConfirmRefresh(true) : void refresh()} disabled={refreshing}>
             <RefreshCw size={15} aria-hidden="true" />{refreshing ? "Refreshing…" : "Refresh predictions"}
           </button>}
         </div>
@@ -366,6 +368,11 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
           </select>
         </label>
       </div>
+      {confirmRefresh && <Modal isOpen title="Refresh predictions?" size="sm" onClose={() => setConfirmRefresh(false)}
+        footer={<><button type="button" className="btn btn-soft" onClick={() => setConfirmRefresh(false)}>Cancel</button>
+          <button type="button" className="btn btn-accent" onClick={refresh}>Refresh predictions</button></>}>
+        <p>Refreshing saves a new forecast and clears unsent rate selections. Submitted plans stay unchanged.</p>
+      </Modal>}
       {toast && <p className="insights-toast" role="status">{toast}</p>}
 
       <SlidingRail active={activeForecastTab} className={styles.tabs} role="tablist" aria-label="Forecast views" onKeyDown={handleTabKeys}>
@@ -514,7 +521,7 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
 
       {activeForecastTab === "rates" && (
         <article className={styles.view} role="tabpanel" id="forecast-panel-rates" aria-labelledby="forecast-tab-rates" tabIndex={0}>
-          <PredictivePricingPanel key={data.generatedAt} snapshotAt={data.lastSnapshotAt} canPropose={canProposePredictiveRates(role)} explain={explainButton} onAccuracy={canSeeAccuracy ? () => viewAccuracy("occupancy") : undefined} />
+          <PredictivePricingPanel role={role} key={data.generatedAt} snapshotAt={data.lastSnapshotAt} canPropose={canProposePredictiveRates(role)} explain={explainButton} onAccuracy={canSeeAccuracy ? () => viewAccuracy("occupancy") : undefined} />
         </article>
       )}
 

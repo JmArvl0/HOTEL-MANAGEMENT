@@ -133,9 +133,6 @@
 .stay-inline .rd-row-title {font-weight:610;font-size:14px}
 .stay-inline :is(.rd-row-sub,.rd-row-note,.rd-row-foot,.rd-empty) {font-size:13px;color:var(--dm);font-weight:490}
 .stay-inline .chip-row {list-style:none;padding:0;margin:8px 0}
-.stay-inline .mr-lifecycle {display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
-.stay-inline .mr-lifecycle-step {display:grid;padding:7px;border:1px solid var(--dl);border-radius:9px;font-size:12px}
-.stay-inline .mr-lifecycle-step.done {color:var(--room-green)}
 .stay-inline .desk-summary {margin-bottom:12px}
 .stay-desk .stay-register {margin:14px 0 0;gap:8px}
 .haven-modal-portal.app-shell .dialog.stay-register-dialog .modal-body .rd-party-register .rd-party-head h3 {display:none}
@@ -196,7 +193,11 @@
   .stay-desk .stay-journey {padding:14px;gap:6px}
   .stay-desk .stay-journey b {font-size:14px}
   .stay-desk .stay-journey :is(small,span) {font-size:11px}
-  .stay-desk .stay-caption {gap:5px;font-size:12px}
+  .stay-desk .stay-caption {gap:5px 10px;font-size:12px;max-width:73%}
+  .stay-desk .stay-caption>span {flex-wrap:nowrap}
+  .stay-desk .stay-caption .booking-reference {flex-wrap:nowrap;border-left:0;padding-left:0}
+  .stay-desk .stay-caption .booking-reference button {flex:none}
+  .stay-desk .stay-harbor {width:30%}
   .stay-desk [role=tablist] button svg {display:none}
   .stay-desk [role=tablist] button {padding-inline:5px}
   .haven-modal-portal.app-shell .dialog:is(.stay-tool-dialog,.stay-desk,.desk-sheet,.stay-extension,.stay-time-dialog,.front-desk-arrival-dialog,.stay-scan) .modal-content {border-radius:18px 18px 0 0}

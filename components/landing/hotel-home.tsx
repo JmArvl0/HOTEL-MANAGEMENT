@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { LandingImage } from "./landing-image";
 import { Suspense } from "react";
-import { Star, BadgeCheck, Check, ArrowRight } from "lucide-react";
+import { ReviewGallery } from "@/components/booking/review-reader";
+import { Check, ArrowRight } from "lucide-react";
 import { getPublishedReviews } from "@/lib/stay-reviews";
 import { getHomeLocation, getHomeRooms, getHomeWebsite } from "@/lib/homepage-server";
 import { websiteText } from "@/lib/website-content";
@@ -40,7 +41,11 @@ export async function HotelHome() {
     </HomeBooking>
     {content.pageVisibility.amenities && <section className="hotel-section hotel-amenities-section" id="amenities" aria-labelledby="hotel-amenities-title"><HotelAmenitiesDecoration /><header><HotelAmenitiesDivider /><h2 id="hotel-amenities-title">Amenities & dining</h2><p>Comfort, convenience and dining throughout your stay.</p></header><HotelAmenities content={content} images={images} viewport /></section>}
     {content.pageVisibility.gallery && <section className="hotel-section hotel-gallery-section" id="gallery" aria-label="Inside Haven"><HotelGallery content={content} images={images} /></section>}
-    {reviews.length > 0 && <section className="hotel-section coast-reviews" id="reviews"><header><h2>Guest experiences</h2><p>Reviews from real completed stays.</p></header><div className="coast-review-grid">{reviews.map(review => <article key={review.id} className="coast-review-card"><p className="coast-review-stars" role="img" aria-label={`${review.rating} out of 5 stars`}>{[1, 2, 3, 4, 5].map(star => <Star key={star} size={15} aria-hidden="true" fill={star <= review.rating ? "currentColor" : "none"} />)}</p><p className="coast-review-comment">“{review.comment}”</p><footer><b>{review.guestName}</b><span>{review.roomType}{review.stayLabel ? ` · ${review.stayLabel}` : ""}</span><span className="coast-review-verified"><BadgeCheck size={13} aria-hidden="true" />Verified stay</span></footer></article>)}</div></section>}
+    {reviews.length > 0 && <section className="hotel-section coast-reviews" id="reviews" aria-labelledby="guest-experiences">
+      <header><h2 id="guest-experiences">Guest experiences</h2></header>
+      <ReviewGallery reviews={reviews} photos={Object.fromEntries(rooms.content.map(room =>
+        [room.name, room.photo_urls?.find(url => url.trim()) || ""]))} />
+    </section>}
     <Suspense fallback={<LocationLoading />}>
       <WebsiteLocation
         snapshot={{ location, website }}

@@ -299,3 +299,24 @@ describe("Digital Express Pass layout (Scenario A)", () => {
     expect(within(pass as HTMLElement).getByRole("button", { name: /Download QR/ })).toBeTruthy();
   });
 });
+
+it("keeps history guest-safe and links only eligible payments to receipts", () => {
+  stubFetch();
+  render(<ReservationDetailView data={{ ...data, createdAt: "2026-09-04T01:20:00Z",
+    payments: [
+      { id: "pay", status: "paid", method: "cash", purpose: "reservation_deposit", amount: 5000, createdAt: "2026-09-05T10:14:00Z" },
+      { id: "refund", status: "paid", method: "cash", purpose: "refund", amount: 1000, createdAt: "2026-09-05T11:14:00Z" },
+    ] }} />);
+  fireEvent.click(screen.getByRole("tab", { name: "History" }));
+  const history = within(screen.getByRole("tabpanel", { name: "History" }));
+  expect(history.queryByRole("button", { name: "Rooms" })).toBeNull();
+  expect(history.queryByText(/Room 123|verified/i)).toBeNull();
+  expect(history.queryByRole("link", { name: "View receipt" })).toBeNull();
+  fireEvent.click(history.getByRole("button", { name: "Next event" }));
+  expect(history.getByRole("link", { name: "View receipt" }).getAttribute("href")).toBe("/account/receipts/pay");
+  fireEvent.click(history.getByRole("button", { name: "Show oldest first" }));
+  const list = within(history.getByRole("group", { name: "Activity by date" }));
+  expect(list.getAllByRole("button")[0].textContent).toContain("Reservation created");
+  fireEvent.click(history.getByRole("button", { name: "Stay details" }));
+  expect(screen.getByRole("tabpanel", { name: "Stay" })).toBeTruthy();
+});

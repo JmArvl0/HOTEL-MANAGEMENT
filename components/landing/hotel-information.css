@@ -454,7 +454,6 @@
 /* html already reserves the header; keep the remaining nav targets aligned
    with Rooms, Gallery and Location instead of adding a second 100px offset. */
 .hotel-home :is(#book, #amenities, #dining, #contact, #faq) { scroll-margin-top: 2px; }
-.hotel-home .coast-review-card footer span { font-size: 13px; }
 
 .hotel-home .hotel-hero {
   min-height: clamp(590px, 79svh, 760px);

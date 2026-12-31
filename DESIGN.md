@@ -8,6 +8,21 @@ This doc and `app/ui-primitives.css` are the current system.
 a check for clean rooms, and a calendar for arrivals and booking. Pair status
 icons with text so staff can read the state without relying on color.
 
+**Reservation history.** Group events by hotel date. Keep the time, event,
+status and relevant amount visible. Pair search and keyboard navigation with
+an event inspector on wide screens and a detail sheet on narrow screens.
+Preserve links to the original charge, correction, request and receipt.
+
+**Guest feedback.** Postcard previews the masked public review before the
+guest publishes. Gallery opens full reviews from booking and the homepage.
+Manager Spotlight starts with recent low ratings. Its interactive chart shows
+individual recent reviews separately from the 30-day summary.
+
+**Nightly rates.** Start on Calendar. Trends compares the selling and suggested
+rates with occupancy for the selected room. Keep the selected night and draft
+prices when switching views. Open the same rate-plan desk from Room Types and
+Analytics. Show the dates, rate, source and decision before asking for a reason.
+
 **Cancellation and no-show.** Use Desk for the decision, Rooms for group selection
 and Timeline for the booking policy. Show the estimated refund, retained charges and
 cutoff before confirmation. Keep the reason selected when staff retry a preview.

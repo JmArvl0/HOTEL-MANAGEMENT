@@ -1,5 +1,7 @@
 "use client";
 
+import { ActivityTimeline } from "@/components/reservations/activity-timeline";
+import { stayActivity } from "@/components/reservations/stay-activity";
 import { SlidingRail } from "@/components/ui/sliding-rail";
 import { useRef, useState } from "react";
 import { AmenitySnapshot } from "@/components/booking/amenity-snapshot";
@@ -14,7 +16,7 @@ import "./reservation-detail.css";
 import {
   ArrowLeft, ArrowRight, BedDouble, BookOpenText, CarTaxiFront,
   CheckCircle2, ChevronDown, CircleAlert, ClipboardCheck, Clock3, CreditCard,
-  FileText, HelpCircle, ReceiptText, RotateCcw,
+  FileText, HelpCircle, History, ReceiptText, RotateCcw,
 } from "lucide-react";
 import type { AppliedPromo } from "@/lib/promo-codes";
 import { formatHotelDateTime, formatPeso } from "@/lib/format";
@@ -40,6 +42,9 @@ export type ReservationDetailViewData = {
   /** Set when the stay is one of several rooms booked together. */
   bookingGroup?: CancelGroup | null;
   confirmationNumber: string;
+  createdAt?: string | null;
+  checkedInAt?: string | null;
+  checkedOutAt?: string | null;
   roomType: string;
   photo?: string;
   illustrativePhoto?: boolean;
@@ -95,7 +100,7 @@ export type ReservationDetailViewData = {
   adjustments?: { id: string; transactionType?: string; sourceChargeId?: string | null; reason: string; direction: string; amount: number; createdAt: string }[];
   charges: { id: string; description: string; category: string; amount: number; status: string; createdAt: string }[];
   roomNights: RoomNight[];
-  payments: { id: string; amount: number; method: string; purpose: string; status: string; createdAt: string }[];
+  payments: { id: string; amount: number; method: string; purpose: string; status: string; createdAt: string; submittedAt?: string | null; verifiedAt?: string | null }[];
   refunds: { id: string; reference?: string | null; processedAt?: string | null; reason: string; eligibleAmount: number; status: string; createdAt: string }[];
   changeRequests: BookingChange[];
   transportation: CustomerTransportationRequest[];
@@ -110,13 +115,35 @@ const formatStayDate = (value: string) =>
 const openChangeStatus = (status: string) => ["pending", "approved"].includes(status);
 const terminal = (status: string) => ["cancelled", "no_show"].includes(status);
 
-type TabKey = "stay" | "folio" | "transportation" | "policy";
+type TabKey = "stay" | "folio" | "history" | "transportation" | "policy";
 const TABS: { key: TabKey; label: string; icon: typeof BedDouble }[] = [
   { key: "stay", label: "Stay", icon: BedDouble },
   { key: "folio", label: "Charges & payments", icon: ReceiptText },
   { key: "transportation", label: "Transportation", icon: CarTaxiFront },
+  { key: "history", label: "History", icon: History },
   { key: "policy", label: "Policy", icon: FileText },
 ];
+
+// Map only the guest's own booking and folio. Internal checks, physical room
+// assignments and staff notes have no place in the guest history.
+function guestActivity(data: ReservationDetailViewData) {
+  return stayActivity({
+    reservation: { id: data.id, created_at: data.createdAt, checked_in_at: data.checkedInAt, checked_out_at: data.checkedOutAt,
+      room_type: data.roomType, check_in: data.checkIn, check_out: data.checkOut, guests: data.guests, source: data.source },
+    payments: data.payments.map(p => ({ id: p.id, amount: p.amount, method: p.method, purpose: p.purpose, status: p.status,
+      created_at: p.createdAt, verified_at: p.verifiedAt, submitted_at: p.submittedAt })),
+    adjustments: (data.adjustments ?? []).map(a => ({ id: a.id, created_at: a.createdAt, transaction_type: a.transactionType,
+      direction: a.direction, reason: a.reason, amount: a.amount, source_charge_id: a.sourceChargeId })),
+    charges: data.charges.map(c => ({ id: c.id, created_at: c.createdAt, category: c.category,
+      status: c.status, description: c.description, amount: c.amount })),
+    refunds: data.refunds.map(r => ({ id: r.id, created_at: r.createdAt, processed_at: r.processedAt,
+      status: r.status, reference: r.reference, eligible_amount: r.eligibleAmount, reason: r.reason })),
+    roomNights: data.roomNights,
+    changeRequests: data.changeRequests.map(c => ({ id: c.id, created_at: c.createdAt, reviewed_at: c.reviewedAt,
+      requested_check_in: c.requestedCheckIn, requested_check_out: c.requestedCheckOut, requested_room_type: c.requestedRoomType,
+      status: c.status, reason: c.reason })),
+  });
+}
 
 function DetailRow({ term, children }: { term: string; children: React.ReactNode }) {
   return (
@@ -183,9 +210,10 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
   const visibleRoom = data.status === "checked_in" || completed ? data.roomNumber : null;
   const StatusIcon = closed ? CircleAlert : pending ? Clock3 : CheckCircle2;
 
-  function viewFolio() {
-    setTab("folio");
-    const target = tabNodes.current.folio;
+  function viewFolio() { showTab("folio"); }
+  function showTab(key: TabKey) {
+    setTab(key);
+    const target = tabNodes.current[key];
     target?.focus({ preventScroll: true });
     target?.scrollIntoView?.({ block: "start" });
   }
@@ -444,6 +472,11 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
 
       <section className="customer-detail-card crd-panel" role="tabpanel" id="crd-panel-transportation" aria-labelledby="crd-tab-transportation" hidden={tab !== "transportation"}>
         <ReservationRides id={data.id} trips={data.transportation} canArrange={data.currentOrUpcoming} />
+      </section>
+
+      <section className="customer-detail-card crd-panel" role="tabpanel" id="crd-panel-history" aria-labelledby="crd-tab-history" hidden={tab !== "history"}>
+        {tab === "history" && <ActivityTimeline key={data.id} events={guestActivity(data)} guest reference={data.confirmationNumber}
+          onFolio={viewFolio} onStay={() => showTab("stay")} onRequest={change.select} />}
       </section>
 
       <section className="customer-policy crd-panel" role="tabpanel" id="crd-panel-policy" aria-labelledby="crd-tab-policy" hidden={tab !== "policy"}>

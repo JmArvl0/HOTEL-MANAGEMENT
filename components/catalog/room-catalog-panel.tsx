@@ -10,8 +10,8 @@ import { fetchPublic, readResponse } from "@/lib/client-errors";
 
 import { userMessage } from "@/lib/errors";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { StatusBadge } from "@/components/ui/StatusBadge";
-import { ArrowUpDown, BedDouble, Building2, CalendarRange, Check, ChevronLeft, ChevronRight, Coffee, Eye, ImagePlus, Images, ListFilter, Loader2, Plus, RefreshCw, Search, Star, Trash2, Upload, X } from "lucide-react";
+import { RatePlanDesk } from "./rate-plan-desk";
+import { ArrowUpDown, BedDouble, Building2, ChevronLeft, ChevronRight, Coffee, Eye, ImagePlus, Images, ListFilter, Loader2, Plus, RefreshCw, Search, Star, Trash2, Upload } from "lucide-react";
 import { Modal, ModalCloseButton } from "@/components/ui/Modal";
 import { StudioCard, StudioDetail, peso } from "./room-studio";
 import { HavenSelect } from "@/components/ui/haven-select";
@@ -22,8 +22,7 @@ import { useActionDialogs } from "@/components/ui/action-dialogs";
 import { RoomTypeDetailsBody } from "@/components/booking/room-details";
 import { analyticsDay, shiftDate } from "@/lib/analytics/types";
 import { canProposeRoomTypeRate, canSetRoomTypeRate } from "@/lib/permissions";
-import { daysLabel, nightlyRates, stayTotal, type RatePlan } from "@/lib/rate-plans";
-import { canApprovePredictiveRates } from "@/lib/analytics/access";
+import { nightlyRates, stayTotal, type RatePlan } from "@/lib/rate-plans";
 import { ROOM_TYPE_COLORS } from "@/lib/room-type-badge";
 import { RoomTypeBadge } from "@/components/ui/RoomTypeBadge";
 import { ModalRows, SideSlip, SideTicket } from "@/components/ui/modal-parts";
@@ -35,10 +34,7 @@ import "@/components/catalog/haven-services.css";
 import "./room-studio-tools.css";
 
 export type Proposal = { decided_at?: string | null; decision_reason?: string | null; id: string; proposed_rate: number; reason: string; status: string; created_at: string };
-type PlanDraft = { name: string; startDate: string; endDate: string; days: string[]; nightlyRate: string; reason: string };
-const DAY_OPTIONS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 const dateValue = (days: number) => shiftDate(analyticsDay(new Date()), days);
-const emptyPlanDraft = (): PlanDraft => ({ name: "", startDate: dateValue(1), endDate: dateValue(7), days: [...DAY_OPTIONS], nightlyRate: "", reason: "" });
 export type RoomType = {
   room_rate_plans?: { status: string }[];
   id: string;
@@ -115,8 +111,6 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
   const [photoDraft, setPhotoDraft] = useState<string[] | null>(null);
   const [preview, setPreview] = useState<RoomType | null>(null);
   const [planType, setPlanType] = useState<RoomType | null>(null); // rate-plan manager target
-  const [plans, setPlans] = useState<RatePlan[] | null>(null); // null = loading
-  const [planDraft, setPlanDraft] = useState<PlanDraft | null>(null);
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const feedback = useToasts();
@@ -131,13 +125,11 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
   const [createDragOver, setCreateDragOver] = useState(false);
   const keepCreatePhotos = useRef(false); // true after a successful create — the photos belong to the new type now
 
-  const notify = (message: string, tone: "info" | "success" | "warning" | "error" = "success") => { if ((tone === "error" || tone === "warning") && (draft || planType || photoType)) { setDialogError(message); return; } feedback.push({ title: message, tone, ...(tone === "error" || tone === "warning" ? { duration: 0 } : {}) }); };
+  const notify = (message: string, tone: "info" | "success" | "warning" | "error" = "success") => { if ((tone === "error" || tone === "warning") && (draft || photoType)) { setDialogError(message); return; } feedback.push({ title: message, tone, ...(tone === "error" || tone === "warning" ? { duration: 0 } : {}) }); };
   const [view, setView] = useState("all");
   const [sort, setSort] = useState("name");
   const [selection, select] = useState<{ id: string; index: number } | null>(null);
   const selected = items.find(item => item.id === selection?.id);
-  const planSequence = useRef(0);
-  const [planError, setPlanError] = useState("");
   const request = useRef(0);
   const load = useCallback(async (signal?: AbortSignal) => {
     const id = ++request.current;
@@ -188,107 +180,6 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
   };
   const openPhotos = (item: RoomType) => { setDialogError(""); setFields({});  setPhotoType(item); setPhotoDraft(Array.isArray(item.photo_urls) ? [...item.photo_urls] : []); };
   const closePhotos = () => { if (uploading) return; setPhotoType(null); setPhotoDraft(null); };
-
-  // Rate plans: dated overlays on base rate — weekend/seasonal/holiday pricing.
-  // Manager proposes, Owner/Admin approve, anyone here can retire. Plans price
-  // FUTURE bookings only; confirmed bookings keep their agreed rates.
-  const loadPlans = async (id: string) => {
-    const seq = ++planSequence.current;
-    setPlanError(""); setPlans(null);
-    const response = await fetchPublic(`/api/catalog/room-types/${id}/rate-plans`, { cache: "no-store" });
-    const body = await readResponse(response);
-    if (seq !== planSequence.current) return;
-    if (!response.ok || !Array.isArray(body.data)) {
-      setPlanError(userMessage(body.error, "Unable to load rate plans."));
-      return;
-    }
-    const rows: RatePlan[] = body.data;
-    setPlans(rows);
-    const pending = rows.filter(p => p.status === "pending").map(({status}) => ({status}));
-    setItems(previous => previous.map(item => item.id === id ? {...item, room_rate_plans: pending} : item));
-  };
-  const openPlans = (item: RoomType) => {
-    setDialogError(""); setFields({}); setPlanType(item); setPlanDraft(null);
-    return loadPlans(item.id);
-  };
-  const proposePlan = async () => {
-    if (!planType || !planDraft) return;
-    setFields({});
-    if (planDraft.name.trim().length < 3) { fieldError("planName", "Please enter a plan name with at least 3 characters.", "rp-name"); return; }
-    if (!planDraft.days.length) { notify("Choose at least one day of the week.", "warning"); return; }
-    if (!planDraft.nightlyRate.trim() || !Number.isFinite(Number(planDraft.nightlyRate)) || Number(planDraft.nightlyRate) < 0) { fieldError("planRate", "Please enter a valid nightly rate.", "rp-rate"); return; }
-    if (planDraft.reason.trim().length < 3) { fieldError("planReason", "Please enter a reason with at least 3 characters.", "rp-reason"); return; }
-    setBusy(true);
-    try {
-      const response = await fetchPublic(`/api/catalog/room-types/${planType.id}/rate-plans`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: planDraft.name.trim(), startDate: planDraft.startDate, endDate: planDraft.endDate,
-          days: planDraft.days, nightlyRate: Number(planDraft.nightlyRate), reason: planDraft.reason.trim(),
-        }),
-      });
-      const body = await readResponse(response);
-      if (!response.ok) { notify(body.error ?? "Unable to submit the rate plan.", body.outcome === "unknown" ? "warning" : "error"); return; }
-      notify(`Rate plan for ${planType.name} sent for approval.`);
-      setPlanDraft(null);
-      await loadPlans(planType.id);
-    } finally { setBusy(false); }
-  };
-  const reviewPlan = async (plan: RatePlan, decision: "approve" | "reject") => {
-    if (!planType) return;
-    const reason = await dialogs.askPrompt({
-      title: decision === "approve" ? `Approve ${plan.name}?` : `Reject ${plan.name}?`,
-      message: plan.reason ? `Why it was proposed: “${plan.reason}”` : undefined,
-      label: "Your reason",
-      multiline: true, rows: 3,
-      submitText: decision === "approve" ? "Approve plan" : "Reject plan",
-      variant: decision === "approve" ? "default" : "danger",
-      aside: () => <><h3>The rate plan</h3><SideSlip title={planType.name} sub={`${plan.start_date} to ${plan.end_date}`} lines={[{ label: daysLabel(plan.days_of_week), value: peso(plan.nightly_rate), hot: true }]} /><p>{decision === "approve" ? "New bookings use this price." : "This price will not be used."}</p></>,
-      required: true,
-      validation: reasonCheck,
-    });
-    if (reason == null || reason.trim() === "") return;
-    setBusy(true);
-    try {
-      const response = await fetchPublic(`/api/catalog/rate-plans/${plan.id}/review`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ decision, reason: reason.trim() }),
-      });
-      const body = await readResponse(response);
-      if (!response.ok) { notify(body.error ?? "Unable to review the rate plan.", body.outcome === "unknown" ? "warning" : "error"); return; }
-      notify(decision === "approve" ? `${plan.name} is live — it prices future bookings from ${plan.start_date}.` : `${plan.name} rejected.`);
-      await loadPlans(planType.id);
-    } finally { setBusy(false); }
-  };
-  const retirePlan = async (plan: RatePlan) => {
-    if (!planType) return;
-    const reason = await dialogs.askPrompt({
-      title: `Stop using ${plan.name}?`,
-      message: "New bookings will not use this price. Bookings already made keep theirs.",
-      label: "Reason",
-      multiline: true, rows: 3,
-      submitText: "Stop using it",
-      variant: "danger",
-      aside: () => <><h3>The rate plan</h3><SideSlip title={planType.name} sub={`${plan.start_date} to ${plan.end_date}`} lines={[{ label: plan.name, note: "Will be stopped", value: peso(plan.nightly_rate), hot: true }]} /></>,
-      required: true,
-      validation: reasonCheck,
-    });
-    if (reason == null || reason.trim() === "") return;
-    setBusy(true);
-    try {
-      const response = await fetchPublic(`/api/catalog/rate-plans/${plan.id}/retire`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason: reason.trim() }),
-      });
-      const body = await readResponse(response);
-      if (!response.ok) { notify(body.error ?? "Unable to retire the rate plan.", body.outcome === "unknown" ? "warning" : "error"); return; }
-      notify(`${plan.name} retired.`);
-      await loadPlans(planType.id);
-    } finally { setBusy(false); }
-  };
 
   const set = <K extends keyof Draft,>(key: K, value: Draft[K]) => setDraft((prev) => (prev ? { ...prev, [key]: value } : prev));
   const setPhotos = (next: string[]) => setPhotoDraft((prev) => (prev == null ? prev : next));
@@ -435,14 +326,14 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
   const proposeRate = async (item: RoomType) => {
     if (!canPropose || pendingOf(item) || busy) return;
     const data = await dialogs.askForm({
-      title: `What should ${item.name} cost?`,
-      description: "The price changes only after the Owner or Admin approves it.",
+      title: `Propose a base rate for ${item.name}`,
+      description: "The Owner or Admin reviews this price before it changes.",
       fields: [
         { key: "rate", label: "New price per night", type: "money", required: true, min: 0, step: 0.01, validation: value => String(value).trim() !== "" && Number.isFinite(Number(value)) && Number(value) >= 0 ? null : "Enter a valid rate." },
-        { key: "reason", label: "Why change it?", type: "textarea", required: true, validation: value => reasonCheck(String(value)) },
+        { key: "reason", label: "Reason for change", type: "textarea", required: true, validation: value => reasonCheck(String(value)) },
       ],
       submitText: "Send for approval",
-      aside: values => <><h3>What the approver sees</h3><SideSlip title={item.name} sub="Price per night" lines={[
+      aside: values => <><h3>Base rate comparison</h3><SideSlip title={item.name} sub="Price per night" lines={[
         { label: "Now", value: peso(item.base_rate) }, { label: "Proposed", note: String(values.reason).trim() || undefined, value: values.rate === "" ? "No price yet" : peso(Number(values.rate)), hot: true },
       ]} /></>,
     });
@@ -477,14 +368,14 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
 
   const reviewProposal = async (item: RoomType, proposal: Proposal, decision: "approve" | "reject") => {
     const reason = await dialogs.askPrompt({
-      title: decision === "approve" ? "Approve this price?" : "Reject this price?",
-      message: `Why it was proposed: “${proposal.reason}”`
+      title: decision === "approve" ? "Approve base rate?" : "Reject base rate?",
+      message: `Proposal · “${proposal.reason}”`
         + (decision === "approve" && !item.active ? ` Approving sets the rate and publishes the room type with its ${colorName(item.badge_color_key)} badge.` : ""),
       label: "Your reason",
       multiline: true, rows: 3,
-      submitText: decision === "approve" ? "Approve price" : "Reject price",
+      submitText: decision === "approve" ? "Approve rate" : "Reject rate",
       variant: decision === "approve" ? "default" : "danger",
-      aside: () => <><h3>Price per night</h3><SideSlip title={item.name} sub={`Badge color: ${colorName(item.badge_color_key)}`} lines={[{ label: "Now", value: peso(item.base_rate) }, { label: decision === "approve" ? "New price" : "Rejected", value: peso(proposal.proposed_rate), hot: true }]} /></>,
+      aside: () => <><h3>Price per night</h3><SideSlip title={item.name} sub={`Badge color: ${colorName(item.badge_color_key)}`} lines={[{ label: "Now", value: peso(item.base_rate) }, { label: "Proposed", value: peso(proposal.proposed_rate), hot: true }]} /></>,
       required: true,
       validation: reasonCheck,
     });
@@ -542,14 +433,14 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
         breakfast ? <BreakfastOffers role={role} rooms={items.filter(item => !item.archived_at)}/> :
         visible.length ? <div className="rs-grid">
           {visible.map(room => <StudioCard key={room.id} room={room} pending={pendingOf(room)}
-            preview={() => openPreview(room)} photos={() => openPhotos(room)} plans={() => void openPlans(room)}
+            preview={() => openPreview(room)} photos={() => openPhotos(room)} plans={() => setPlanType(room)}
             details={index => select({ id: room.id, index })}/>)}
         </div> : <div className="rs-empty" role="status"><Search/><h2>{items.length ? "No room types match" : "No room types yet"}</h2>
           {(view !== "all" || search) && <button className="si-button" onClick={() => {setSearch(""); setView("all");}}>Clear filters</button>}
         </div>}
       {selected && selection && !error && !draft && !preview && !photoType && !planType && !rosterType &&
         <StudioDetail key={selected.id} room={selected} index={selection.index} close={() => select(null)}
-          preview={() => openPreview(selected)} photos={() => openPhotos(selected)} plans={() => void openPlans(selected)}
+          preview={() => openPreview(selected)} photos={() => openPhotos(selected)} plans={() => setPlanType(selected)}
           pending={pendingOf(selected)} hint={selected.active ? undefined : publishHint(selected)}
           edit={() => openEditor(selected)} roster={() => setRosterType(selected.name)} busy={loading || busy}
           archive={canArchive ? () => void archiveType(selected) : undefined}
@@ -559,108 +450,11 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
       {dialogs.view}
       {rosterType !== null && <RoomRosterPanel initialType={rosterType} onClose={() => { setRosterType(null); void load(); }} />}
 
-      {planType && (
-        <Modal key={planDraft ? "new-plan" : "plans"} isOpen className="studio-tools" size="lg"
-          title={planDraft ? "Propose rate plan" : "Rate plans"}
-          description={`${planType.name} · ${peso(planType.base_rate)} base rate per night`}
-          onClose={() => {
-            if (busy) return;
-            setDialogError(""); setFields({});
-            if (planDraft) setPlanDraft(null);
-            else { planSequence.current++; setPlanType(null); setPlans(null); }
-          }}
-          showCloseButton={!busy} closeOnEscape={!busy} closeOnOverlayClick={!busy}
-          footer={<>
-            <ModalCloseButton disabled={busy}>{planDraft ? "Cancel" : "Close"}</ModalCloseButton>
-            {!planError && plans && (planDraft
-              ? <button className="btn btn-accent" form="studio-plan" type="submit" disabled={busy}>{busy && <Loader2 className="spin" size={16}/>}Send for approval</button>
-              : canPropose && <button className="btn btn-accent" type="button" disabled={busy} onClick={() => { setDialogError(""); setFields({}); setPlanDraft(emptyPlanDraft()); }}><Plus size={16}/> Propose rate plan</button>)}
-          </>}>
-          {planError ? <div className="rst-empty"><p role="alert">{planError}</p><button className="btn btn-soft" type="button" onClick={() => void loadPlans(planType.id)}><RefreshCw size={16}/>Retry</button></div>
-          : !plans ? <div className="rst-empty" role="status"><Loader2 className="spin"/>Loading rate plans…</div>
-          : planDraft ? (
-            <form id="studio-plan" className="rst-stack" onSubmit={event => { event.preventDefault(); void proposePlan(); }}>
-              <StudioError message={dialogError}/>
-              <div className="rst-pair">
-                <label className="rst-field" htmlFor="rp-name">Plan name
-                  <input id="rp-name" className="form-input" type="text" value={planDraft.name} maxLength={80} onChange={e => setPlanDraft({ ...planDraft, name: e.target.value })} placeholder="Holiday weekend" {...formFieldProps(fields, "planName", "catalog")} />
-                  <FormFieldError errors={fields} field="planName" prefix="catalog"/>
-                </label>
-                <label className="rst-field" htmlFor="rp-rate">Rate / night (₱)
-                  <input id="rp-rate" className="form-input" type="number" min={0} max={10000000} step="0.01" required value={planDraft.nightlyRate} onChange={e => setPlanDraft({ ...planDraft, nightlyRate: e.target.value })} placeholder={String(planType.base_rate)} {...formFieldProps(fields, "planRate", "catalog")}/>
-                  <FormFieldError errors={fields} field="planRate" prefix="catalog"/>
-                </label>
-              </div>
-              <div className="rst-pair">
-                <label className="rst-field" htmlFor="rp-start">Start date
-                  <input id="rp-start" className="form-input" type="date" required min={dateValue(0)} value={planDraft.startDate} onChange={e => setPlanDraft({ ...planDraft, startDate: e.target.value })}/>
-                </label>
-                <label className="rst-field" htmlFor="rp-end">End date
-                  <input id="rp-end" className="form-input" type="date" required min={planDraft.startDate} value={planDraft.endDate} onChange={e => setPlanDraft({ ...planDraft, endDate: e.target.value })}/>
-                </label>
-              </div>
-              <fieldset className="rst-group">
-                <legend>Days of week</legend>
-                <div className="rst-days">
-                  {DAY_OPTIONS.map(day => (
-                    <label key={day}>
-                      <input type="checkbox" checked={planDraft.days.includes(day)}
-                        onChange={e => setPlanDraft({ ...planDraft, days: e.target.checked ? [...planDraft.days, day] : planDraft.days.filter(d => d !== day) })}/>
-                      {day}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-              <label className="rst-field" htmlFor="rp-reason">Reason
-                <textarea id="rp-reason" className="form-input" rows={2} maxLength={500} value={planDraft.reason} onChange={e => setPlanDraft({ ...planDraft, reason: e.target.value })} {...formFieldProps(fields, "planReason", "catalog")}/>
-                <FormFieldError errors={fields} field="planReason" prefix="catalog"/>
-              </label>
-              <div className="rst-compare" aria-live="polite">
-                <div>Base rate<strong>{peso(planType.base_rate)}</strong></div>
-                <ChevronRight aria-hidden="true"/>
-                <div>{planDraft.days.length === 7 ? "Every night" : DAY_OPTIONS.filter(d => planDraft.days.includes(d)).join(", ") || "Choose days"}<strong>{planDraft.nightlyRate ? peso(planDraft.nightlyRate) : "Not set"}</strong></div>
-              </div>
-              <small>Only future bookings change. The narrowest matching date range takes priority.</small>
-            </form>
-          ) : (
-            <div className="rst-stack">
-              <StudioError message={dialogError}/>
-              {!plans.length ? <div className="rst-empty"><CalendarRange/><strong>No rate plans yet</strong>Every night uses the base rate.</div> : <>
-                <p className="rst-note">Only future bookings change. The narrowest matching date range takes priority.</p>
-                {plans.map(plan => (
-                  <article className="rst-plan" key={plan.id}>
-                    <div className="rst-plan-head">
-                      <div><h3>{plan.name}</h3><span>{plan.start_date} – {plan.end_date} · {daysLabel(plan.days_of_week)}</span></div>
-                      <strong>{peso(plan.nightly_rate)}<small> / night</small></strong>
-                    </div>
-                    <div className="rst-flex">
-                      <StatusBadge status={plan.status === "retired" ? "inactive" : plan.status} label={plan.status[0].toUpperCase() + plan.status.slice(1)}/>
-                      {plan.created_from_analytics && <span>Predictive recommendation{plan.status === "pending" && !canApprovePredictiveRates(role) && " · Owner review"}</span>}
-                    </div>
-                    {plan.status === "pending" && plan.reason && <p>{plan.reason}</p>}
-                    {plan.status !== "pending" && (plan.reason || plan.decision_reason || plan.decided_at) && <details>
-                      <summary>Decision history</summary>
-                      {plan.reason && <p>Proposed · {plan.reason}</p>}
-                      {plan.decided_at && <p>{new Date(plan.decided_at).toLocaleDateString("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium" })}</p>}
-                      {plan.decision_reason && <p>{plan.decision_reason}</p>}
-                    </details>}
-                    {plan.status === "pending" && canSetRate && (!plan.created_from_analytics || canApprovePredictiveRates(role)) && (
-                      <div className="rst-flex">
-                        <button type="button" disabled={busy} className="btn btn-soft danger-action" onClick={() => void reviewPlan(plan, "reject")}><X size={16}/> Reject</button>
-                        <button type="button" disabled={busy} className="btn btn-accent" onClick={() => void reviewPlan(plan, "approve")}><Check size={16}/> Approve</button>
-                      </div>
-                    )}
-                    {plan.status === "active" && <div className="rst-flex">
-                      <button type="button" disabled={busy} className="btn btn-soft danger-action" onClick={() => void retirePlan(plan)} title="Stop pricing future nights">Retire</button>
-                    </div>}
-                  </article>
-                ))}
-              </>}
-            </div>
-          )}
-        </Modal>
-      )}
-
+      {planType && <RatePlanDesk role={role} room={planType} onClose={changed => {
+        setPlanType(null);
+        if (changed) void load();
+      }} onPending={pending => setItems(current => current.map(item => item.id === planType.id
+        ? { ...item, room_rate_plans: pending } : item))}/>}
       {photoType && photoDraft != null && (
         <Modal isOpen onClose={closePhotos} title={`Manage photos — ${photoType.name}`} className="studio-tools"
           showCloseButton={!busy && !uploading} closeOnEscape={!busy && !uploading} closeOnOverlayClick={!busy && !uploading}

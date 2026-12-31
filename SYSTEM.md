@@ -645,11 +645,20 @@ includes pending plan status alongside rate proposals. Open a type for its
 photos, room roster, history and guest preview. Full plan details and dated
 price estimates load on demand. Breakfast offers share the same workspace.
 
+The catalog and Predictive Analytics share the per-room rate-plan desk.
+Manager and Owner see the nightly Calendar, Trends and supporting evidence.
+The Manager can submit selected rates for Owner review. Admin can decide
+manual plans in the catalog. The pricing response includes the first room
+photo when available and the pending predictive plan ID for each room and
+night. Pending status is independent of the 50-row outcomes display cap.
+Neither display field participates in the recommendation key or pricing math.
+
 **Rate plans** (migration `20260929010000`) — dated per-night price overlays on `base_rate`
 (weekday/weekend, seasonal, holiday/peak periods). `room_rate_plans`
 rows (room type, name, date range, ISO day-of-week bitmask where bit 0 = Monday … bit 6 = Sunday,
 nightly rate, status) are governed exactly like rate proposals: **Manager proposes**
-(`manager_propose_room_rate_plan`), **Owner/Admin approves to `active`** (`admin_review_room_rate_plan`,
+(`manager_propose_room_rate_plan`), **Owner/Admin approves manual plans and only Owner approves
+predictive plans** (`admin_review_room_rate_plan`,
 approve or reject; both audited), and any catalog role can **retire** (`manager_retire_room_rate_plan`;
 retiring never reprices anything already booked). One pending-or-active plan per (room type, name);
 approving a plan never touches `base_rate` — plans are additive overlays on top of it. **ONE
@@ -928,6 +937,12 @@ The **Guest experiences** section renders only when `stay_reviews` returns verif
 stays. It shows rating, comment, guest first name and last initial, room type and
 stay month. The landing prioritizes booking essentials, active room types,
 facilities, gallery, contact, the location guide and FAQ.
+
+The homepage and booking views share a gallery and full review reader.
+Booking search can filter the existing room summaries and falls back to
+clearly labelled hotel reviews. Checked-out guests preview their masked
+review in My Reservations before publishing once. The Manager's feedback
+view separates the latest five reviews from the 30-day count and average.
 
 **Public navigation (2026-12-24).** `components/landing/public-header.tsx` serves the homepage,
 `/booking/search`, `/gallery` and `/booking-policy`. It marks the current page or homepage section,
@@ -2627,7 +2642,11 @@ Manila hotel day with checked-in stays. A departure appears once. Advanced
 filters use the same day condition before pagination. The separate attention
 list includes overdue items. A full booking reference searches across dates.
 The selected stay and linked reservation dialogs share Overview, Folio,
-Requests and History. Staying guest edits use the protected register dialog.
+Requests and History. The History timeline groups recorded events by Manila
+date with search and links to supporting records. Front Desk can issue eligible
+receipts. Manager and Owner can inspect stay milestones. My Reservations uses
+the same timeline for the guest's own stay and folio without staff notes,
+room assignments or internal actions. Staying guest edits use the protected register dialog.
 Manager oversight remains a separate view. The shared UI does not grant
 Front Desk operations or change which roles can enter Bookings.
 Guest Management uses the Guest Concierge directory and shared keycard

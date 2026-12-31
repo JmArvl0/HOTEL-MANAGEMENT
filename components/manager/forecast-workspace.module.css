@@ -77,7 +77,6 @@
 .metrics dt, .metrics dd { margin: 0; color: var(--forecast-secondary); font-size: 13px; line-height: 1.4; }
 .metrics dd:first-of-type { color: var(--st-text-primary); font-size: 20px; line-height: 1.25; font-weight: 700; letter-spacing: -.025em; overflow-wrap: anywhere; }
 .split { display: grid; grid-template-columns: minmax(0, 1.95fr) minmax(0, 1fr); align-items: start; gap: var(--forecast-gap); }
-.splitTable { display: grid; gap: var(--forecast-gap); min-width: 0; }
 .card {
   min-width: 0;
   padding: 13px 14px;
@@ -219,55 +218,15 @@
   border-radius: 2px;
   background: color-mix(in srgb, var(--forecast-actual) 11%, transparent);
 }
-.tableRates table :is(th, td) { padding-inline: 6px; }
-.tableRates table tbody td:last-child { white-space: nowrap; }
-.rateAlert { border-color: var(--forecast-border); background: var(--st-bg-surface); flex-wrap: wrap; align-items: center; }
-.rateAlert > div { flex: 1 1 200px; }
-.rateAlert svg { color: var(--forecast-highlight); }
-.rateJump { margin-inline-start: auto; }
-.rateToolbar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  margin-top: 8px;
-  color: var(--forecast-secondary);
-}
-.rateToolbar .primaryAction { margin-inline-start: auto; }
-.rateToolbar small { flex-basis: 100%; }
-.rateCount { font-size: 14px; }
 .sidebarViews { display: grid; margin-inline-start: 11px; border-inline-start: 1px solid var(--st-border-color); padding-inline-start: 7px; min-width: 0; }
 .sidebarViews button { text-align: start; justify-content: flex-start; min-height: 36px; white-space: normal; }
 :global(.sidebar.collapsed) .sidebarViews { display: none; }
 
-.rateReview :global(.modal-body) { background: var(--st-bg-surface); color: var(--st-text-primary); }
-.rateReview :global(.modal-footer) { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-.reviewCount { color: var(--st-text-secondary); margin-inline-end: auto; font-size: 15px; }
-.reviewRows { display: grid; }
-.reviewRow { display: grid; gap: 4px; padding: 16px 0; border-top: 1px solid var(--modal-line); font-size: 14px; }
-.reviewRow:first-child { border-top: 0; padding-top: 0; }
-.reviewRow small { display: block; color: var(--modal-muted); font-size: 15px; }
-.reviewHead { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
-.reviewSelect { display: flex; gap: 12px; align-items: center; min-height: 48px; cursor: pointer; }
-.reviewSelect b { font-size: 16px; }
-.reviewSelect input, .table input[type="checkbox"] { width: 20px; height: 20px; margin: 0; flex-shrink: 0; accent-color: var(--info); }
-.reviewRate { display: flex; align-items: center; gap: 4px; flex: none; font-size: 20px; font-weight: 700; }
-.reviewRate input { width: 122px; min-height: 46px; margin: 0; padding: 6px 10px; border: 1px solid var(--modal-control); border-radius: 11px; background: var(--modal-paper); color: var(--modal-ink); font: inherit; text-align: right; font-variant-numeric: tabular-nums; }
-.reviewRate input:disabled { border-color: transparent; color: var(--modal-muted); }
-.reviewSlider { width: 100%; height: 44px; margin: 0; accent-color: var(--modal-ink); cursor: pointer; }
-.reviewSlider:disabled { opacity: .4; cursor: default; }
-.reviewLimits { display: flex; justify-content: space-between; margin: -10px 0 2px; color: var(--modal-muted); font-size: 15px; }
-
-@media (max-width: 610px) {
-  .reviewCount { flex-basis: 100%; }
-}
 
 @container forecast (max-width: 850px) {
   .split { grid-template-columns: minmax(0, 1fr); }
   .rail { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
   .tableHint { display: block; }
-  .splitTable { display: contents; }
-  .splitTable > :last-child { order: 2; }
 }
 @container forecast (max-width: 620px) {
   .metrics { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }

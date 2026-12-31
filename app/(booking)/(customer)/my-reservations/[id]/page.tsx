@@ -11,6 +11,7 @@ import { supabase } from "@/lib/supabase";
 import { CancellationTimeline } from "@/components/reservations/cancellation-desk";
 import { cancellationWindowsFromSnapshot } from "@/lib/cancellation-preview";
 import { ReservationDetailView } from "@/components/customer/reservation-detail-view";
+import { maskGuestName, stayLabel } from "@/lib/stay-reviews";
 import { StayReviewCard } from "@/components/customer/stay-review-card";
 import { BreakfastEntry } from "@/components/customer/breakfast-entry";
 import { breakfastLine } from "@/lib/breakfast";
@@ -54,14 +55,16 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
     .map((line) => ({ name: line.name, price: Number(line.price), note: line.note ?? null }));
 
   // Stay review: only a completed stay can be reviewed, one per stay.
+  let reviewUnavailable = !supabase;
   let existingReview: { rating: number; comment: string } | null = null;
   if (reservation.status === "checked_out" && supabase) {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("stay_reviews")
       .select("rating,comment")
       .eq("reservation_id", id)
       .eq("user_id", session.user.id)
       .maybeSingle();
+    reviewUnavailable = !!error;
     if (data) existingReview = { rating: Number(data.rating), comment: String(data.comment) };
   }
 
@@ -206,6 +209,9 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
       data={{
         id: reservation.id,
         bookingGroup: group,
+        createdAt: reservation.created_at,
+        checkedInAt: reservation.checked_in_at,
+        checkedOutAt: reservation.checked_out_at,
         confirmationNumber: String(reservation.confirmation_number ?? reservation.id),
         roomType: reservation.room_type,
         photo: roomPrimary(photos, reservation.room_type),
@@ -270,7 +276,7 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
         adjustments: reservation.adjustments.map((row) => ({ id: String(row.id), reason: String(row.reason), transactionType: row.transaction_type, sourceChargeId: row.source_charge_id, direction: String(row.direction), amount: Number(row.amount), createdAt: String(row.created_at) })),
         roomNights: reservation.roomNights,
         charges: reservation.charges.map((charge) => ({ id: charge.id, description: charge.description, category: charge.category, amount: Number(charge.amount), status: charge.status, createdAt: String(charge.created_at) })),
-        payments: reservation.payments.map((payment) => ({ id: payment.id, amount: Number(payment.amount), method: payment.method, purpose: payment.purpose, status: payment.status, createdAt: String(payment.created_at) })),
+        payments: reservation.payments.map((payment) => ({ id: payment.id, amount: Number(payment.amount), method: payment.method, purpose: payment.purpose, status: payment.status, createdAt: String(payment.created_at), verifiedAt: payment.verified_at, submittedAt: payment.submitted_at })),
         refunds: reservation.refunds.map((refund) => ({ id: refund.id, reason: refund.reason, eligibleAmount: Number(refund.eligible_amount), status: refund.status, reference: refund.reference, processedAt: refund.processed_at, createdAt: String(refund.created_at) })),
         changeRequests: reservation.changeRequests.map((request) => ({
           id: request.id, reason: request.reason, status: request.status,
@@ -289,7 +295,11 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
       }}
     />
     {reservation.status === "checked_out" && (
-      <StayReviewCard reservationId={id} existing={existingReview} />
+      <StayReviewCard key={id} reservationId={id} existing={existingReview} unavailable={reviewUnavailable}
+        guestName={maskGuestName(reservation.guest_name ?? "")} roomType={reservation.room_type}
+        privateDates={new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })
+          .formatRange(new Date(reservation.check_in), new Date(reservation.check_out))}
+        stayLabel={stayLabel(reservation.check_out)} photo={photos[0]} illustrativePhoto={!photos.length} />
     )}
     </>
   );

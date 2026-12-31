@@ -35,6 +35,23 @@ describe("Manager week ahead", () => {
     expect(table.getByText("3 tasks · 0 h scheduled")).toBeTruthy();
   });
 
+  it("spotlights low ratings first and lets each chart bar select the right review", () => {
+    const data = outlook();
+    data.reviews.items.unshift({ ...data.reviews.items[0], id: "newer", guestName: "Ana C.", rating: 5,
+      comment: "Excellent breakfast.", createdAt: "2026-12-19T11:00:00Z" });
+    render(<ManagerOutlookView data={data} onOpen={vi.fn()} />);
+    const feedback = within(screen.getByRole("region", { name: "Guest feedback" }));
+    expect(feedback.getByText("Aircon was loud all night.")).toBeTruthy();
+    fireEvent.click(feedback.getByRole("button", { name: /5 out of 5 stars · Ana/ }));
+    expect(feedback.getByText("Excellent breakfast.")).toBeTruthy();
+    fireEvent.click(feedback.getByRole("button", { name: "Low ratings" }));
+    expect(feedback.queryByText("Excellent breakfast.")).toBeNull();
+    fireEvent.click(feedback.getByRole("button", { name: "Read review" }));
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByText("Aircon was loud all night.")).toBeTruthy();
+    expect(dialog.queryByRole("button", { name: "Next review" })).toBeNull();
+  });
+
   it("shows masked reviews with the rating in words and links to the forecast and schedule", () => {
     const onOpen = vi.fn();
     render(<ManagerOutlookView data={outlook()} onOpen={onOpen} />);

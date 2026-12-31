@@ -19,30 +19,12 @@ import type { RecordItem } from "@/lib/types";
 import ReservationPartyPanel from "@/components/manager/reservation-party-panel";
 import ReservationReadinessPanel from "@/components/manager/reservation-readiness-panel";
 import { StaffChangeRequests } from "./staff-change-requests";
-import ReservationActivity from "./reservation-activity";
-import { RoomAssignmentHistory } from "./room-assignment-history";
+import { StaffHistory } from "./reservation-activity";
 import { HotelPdfDownload } from "@/components/ui/hotel-pdf-download";
 import { ReservationDnrOverridePanel } from "@/components/manager/guest-flags-panel";
 import HotelFeePicker from "@/components/manager/hotel-fee-picker";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { type ReservationDetail, label, fmtDate, fmtStamp, peso, pesoExact } from "./manager-dashboard-shared";
- // Compact read-only lifecycle: every stage shows a real timestamp or an
-// explicit "Pending"/"Upcoming" — nothing is fabricated. "Reservation
-// Confirmed" has no column in the reservations table, so it is status-gated
-// only. Deposit timestamps come from the payments history, room assignment
-// from reservation_room_assignments, turnover from the checkout_cleaning task.
-export function ReservationLifecycle({ detail }: { detail: ReservationDetail; }) {
-  const reservation = detail.reservation; const status = String(reservation.status); const deposit = detail.payments.filter(payment => payment.purpose === "reservation_deposit")[0]; const depositSubmitted = deposit?.submitted_at; const depositVerified = detail.payments.find(payment => payment.purpose === "reservation_deposit" && payment.status === "paid")?.verified_at; const assignment = detail.assignments.find(entry => !entry.released_at && entry.status === "active") ?? detail.assignments[0]; const turnover = detail.turnover; const reached = status === "checked_in" || status === "checked_out"; const stamp = (value: unknown) => { const raw = String(value ?? ""); return /^\d{4}/.test(raw) ? raw : undefined; }; const stages: [string, string | undefined, boolean][] = [["Booking created", stamp(reservation.created_at), true], ["Deposit submitted", stamp(depositSubmitted), Boolean(depositSubmitted)], ["Deposit verified", stamp(depositVerified), Boolean(depositVerified)], ["Confirmed", undefined, ["confirmed", "checked_in", "checked_out"].includes(status)], ["Room assigned", stamp(assignment?.assigned_at), Boolean(assignment)], ["Checked in", stamp(reservation.checked_in_at), reached], ["In house", undefined, status === "checked_in" || status === "checked_out"], ["Checked out", stamp(reservation.checked_out_at), status === "checked_out"], ["Room turnover", stamp(turnover?.completed_at), Boolean(turnover)]]; return <div className="mr-lifecycle" aria-label="Reservation lifecycle">
-    {stages.map(([name, stamp, done]) => <span key={name} className={`mr-lifecycle-step${done ? " done" : ""}`} title={stamp ? `${label(name)}: ${fmtStamp(stamp)}` : `${label(name)}: not yet reached`}>
-      <i />
-      <b>{label(name)}</b>
-      <small>
-        {stamp ? fmtStamp(stamp) : done ? "Recorded" : "Pending"}
-      </small>
-    </span>)}
-  </div>;
-}
-
 function ReservationFrame({ inline, headerBrand, title, titleSuffix, children, footer, className, ...props }:
   ComponentProps<typeof Modal> & { inline?: boolean }) {
   if (!inline) return <Modal {...props} className={className} headerBrand={headerBrand} title={title}
@@ -89,9 +71,10 @@ export function ReservationDetailModal({ inline, guestQueue, billingOnly, onView
   const roomNumber = reservation.room_number ?? detail.room?.number;
   const tabIcons = { overview: NotebookTabs, payments: Wallet, requests: Bell, history: History };
   const requests = detail.requests.length + detail.changeRequests.length + (oversight && canViewTransportation ? detail.transportation?.length ?? 0 : 0);
-  function showFolio() {
-    setActiveTab("payments");
-    const tab = document.getElementById(`${tabId}-tab-payments`);
+  function showFolio() { showTab("payments"); }
+  function showTab(target: typeof activeTab) {
+    setActiveTab(target);
+    const tab = document.getElementById(`${tabId}-tab-${target}`);
     tab?.focus({ preventScroll: true });
     tab?.closest(".modal-body, .stay-content")?.scrollTo?.(0, 0);
   }
@@ -412,35 +395,9 @@ export function ReservationDetailModal({ inline, guestQueue, billingOnly, onView
     </section>}
     </div>
     <div role="tabpanel" id={`${tabId}-panel-history`} aria-labelledby={`${tabId}-tab-history`} hidden={activeTab !== "history"} className="rd-tab-panel rd-tab-list">
-    {oversight && <ReservationLifecycle detail={detail} />}
-    <ReservationActivity reservation={reservation} assignments={detail.assignments} payments={detail.payments} closedAt={detail.closedAt} />
-    <RoomAssignmentHistory assignments={detail.assignments} />
-    {oversight && <section className="reservation-payment-history rd-list">
-      <h3><BedDouble size={15} aria-hidden="true" /> Room &amp; readiness</h3>
-      <div className="rd-row">
-        <div className="rd-row-main">
-          <span className="rd-row-title">Reserved type <span className="rd-row-sub">· {label(reservation.room_type)}</span></span>
-        </div>
-      </div>
-      <div className="rd-row">
-        <div className="rd-row-main">
-          <span className="rd-row-title">
-            Physical room <span className="rd-row-sub">· {reservation.room_number ? `Room ${label(reservation.room_number)} · ${label(detail.room?.housekeeping ?? "unknown housekeeping")}` : "Not assigned"}</span>
-          </span>
-        </div>
-        {reservation.room_number && detail.room && <div className="rd-row-foot">
-          <StatusBadge status={String(detail.room.status)} label={label(detail.room.status)} />
-        </div>}
-      </div>
-      {detail.maintenance.map(order => <div className="rd-row" key={order.id}>
-        <div className="rd-row-main">
-          <span className="rd-row-title">Maintenance block <span className="rd-row-sub">· {label(order.issue)}</span></span>
-        </div>
-        <div className="rd-row-foot">
-          <StatusBadge status={String(order.status)} label={label(order.status)} />
-        </div>
-      </div>)}
-    </section>}
+    {activeTab === "history" && <StaffHistory key={reservation.id} detail={detail} oversight={oversight}
+      onFolio={showFolio} onStay={() => showTab("overview")} onRequests={() => showTab("requests")}
+      onReceipt={canIssueDocument ? paymentId => generateDocument({ documentType: "receipt", paymentId }) : undefined} />}
     {oversight && detail.approvals && detail.approvals.length > 0 && <section className="reservation-payment-history rd-list">
       <h3><ClipboardCheck size={15} aria-hidden="true" /> Manager approvals</h3>
       {detail.approvals.map(request => <div className="rd-row" key={request.id}>
@@ -454,27 +411,6 @@ export function ReservationDetailModal({ inline, guestQueue, billingOnly, onView
           {request.status === "pending" && onReviewException && <button className="btn btn-soft rd-mini" onClick={() => onReviewException(reservation)}>
             <Eye size={13} /> Review request
           </button>}
-        </div>
-      </div>)}
-    </section>}
-    {detail.room && <section className="reservation-payment-history rd-list">
-      <h3><DoorClosed size={15} aria-hidden="true" /> Assigned room readiness</h3>
-      <div className="rd-row">
-        <div className="rd-row-main">
-          <span className="rd-row-title">
-            Room {label(detail.room.number)} <span className="rd-row-sub">· {label(detail.room.housekeeping)}</span>
-          </span>
-        </div>
-        <div className="rd-row-foot">
-          <StatusBadge status={String(detail.room.status)} label={label(detail.room.status)} />
-        </div>
-      </div>
-      {detail.maintenance.map(order => <div className="rd-row" key={order.id}>
-        <div className="rd-row-main">
-          <span className="rd-row-title">Maintenance block <span className="rd-row-sub">· {label(order.issue)}</span></span>
-        </div>
-        <div className="rd-row-foot">
-          <StatusBadge status={String(order.status)} label={label(order.status)} />
         </div>
       </div>)}
     </section>}

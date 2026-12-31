@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from "react";
-import { CalendarRange, MessageSquareQuote, Star } from "lucide-react";
+import { FeedbackSpotlight } from "./feedback-spotlight";
+import { CalendarRange } from "lucide-react";
 import type { CleaningCover, CleaningDay, ManagerOutlook, OutlookNight } from "@/lib/manager-outlook";
 import styles from "./manager-outlook-panel.module.css";
 
 const weekday = new Intl.DateTimeFormat("en-PH", { weekday: "short", timeZone: "UTC" });
 const longDay = (iso: string) => new Intl.DateTimeFormat("en-PH", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(iso));
-const stamp = new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", timeZone: "Asia/Manila" });
 const hours = (value: number) => Number(value.toFixed(1)) + " h";
 const cover: Record<CleaningCover, string> = {
   covered: "Covered", tight: "Tight", short: "Short", no_staff: "No shifts", unknown: "Hours unknown", quiet: "No cleaning",
@@ -106,26 +106,10 @@ export function Week({ data, updated, onOpen }: Pick<Props, "data" | "updated" |
   </section>;
 }
 
-function Reviews({ reviews }: { reviews: ManagerOutlook["reviews"] }) {
-  return <section className="si-box" aria-label="Guest feedback">
-    <div className="si-heading"><h2><MessageSquareQuote size={18} />Guest feedback</h2>
-      <small>{reviews.average == null ? "No ratings" : reviews.average.toFixed(1) + " / 5 · " + reviews.count + (reviews.count === 1 ? " review" : " reviews")} · Last {reviews.days} days</small>
-    </div>
-    {!reviews.items.length && <p className="hb-note">No guest reviews yet.</p>}
-    {reviews.items.map(review => <details className={styles.review} key={review.id}>
-      <summary>
-        <b className={review.rating <= 2 ? "hb-risk" : ""}><Star size={15} aria-hidden /> {review.rating}/5{review.rating <= 2 && " · Low rating"}</b>
-        <span>{review.guestName} · {review.roomType} · {stamp.format(new Date(review.createdAt))}</span>
-      </summary>
-      <p>{review.comment || "No written comment."}</p>
-    </details>)}
-  </section>;
-}
-
 type Props = { data: ManagerOutlook; finance?: ReactNode; showWeek?: boolean; updated?: string; onOpen: (destination: "forecast" | "handover") => void };
 export function ManagerOutlookView({ finance, showWeek = true, ...props }: Props) {
   return <>
     {showWeek && <Week {...props} />}
-    <div className="hb-split">{finance}<Reviews reviews={props.data.reviews} /></div>
+    <div className="hb-split">{finance}<FeedbackSpotlight reviews={props.data.reviews} /></div>
   </>;
 }

@@ -1,50 +1,166 @@
 "use client";
 
-
-import { fetchPublic, readResponse } from "@/lib/client-errors";
-
-import { userMessage } from "@/lib/errors";
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowDownRight, RefreshCw, SlidersHorizontal, TrendingDown, TrendingUp } from "lucide-react";
-import { Area, Bar, CartesianGrid, ComposedChart, Line, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { TablePagination, useTablePagination } from "@/components/ui/table-pagination";
-import { Modal } from "@/components/ui/Modal";
-import { ModalNote, SideSlip } from "@/components/ui/modal-parts";
+import Image from "next/image";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ArrowDownRight, ArrowRight, ArrowUpRight, BedDouble, ChartNoAxesCombined, Check, ClipboardList, Clock3, History, Layers, Minus, Plus, RefreshCw, X } from "lucide-react";
+import { RatePlanDesk } from "@/components/catalog/rate-plan-desk";
+import { Modal, ModalCloseButton } from "@/components/ui/Modal";
+import { ModalNote } from "@/components/ui/modal-parts";
+import { SlidingRail } from "@/components/ui/sliding-rail";
 import { HavenSkeletonCard, HavenErrorAlert } from "@/components/ui/haven-data-controls";
-import { DYNAMIC_PRICING_MODEL_VERSION, MAX_RATE_PROPOSALS, type DynamicRateRecommendation } from "@/lib/analytics/dynamic-pricing";
-import type { PricingRecommendationResult, ReviewedRate } from "@/lib/analytics/pricing-service";
+import { fetchPublic, readResponse } from "@/lib/client-errors";
+import { userMessage } from "@/lib/errors";
+import { roomPhotoNeedsDirectUrl } from "@/lib/room-images";
+import type { Role } from "@/lib/types";
+import { DYNAMIC_PRICING_MODEL_VERSION, MAX_RATE_PROPOSALS } from "@/lib/analytics/dynamic-pricing";
+import type { PricingRecommendationResult, ReviewedRate, RateOutcome } from "@/lib/analytics/pricing-service";
 import type { PriceLearning } from "@/lib/analytics/price-changes";
 import type { RoomTypeNight } from "@/lib/analytics/room-type-occupancy";
-import { usePrefersReducedMotion } from "@/lib/motion/reduced-motion";
 import { ForecastAccuracyPreview } from "./forecast-evaluation-panel";
-import { ForecastCard, ForecastHeader, ForecastQuality, ForecastTooltip, forecastDay, forecastPeriod } from "./forecast-workspace";
+import { ForecastCard, ForecastHeader, forecastDay, forecastPeriod } from "./forecast-workspace";
 import styles from "./forecast-workspace.module.css";
+import ui from "./predictive-pricing-panel.module.css";
 
 type PricingResponse = Omit<PricingRecommendationResult, "generatedAt">;
+type Dialog = "edit" | "confirm" | "outcomes" | "accuracy" | "demand" | "evidence";
+type Props = {
+  role?: Role;
+  onAccuracy?: () => void;
+  snapshotAt?: string | null;
+  canPropose?: boolean;
+  explain?: (focus?: string) => ReactNode;
+};
 
-const peso = (value: number) => new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(value);
-const dateLabel = (value: string) => new Intl.DateTimeFormat("en-PH", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`));
-const recommendationKey = (entry: Pick<DynamicRateRecommendation, "roomTypeId" | "targetDate">) => `${entry.roomTypeId}:${entry.targetDate}`;
-const rateAction = (change: number) => change > 0 ? `Raise +${change}%` : change < 0 ? `Lower ${Math.abs(change)}%` : "Keep current rate";
-const scopeName = (entry: DynamicRateRecommendation) => entry.occupancyScope === "hotel" ? "Hotel" : entry.roomTypeName;
-const occupancyCaption = (entry: DynamicRateRecommendation) => `${scopeName(entry)} ${entry.occupancyBasis === "fact" ? "already booked" : "expected occupancy"}`;
-const occupancyText = (entry: DynamicRateRecommendation) => `${entry.projectedOccupancy}% ${entry.occupancyBasis === "fact" ? "booked" : "expected"}`;
+const currency = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const peso = (value: number) => currency.format(value);
+const dayFormat = new Intl.DateTimeFormat("en-PH", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+const dateLabel = (value: string) => dayFormat.format(new Date(`${value}T00:00:00Z`));
+const recommendationKey = (entry: ReviewedRate) => `${entry.roomTypeId}:${entry.targetDate}`;
+const occupancyText = (entry: ReviewedRate) => `${entry.projectedOccupancy}% ${entry.occupancyBasis === "fact" ? "booked" : "expected"}${entry.occupancyScope === "hotel" ? " · whole hotel" : ""}`;
+const signed = (value: number) => value > 0 ? `+${value}` : String(value);
+const pendingFor = (entry: ReviewedRate, outcomes: RateOutcome[]) => entry.pendingPlanId !== undefined
+  ? entry.pendingPlanId
+  : outcomes.find(row => row.status === "pending" && row.roomType === entry.roomTypeName && row.date === entry.targetDate)?.id;
 
-export default function PredictivePricingPanel({ onAccuracy, snapshotAt = null, canPropose = false, explain }: { onAccuracy?: () => void; snapshotAt?: string | null; canPropose?: boolean; explain?: (focus?: string) => ReactNode }) {
-  const fillId = useId();
-  const stayDateSelect = useRef<HTMLSelectElement>(null);
+function validRate(entry: ReviewedRate, text: string) {
+  const amount = Number(text);
+  return /^\d+(\.\d{1,2})?$/.test(text) && amount > 0 && amount <= 10_000_000 &&
+    amount >= entry.floorRate && amount <= entry.ceilingRate;
+}
+
+function Change({ rate, amount = false }: { rate: ReviewedRate; amount?: boolean }) {
+  const delta = rate.recommendedRate - rate.sellingRate;
+  const Icon = delta > 0 ? ArrowUpRight : delta < 0 ? ArrowDownRight : Minus;
+  return <span className={ui.change} data-sign={Math.sign(delta)}>
+    <Icon size={15} aria-hidden />
+    {!delta ? "Hold" : amount || !rate.percentageChange
+      ? `${delta > 0 ? "+" : "−"}${peso(Math.abs(delta))}` : `${signed(rate.percentageChange)}%`}
+  </span>;
+}
+
+function Compare({ rate }: { rate: ReviewedRate }) {
+  return <div className={ui.compare}>
+    <span><small>Current selling rate</small><b>{peso(rate.sellingRate)}</b></span>
+    <ArrowRight size={19} aria-hidden />
+    <span><small>Suggested</small><b>{peso(rate.recommendedRate)}</b></span>
+    <Change rate={rate} amount />
+  </div>;
+}
+
+function Evidence({ entry }: { entry: ReviewedRate }) {
+  return <div className={ui.stack}>
+    <div className={ui.row}>
+      <b>{entry.occupancyBasis === "fact" ? "Already booked" : "Expected occupancy"}{entry.occupancyScope === "hotel" && " · whole hotel"}</b>
+      <strong>{entry.projectedOccupancy}%</strong>
+    </div>
+    <div className={ui.gauge} aria-hidden><span style={{ width: `${Math.min(100, entry.projectedOccupancy)}%` }} /></div>
+    <dl className={ui.facts}>
+      <div><dt>Net bookings · 48 hours</dt><dd>{signed(entry.bookingPace)}</dd></div>
+      <div><dt>Base rate</dt><dd>{peso(entry.baseRate)}</dd></div>
+      <div><dt>Allowed rate</dt><dd>{peso(entry.floorRate)} – {peso(entry.ceilingRate)}</dd></div>
+      <div><dt>Confidence</dt><dd>{entry.confidence} · {entry.observations} matched nights</dd></div>
+    </dl>
+    {entry.occupancyBasis === "fact" && <small>Too little history to estimate occupancy. Only bookings count for this night.</small>}
+  </div>;
+}
+
+function RoomPhoto({ entry, photos }: { entry: ReviewedRate; photos?: Record<string, string> }) {
+  const src = photos?.[entry.roomTypeId];
+  if (!src) return <span className={ui.noPhoto}><BedDouble size={22} aria-hidden /></span>;
+  return <Image src={src} width={148} height={108} alt="" unoptimized={roomPhotoNeedsDirectUrl(src)} />;
+}
+
+function RateTrends({ entries, selected, onSelect }: {
+  entries: ReviewedRate[]; selected: ReviewedRate; onSelect: (entry: ReviewedRate) => void;
+}) {
+  const values = entries.flatMap(entry => [entry.sellingRate, entry.recommendedRate]);
+  const low = Math.min(...values), high = Math.max(...values);
+  const pad = Math.max((high - low) * .18, high * .025, .02);
+  // Keep the five guide labels legible without rounding the plotted rates.
+  const step = (high - low + 2 * pad) / 4;
+  const unit = Math.max(.01, 10 ** Math.floor(Math.log10(step)));
+  const min = Math.max(0, Math.floor((low - pad) / unit) * unit);
+  const max = min + 4 * Math.ceil((high + pad - min) / (4 * unit)) * unit;
+  const y = (value: number) => (max - value) * 100 / (max - min);
+  const points = (key: "sellingRate" | "recommendedRate") =>
+    entries.map((entry, index) => `${(index + .5) * 100 / entries.length},${y(entry[key])}`).join(" ");
+
+  return <>
+    <div className={ui.legend}><span>Suggested rate</span><span>Current selling rate</span><span>Occupancy</span></div>
+    <div className={ui.scroll}>
+      <div className={ui.plot} role="group" aria-label={`Nightly rates for ${selected.roomTypeName}`} style={{ minWidth: entries.length * 68 }}>
+        {[0, .25, .5, .75, 1].map(tick => <span key={tick} className={ui.gridLine} style={{ top: `${tick * 100}%` }}>
+          <span>{peso(max - tick * (max - min))}</span>
+        </span>)}
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+          <polyline points={points("sellingRate")} stroke="var(--forecast-secondary)" strokeDasharray="5 5" strokeWidth="2" fill="none" vectorEffect="non-scaling-stroke" />
+          <polyline points={points("recommendedRate")} stroke="var(--info-fg)" strokeWidth="3" strokeLinejoin="round" fill="none" vectorEffect="non-scaling-stroke" />
+        </svg>
+        {entries.map((entry, index) => {
+          const current = entry === selected;
+          const label = `${dateLabel(entry.targetDate)}, suggested ${peso(entry.recommendedRate)}, current ${peso(entry.sellingRate)}, ${occupancyText(entry)}`;
+          return <button type="button" key={entry.targetDate} aria-label={label} title={label} aria-pressed={current}
+            style={{ width: `${100 / entries.length}%`, left: `${100 * index / entries.length}%` }}
+            onClick={() => onSelect(entry)} onKeyDown={event => {
+              const offset = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+              if (!offset || !entries[index + offset]) return;
+              event.preventDefault();
+              const next = offset === 1 ? event.currentTarget.nextElementSibling : event.currentTarget.previousElementSibling;
+              if (next instanceof HTMLButtonElement) next.focus();
+              onSelect(entries[index + offset]);
+            }}>
+            <span className={ui.point} style={{ top: `${y(entry.recommendedRate)}%` }}>
+              {current && <b>{peso(entry.recommendedRate)}</b>}
+            </span>
+            <span className={ui.bar}><span style={{ height: `${Math.min(100, entry.projectedOccupancy)}%` }} />
+              <b>{entry.projectedOccupancy}%</b>
+              <small>{entry.occupancyBasis === "fact" ? "Booked" : "Expected"}</small>
+            </span>
+            <span className={ui.axisDate}>{forecastDay(entry.targetDate)}</span>
+          </button>;
+        })}
+      </div>
+    </div>
+  </>;
+}
+
+export default function PredictivePricingPanel({ role, onAccuracy, snapshotAt = null, canPropose = false, explain }: Props) {
   const [data, setData] = useState<PricingResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [open, setOpen] = useState(false);
-  const [reviewRows, setReviewRows] = useState<ReviewedRate[]>([]);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [rates, setRates] = useState<Record<string, string>>({});
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [plans, setPlans] = useState<{ id?: string } | null>(null);
+  const [selected, setSelected] = useState("");
+  const [view, setView] = useState<"calendar" | "trends">("calendar");
+  const [metric, setMetric] = useState<"rates" | "occupancy">("rates");
+  const [draft, setDraft] = useState<Record<string, { value: string; reviewKey: string }>>({});
+  const [sent, setSent] = useState<Set<string>>(new Set());
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState("");
-  const [roomType, setRoomType] = useState("");
-  const [stayDate, setStayDate] = useState("");
-  const chartAnimated = !usePrefersReducedMotion();
+  const [failure, setFailure] = useState("");
+  const firstInvalid = useRef<HTMLInputElement>(null);
+  const canManage = canPropose && (!role || role === "manager");
+  const canViewPlans = role === "owner" || role === "manager";
 
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -53,19 +169,23 @@ export default function PredictivePricingPanel({ onAccuracy, snapshotAt = null, 
       if (signal?.aborted) return;
       if (!response.ok) throw new Error(body?.error ?? "Unable to load pricing recommendations.");
       const raw = body.data as Partial<PricingResponse>;
-      if (!Array.isArray(raw.recommendations)) throw new Error("Pricing recommendations are unavailable in this response.");
+      if (!Array.isArray(raw?.recommendations)) throw new Error("Pricing recommendations are unavailable in this response.");
       const next: PricingResponse = {
         modelRunId: raw.modelRunId ?? null,
         modelVersion: raw.modelVersion ?? DYNAMIC_PRICING_MODEL_VERSION,
         recommendations: raw.recommendations,
+        roomPhotos: raw.roomPhotos,
         outcomes: raw.outcomes ?? [],
         learning: raw.learning ?? [],
         roomTypeNights: raw.roomTypeNights ?? [],
         confidence: raw.confidence ?? { level: "limited", basis: "Forecast confidence is unavailable." },
       };
       setData(next);
-      setRates(Object.fromEntries(next.recommendations.map((entry) => [recommendationKey(entry), entry.recommendedRate.toFixed(2)])));
-      setSelected(new Set());
+      setSent(new Set());
+      setDraft(current => Object.fromEntries(next.recommendations.flatMap(entry => {
+        const key = recommendationKey(entry);
+        return current[key]?.reviewKey === entry.reviewKey && !pendingFor(entry, next.outcomes) ? [[key, current[key]]] : [];
+      })));
       setError("");
     } catch (caught) {
       if (!signal?.aborted) setError(userMessage(caught, "Unable to load pricing recommendations."));
@@ -84,32 +204,43 @@ export default function PredictivePricingPanel({ onAccuracy, snapshotAt = null, 
 
   const ordered = useMemo(() => [...(data?.recommendations ?? [])]
     .sort((a, b) => a.targetDate.localeCompare(b.targetDate) || a.roomTypeName.localeCompare(b.roomTypeName)), [data]);
+  if (loading) return <div role="status" aria-label="Loading predictive pricing"><HavenSkeletonCard hasHeader /></div>;
+  if (error) return <HavenErrorAlert title="Pricing outlook unavailable" body={error} action={<button type="button" className="btn btn-soft btn-sm" onClick={() => { setLoading(true); void load(); }}><RefreshCw size={14} /> Try again</button>} variant="internal" />;
+  if (!data) return null;
 
-  const toggle = (key: string) => setSelected((current) => {
-    const next = new Set(current);
-    if (next.has(key)) next.delete(key); else if (next.size < MAX_RATE_PROPOSALS) next.add(key);
-    return next;
-  });
-
+  const roomTypes = new Map(ordered.map(entry => [entry.roomTypeId, entry.roomTypeName]));
+  const dates = [...new Set(ordered.map(entry => entry.targetDate))];
+  const byKey = new Map(ordered.map(entry => [recommendationKey(entry), entry]));
+  const featured = byKey.get(selected) ?? ordered.reduce<ReviewedRate | undefined>((best, entry) =>
+    !best || Math.abs(entry.percentageChange) > Math.abs(best.percentageChange) ? entry : best, undefined);
+  const sending = ordered.filter(entry => draft[recommendationKey(entry)]);
+  const invalid = sending.find(entry => !validRate(entry, draft[recommendationKey(entry)].value));
+  const choose = (entry: ReviewedRate) => {
+    setSelected(recommendationKey(entry));
+    setFeedback("");
+  };
+  const toggle = (entry: ReviewedRate) => {
+    const key = recommendationKey(entry);
+    setDraft(current => {
+      const next = { ...current };
+      if (next[key]) delete next[key];
+      else if (Object.keys(next).length < MAX_RATE_PROPOSALS) next[key] = { value: entry.recommendedRate.toFixed(2), reviewKey: entry.reviewKey };
+      return next;
+    });
+    setFailure("");
+    setFeedback("");
+  };
+  const close = () => { setDialog(null); setFailure(""); };
   const submit = async () => {
-    if (!data?.modelRunId || selected.size === 0 || submitting) return;
-    const recommendations = data.recommendations.filter((entry) => selected.has(recommendationKey(entry))).map((entry) => ({
+    if (!canManage || !data.modelRunId || invalid || !sending.length || submitting || dialog !== "confirm") return;
+    const recommendations = sending.map(entry => ({
       roomTypeId: entry.roomTypeId,
       targetDate: entry.targetDate,
       reviewKey: entry.reviewKey,
-      nightlyRate: Number(rates[recommendationKey(entry)]),
+      nightlyRate: Number(draft[recommendationKey(entry)].value),
     }));
-    if (data.recommendations.some(entry => {
-      const key = recommendationKey(entry);
-      if (!selected.has(key)) return false;
-      const value = Number(rates[key]);
-      return !rates[key]?.trim() || !Number.isFinite(value) || value < entry.floorRate || value > entry.ceilingRate;
-    })) {
-      setFeedback("Enter a nightly rate within the allowed range for every selected stay date.");
-      return;
-    }
     setSubmitting(true);
-    setFeedback("");
+    setFailure("");
     try {
       const response = await fetchPublic("/api/analytics/pricing-recommendations/propose", {
         method: "POST",
@@ -118,209 +249,260 @@ export default function PredictivePricingPanel({ onAccuracy, snapshotAt = null, 
       });
       const body = await readResponse(response);
       if (response.status === 409) {
-        setOpen(false);
+        close();
+        setDraft({});
+        setLoading(true);
         await load();
         setFeedback(body?.error ?? "Suggestions changed. Review the refreshed rates before submitting.");
         return;
       }
       if (!response.ok) throw new Error(body?.error ?? "Unable to submit the rate proposal.");
-      setOpen(false);
-      setSelected(new Set());
-      setFeedback(`${body.data?.submitted ?? recommendations.length} rate proposal${recommendations.length === 1 ? "" : "s"} sent to Owner/Admin review. Live rates are unchanged.`);
+      close();
+      setSent(current => new Set([...current, ...sending.map(recommendationKey)]));
+      setDraft({});
+      const count = body.data?.submitted ?? recommendations.length;
+      setFeedback(`${count} rate proposal${count === 1 ? "" : "s"} sent to the Owner. Live rates are unchanged.`);
     } catch (caught) {
-      setFeedback(userMessage(caught, "Unable to submit the rate proposal."));
+      setFailure(userMessage(caught, "Unable to submit the rate proposal."));
     } finally {
       setSubmitting(false);
     }
   };
 
-  const roomTypes = new Map(ordered.map(entry => [entry.roomTypeId, entry.roomTypeName]));
-  const room = roomTypes.has(roomType) ? roomType : "";
-  const visible = ordered.filter(entry => !room || entry.roomTypeId === room);
-  const stayDates = [...new Set(visible.map(entry => entry.targetDate))];
-  const activeDate = stayDates.includes(stayDate) ? stayDate : "";
-  const sending = reviewRows.filter(entry => selected.has(recommendationKey(entry)));
-  const rateRows = activeDate ? visible.filter(entry => entry.targetDate === activeDate) : visible;
-  const ratePage = useTablePagination(rateRows, 8);
+  const key = featured && recommendationKey(featured);
+  const pending = featured && pendingFor(featured, data.outcomes);
+  const inReview = key && (pending || sent.has(key));
+  const added = key && !!draft[key];
+  const atLimit = !added && sending.length >= MAX_RATE_PROPOSALS;
+  const review = canManage && sending.length > 0 && <button type="button" className="btn btn-accent btn-sm" onClick={() => setDialog("edit")}>
+    Review selection ({sending.length})
+  </button>;
+  const action = featured && (inReview
+    ? canViewPlans ? <button type="button" className="btn btn-accent btn-sm" onClick={() => { close(); setPlans({ id: pending ?? undefined }); }}>
+      <Clock3 size={16} aria-hidden />{role === "owner" ? "Review proposal" : "View proposal"}
+    </button> : <span>Awaiting Owner review</span>
+    : canManage ? <button type="button" className={added ? "btn btn-soft btn-sm" : "btn btn-accent btn-sm"}
+      disabled={!data.modelRunId || atLimit} onClick={() => toggle(featured)}>
+      {added ? <><Check size={16} aria-hidden />Remove from selection</> : <><Plus size={16} aria-hidden />Add to proposal</>}
+    </button> : null);
+  const blocker = canManage && !inReview && (!data.modelRunId ? "Refresh predictions before proposing a rate." : atLimit ? `Select up to ${MAX_RATE_PROPOSALS} nights at once.` : null);
+  const accuracy = onAccuracy && <button type="button" className={styles.textButton} onClick={() => setDialog("accuracy")}>
+    <ChartNoAxesCombined size={15} aria-hidden />Forecast accuracy
+  </button>;
 
-  if (loading) return <div role="status" aria-label="Loading predictive pricing"><HavenSkeletonCard hasHeader /></div>;
-  if (error) return <HavenErrorAlert title="Pricing outlook unavailable" body={error} action={<button type="button" className="btn btn-soft btn-sm" onClick={() => { setLoading(true); void load(); }}><RefreshCw size={14} /> Try again</button>} variant="internal" />;
-  if (!data) return null;
-
-  const featured = [...visible].sort((a, b) => Math.abs(b.percentageChange) - Math.abs(a.percentageChange))[0];
-  const ChangeIcon = featured && featured.percentageChange < 0 ? TrendingDown : TrendingUp;
-  const chartRoom = featured?.roomTypeId;
-  const days = visible.filter(entry => entry.roomTypeId === chartRoom);
-  const chartRows = days.map(entry => ({
-    day: entry.targetDate,
-    forecast: entry.occupancyBasis === "prediction" ? entry.projectedOccupancy : null,
-    booked: entry.occupancyBasis === "fact" ? entry.projectedOccupancy : null,
-    suggested: entry.recommendedRate,
-    selling: entry.sellingRate ?? entry.baseRate,
-    highDemand: entry.demandTier === "high"
-  }));
-
-  const highDemandDays = chartRows.filter(row => row.highDemand);
   return <>
-    <ForecastHeader title="Demand & Rate Forecast"
-      period={forecastPeriod(ordered[0]?.targetDate, ordered.at(-1)?.targetDate)}>
-      {roomTypes.size > 0 && <label className={styles.control}>Room type
-        <select value={room} onChange={event => { setRoomType(event.target.value); ratePage.setPage(1); }}>
-          <option value="">All room types</option>
-          {[...roomTypes].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-        </select>
-      </label>}
-      {featured && explain?.(recommendationKey(featured))}
+    <ForecastHeader title="Nightly rates" period={forecastPeriod(dates[0], dates.at(-1))}>
+      {featured && <SlidingRail role="group" aria-label="Rates view" active={view}>
+        <button type="button" aria-pressed={view === "calendar"} onClick={() => setView("calendar")}>Calendar</button>
+        <button type="button" aria-pressed={view === "trends"} onClick={() => setView("trends")}>Trends</button>
+      </SlidingRail>}
+      <button type="button" className={styles.textButton} onClick={() => setDialog("outcomes")}><History size={16} aria-hidden />Outcomes</button>
+      {featured && canViewPlans && <button type="button" className={styles.textButton} onClick={() => setPlans({})}><ClipboardList size={16} aria-hidden />Rate plans</button>}
+      {review}
     </ForecastHeader>
+    {feedback && <div role="status" className={ui.notice}>{feedback}<button type="button" aria-label="Dismiss message" onClick={() => setFeedback("")}><X size={17} /></button></div>}
     {featured ? <>
-      <div className={`${styles.alert} ${styles.rateAlert}`}>
-        <ChangeIcon size={20} aria-hidden="true" />
-        <div><strong>{featured.percentageChange === 0 ? "Keep" : "Consider"} {peso(featured.recommendedRate)} for {featured.roomTypeName} on {dateLabel(featured.targetDate)}.</strong>
-          <p>{featured.percentageChange === 0 ? "No rate change is suggested." : `${rateAction(featured.percentageChange)} compared with its ${peso(featured.sellingRate ?? featured.baseRate)} selling rate.`} {occupancyCaption(featured)} is {featured.projectedOccupancy}%.</p></div>
-        <button type="button" className={`${styles.textButton} ${styles.rateJump}`} onClick={() => {
-          setStayDate(featured.targetDate);
-          ratePage.setPage(1);
-          stayDateSelect.current?.focus();
-        }}>See rates for {forecastDay(featured.targetDate)} <ArrowDownRight size={15} aria-hidden="true" /></button>
-      </div>
-      <div className={styles.split}>
-        <div className={styles.splitTable}>
-        <ForecastCard title="Demand & rate outlook" description={`${featured.occupancyScope === "hotel" ? "Hotel-wide" : `${featured.roomTypeName}`} occupancy and suggested nightly rates for ${featured.roomTypeName}.`}>
-          <div className={styles.legend}>
-            {chartRows.some(row => row.booked !== null) && <span><i data-series="booked" />Already booked</span>}
-            {chartRows.some(row => row.forecast !== null) && <span><i data-series="actual" />Expected occupancy</span>}
-            <span><i data-series="rate" />Suggested nightly rate</span>
-            <span><i data-series="expected" />Current selling rate</span>
+      {view === "calendar" ? <section className={styles.card}>
+        <div className={styles.cardHead}>
+          <h3>Suggested rates by stay date</h3>
+          <SlidingRail role="group" aria-label="Calendar values" active={metric}>
+            <button type="button" aria-pressed={metric === "rates"} onClick={() => setMetric("rates")}>Suggested rates</button>
+            <button type="button" aria-pressed={metric === "occupancy"} onClick={() => setMetric("occupancy")}>Occupancy</button>
+          </SlidingRail>
+        </div>
+        <div className={ui.scroll}>
+          <div className={ui.grid} style={{ gridTemplateColumns: `var(--room-column, minmax(154px, 1.7fr)) repeat(${dates.length}, minmax(86px, 1fr))` }}>
+            <small>Room type</small>
+            {dates.map(day => <span key={day} data-active={featured.targetDate === day}>{dateLabel(day)}</span>)}
+            {[...roomTypes.entries()].map(([id, name]) => {
+              const room = ordered.find(entry => entry.roomTypeId === id)!;
+              return <div className={ui.gridRow} key={id}>
+                <div className={ui.room}>
+                  <RoomPhoto entry={room} photos={data.roomPhotos} />
+                  <span><b>{name}</b><small>Base {peso(room.baseRate)}</small></span>
+                </div>
+                {dates.map(day => {
+                  const code = `${id}:${day}`;
+                  const entry = byKey.get(code);
+                  if (!entry) return <span key={day} aria-label="No suggestion">—</span>;
+                  const awaiting = pendingFor(entry, data.outcomes) || sent.has(code);
+                  const showingPrice = metric === "rates";
+                  const direction = showingPrice ? Math.sign(entry.recommendedRate - entry.sellingRate)
+                    : entry.demandTier === "high" ? 1 : entry.demandTier === "low" ? -1 : 0;
+                  return <button key={day} type="button" data-sign={direction} aria-pressed={entry === featured}
+                    aria-label={`${name}, ${dateLabel(day)}, ${showingPrice ? peso(entry.recommendedRate) : occupancyText(entry)}${draft[code] ? ", added" : awaiting ? ", Owner review" : ""}`}
+                    onClick={() => choose(entry)}>
+                    {showingPrice ? <><b>{peso(entry.recommendedRate)}</b><Change rate={entry} /></> :
+                      <><b>{entry.projectedOccupancy}%</b><small>{entry.occupancyScope === "hotel" && "Hotel · "}{entry.occupancyBasis === "fact" ? "Booked" : entry.demandTier}</small></>}
+                    {draft[code] ? <Check size={14} aria-hidden /> : awaiting && <Clock3 size={14} aria-hidden />}
+                  </button>;
+                })}
+              </div>;
+            })}
           </div>
-          {highDemandDays.length > 0 && <p className={styles.description}>
-            <strong>High demand</strong> · {highDemandDays.map(row => forecastDay(row.day)).join(", ")}
-          </p>}
-          <div className={styles.chart}>
-            <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={chartRows} accessibilityLayer>
-                <defs>
-                  <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="var(--forecast-actual)" stopOpacity={0.28} />
-                    <stop offset="100%" stopColor="var(--forecast-actual)" stopOpacity={0.035} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid stroke="var(--forecast-grid)" strokeDasharray="3 4" vertical={false} />
-                <XAxis dataKey="day" tickFormatter={forecastDay} axisLine={false} tickLine={false} minTickGap={12} padding={{ left: 9, right: 9 }} />
-                <YAxis yAxisId="occupancy" domain={[0, 100]} unit="%" width={44} axisLine={false} tickLine={false} />
-                <YAxis yAxisId="rate" orientation="right" tickFormatter={peso} width={62} axisLine={false} tickLine={false} />
-                <Tooltip cursor={{ stroke: "var(--forecast-cursor)", strokeDasharray: "4 4" }}
-                  content={props => <ForecastTooltip {...props} units={(name, value) => name.includes("rate") ? peso(value) : `${value}%`} />} />
-                {highDemandDays.map(row => <ReferenceArea key={row.day} yAxisId="occupancy" x1={row.day} x2={row.day} fill="var(--forecast-actual)" fillOpacity={0.11} />)}
-                <Bar yAxisId="occupancy" dataKey="booked" name="Already booked" fill="var(--forecast-booked)" maxBarSize={19} radius={[4, 4, 0, 0]} isAnimationActive={chartAnimated} />
-                <Area yAxisId="occupancy" type="monotone" dataKey="forecast" name="Expected occupancy" stroke="var(--forecast-actual)" fill={`url(#${fillId})`} strokeWidth={2.5}
-                  dot={{ r: 2.4, fill: "var(--forecast-actual)", stroke: "var(--forecast-actual)" }} isAnimationActive={chartAnimated} />
-                <Line yAxisId="rate" dataKey="selling" name="Current selling rate" stroke="var(--forecast-projection)" strokeWidth={2} strokeDasharray="5 4" dot={false} isAnimationActive={false} />
-                <Line yAxisId="rate" type="monotone" dataKey="suggested" name="Suggested nightly rate" stroke="var(--forecast-rate)" strokeWidth={2.2}
-                  dot={{ r: 2.4, fill: "var(--st-bg-surface)", stroke: "var(--forecast-rate)" }} isAnimationActive={chartAnimated} />
-              </ComposedChart>
-            </ResponsiveContainer>
-          </div>
-        </ForecastCard>
-      <ForecastCard title="Suggested rates by stay date" description={canPropose ? "Select the rates you want to send to the Owner for approval." : "Suggested nightly rates for each stay date. Only a Manager can propose changes."}>
-        <div className={styles.rateToolbar}>
-          <label className={styles.control}>Filter by stay date
-            <select ref={stayDateSelect} value={activeDate} onChange={event => { setStayDate(event.target.value); ratePage.setPage(1); }}>
-              <option value="">All dates</option>
-              {stayDates.map(date => <option key={date} value={date}>{dateLabel(date)}</option>)}
+        </div>
+        <div className={ui.caption}>
+          <small>{metric === "rates" ? "Change from the current nightly rate" : "Expected occupancy unless labeled booked"}</small>
+          {sending.length > 0 && <small><Check size={14} aria-hidden />Selected</small>}
+          {(sent.size > 0 || ordered.some(entry => pendingFor(entry, data.outcomes))) && <small><Clock3 size={14} aria-hidden />Owner review</small>}
+        </div>
+      </section> : <section className={styles.card}>
+        <div className={styles.cardHead}>
+          <h3>Rate and occupancy trends</h3>
+          <label className={styles.control}>Room type
+            <select value={featured.roomTypeId} onChange={event => {
+              const id = event.target.value;
+              const next = byKey.get(`${id}:${featured.targetDate}`) ?? ordered.find(row => row.roomTypeId === id);
+              if (next) choose(next);
+            }}>
+              {[...roomTypes].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
             </select>
           </label>
-          <span className={styles.rateCount} aria-live="polite">
-            {rateRows.length} {rateRows.length === 1 ? "rate" : "rates"}{selected.size > 0 && ` · ${selected.size} selected`}
-          </span>
-          {canPropose && <button type="button" className={styles.primaryAction} onClick={() => {
-            setReviewRows(selected.size ? ordered.filter(entry => selected.has(recommendationKey(entry))) : rateRows);
-            setFeedback("");
-            setOpen(true);
-          }} disabled={!data.modelRunId}>
-            <SlidersHorizontal size={15} aria-hidden="true" /> Review rate proposals{selected.size > 0 && ` (${selected.size})`}
-          </button>}
-          {canPropose && !data.modelRunId && <small>Refresh predictions to record a snapshot before proposing rates.</small>}
         </div>
-        <p className={styles.tableHint}>Scroll the table to see all columns.</p>
-        <div className={`${styles.table} ${styles.tableRates}`} tabIndex={0} role="region" aria-label="Suggested rates by stay date">
-          <table>
-            <thead><tr>{canPropose && <th>Select</th>}<th>Stay date</th><th>Room type</th><th>Current rate</th><th>Suggested rate</th><th>Room type occupancy</th><th>Demand</th><th>Action</th></tr></thead>
-            <tbody>{ratePage.rows.map(entry => {
-              const key = recommendationKey(entry);
-              return <tr key={key} data-selected={selected.has(key)}>
-                {canPropose && <td><input type="checkbox" aria-label={`Select ${entry.roomTypeName}, ${dateLabel(entry.targetDate)}`} checked={selected.has(key)} disabled={!selected.has(key) && selected.size >= MAX_RATE_PROPOSALS} onChange={() => toggle(key)} /></td>}
-                <th scope="row">{dateLabel(entry.targetDate)}</th><td>{entry.roomTypeName}</td>
-                <td className={styles.numeric}>{peso(entry.sellingRate ?? entry.baseRate)}</td><td className={styles.numeric}><b>{peso(entry.recommendedRate)}</b></td>
-                <td>{occupancyText(entry)}{entry.occupancyScope === "hotel" && <small> (whole hotel)</small>}</td>
-                <td><span className={`badge ${entry.demandTier === "high" ? "pending" : "confirmed"}`}>{entry.demandTier}</span></td>
-                <td>{rateAction(entry.percentageChange)}</td>
-              </tr>;
-            })}</tbody>
-          </table>
+        <RateTrends entries={ordered.filter(entry => entry.roomTypeId === featured.roomTypeId)} selected={featured} onSelect={choose} />
+      </section>}
+      <section className={ui.focus} aria-label="Selected nightly rate">
+        <div className={ui.summary}>
+          <RoomPhoto entry={featured} photos={data.roomPhotos} />
+          <div aria-live="polite">
+            <small>{dateLabel(featured.targetDate)}</small>
+            <h3>{featured.roomTypeName}</h3>
+            <span className={ui.tier}>{featured.demandTier} demand</span>
+          </div>
         </div>
-        {ratePage.pageCount > 1 && <TablePagination {...ratePage} onPageChange={ratePage.setPage} noun="suggested rates" />}
-      </ForecastCard>
+        <div className={ui.stack}>
+          <Compare rate={featured} />
+          <div className={ui.row}>
+            <span>{occupancyText(featured)}</span>
+            <button type="button" className={styles.textButton} onClick={() => setDialog("evidence")}>Why this rate?</button>
+          </div>
         </div>
-        <div className={styles.rail}>
-          <ForecastCard title="Why this rate?">
-            <h4>{featured.roomTypeName} · {dateLabel(featured.targetDate)}</h4>
-            <p>{featured.occupancyBasis === "fact"
-              ? `HAVEN used ${featured.projectedOccupancy}% already booked${featured.occupancyScope === "hotel" ? " for the whole hotel" : ` for ${featured.roomTypeName} rooms`} because pickup history is limited for this date. The rate also considers room-type booking activity in the past 48 hours and day of week.`
-              : featured.reasoning}</p>
-            <p className={styles.description}>{featured.observations ?? 0} matched nights for this date’s occupancy estimate.</p>
-            <ForecastQuality label="Data confidence" value={featured.confidence} basis={featured.occupancyBasis === "fact" ? "Booked occupancy is the basis for this stay date." : data.confidence.basis} />
-          </ForecastCard>
-          <PastPriceChanges learning={data.learning} />
-          {onAccuracy && <ForecastAccuracyPreview metric="occupancy" snapshotAt={snapshotAt} title="Occupancy Forecast Accuracy" description="How close the occupancy model was on completed nights." onOpen={onAccuracy} />}
+        <div className={ui.actions}>
+          {action}
+          {blocker && <small>{blocker}</small>}
+          {explain?.(recommendationKey(featured))}
         </div>
+      </section>
+    </> : <ForecastCard title="No rate suggestions yet" description="An active room type with a base nightly rate is required." />}
+    <div className={ui.row}>
+      {data.roomTypeNights.length > 0 && <button type="button" className={styles.textButton} onClick={() => setDialog("demand")}><Layers size={16} aria-hidden />Demand by room type</button>}
+      {accuracy}
+    </div>
+
+    {plans && canViewPlans && featured && <RatePlanDesk role={role} initialPlanId={plans.id}
+      room={{ id: featured.roomTypeId, name: featured.roomTypeName, base_rate: featured.baseRate,
+        photo_urls: data.roomPhotos?.[featured.roomTypeId] ? [data.roomPhotos[featured.roomTypeId]] : [] }}
+      onClose={changed => {
+        setPlans(null);
+        if (changed) {
+          setLoading(true);
+          setFeedback(sending.length ? "Rates updated. Only unchanged selections are kept." : "");
+          void load();
+        }
+      }} />}
+
+    {dialog === "evidence" && featured && <Modal isOpen title={featured.roomTypeName} description={dateLabel(featured.targetDate)} onClose={close}
+      footer={<><ModalCloseButton>Done</ModalCloseButton>{action}{review}</>}>
+      <div className={ui.stack}>
+        <Compare rate={featured} />
+        <Evidence entry={featured} />
+        <p className={ui.note}>{featured.reasoning}</p>
+        {blocker && <small>{blocker}</small>}
       </div>
-    </> : <ForecastCard title="No rate suggestions yet" description="Set an active room type with a base nightly rate to get suggestions." />}
+    </Modal>}
 
-    {data.roomTypeNights.length > 0 && <RoomTypeDemand nights={data.roomTypeNights} />}
+    {dialog === "demand" && <Modal isOpen title="Demand by room type" size="xl" onClose={close} className={ui.dialog}
+      footer={<ModalCloseButton>Done</ModalCloseButton>}>
+      <RoomTypeDemand nights={data.roomTypeNights} entries={ordered} onSelect={entry => { choose(entry); setDialog("evidence"); }} />
+    </Modal>}
 
-    {data.outcomes.length > 0 && <ForecastCard fold title="Reviewed rate outcomes" description="What was booked after each approved rate, next to similar nights without a change.">
-      <div className={styles.table} tabIndex={0} role="region" aria-label="Reviewed rate outcomes">
-        <table><thead><tr><th>Stay date</th><th>Room type</th><th>Proposed rate</th><th>Status</th><th>Average booked rate</th><th>Room-nights</th><th>Rooms after approval</th><th>Similar nights</th></tr></thead>
-          <tbody>{data.outcomes.map(row => <tr key={row.id}><th scope="row">{dateLabel(row.date)}</th><td>{row.roomType}</td>
-            <td>{peso(row.proposedRate)}</td><td>{row.status}</td><td>{row.recordedAverage === null ? "—" : peso(row.recordedAverage)}</td><td>{row.recordedNights}</td><td>{row.result?.roomsAfter ?? "—"}</td><td>{row.result?.usual ? `${row.result.usual.rooms} rooms` : "Not enough to compare"}</td></tr>)}</tbody>
-        </table>
+    {dialog === "accuracy" && onAccuracy && <Modal isOpen title="Occupancy accuracy" onClose={close} className={ui.dialog}
+      footer={<ModalCloseButton>Done</ModalCloseButton>}>
+      <ForecastAccuracyPreview metric="occupancy" snapshotAt={snapshotAt} title="Hotel occupancy"
+        description="How close the forecast was on completed nights." onOpen={onAccuracy} />
+      {sending.length > 0 && <ModalNote tone="warn">Opening saved comparisons clears your draft selection.</ModalNote>}
+    </Modal>}
+
+    {dialog === "outcomes" && <Modal isOpen title="Past rate changes" onClose={close} className={ui.dialog}
+      footer={<ModalCloseButton>Done</ModalCloseButton>}>
+      <div className={ui.stack}>
+        <PastPriceChanges learning={data.learning} />
+        {data.outcomes.length === 0 && <p>No recent proposals.</p>}
+        {data.outcomes.map(row => <details key={row.id} className={ui.outcome}>
+          <summary>{row.roomType} · {dateLabel(row.date)}<small>{row.status} · {peso(row.proposedRate)}</small></summary>
+          <dl className={ui.facts}>
+            <div><dt>Average booked rate</dt><dd>{row.recordedAverage === null ? "Unavailable" : peso(row.recordedAverage)}</dd></div>
+            <div><dt>Recorded room nights</dt><dd>{row.recordedNights}</dd></div>
+            <div><dt>Rooms booked after approval</dt><dd>{row.result?.roomsAfter ?? "Unavailable"}</dd></div>
+            <div><dt>Similar nights</dt><dd>{row.result?.usual ? `${row.result.usual.rooms} rooms` : "Not enough to compare"}</dd></div>
+          </dl>
+        </details>)}
       </div>
-    </ForecastCard>}
-    {feedback && !open && <p className="pricing-feedback" role="status">{feedback}</p>}
+    </Modal>}
 
-    <Modal isOpen={open} onClose={() => setOpen(false)} title="Set the nightly rates" description="Drag within the hotel’s limits. The Owner or an Admin approves before any rate changes." size="lg" className={styles.rateReview} aside={<>
-      <h3>What the Owner will see</h3>
-      <SideSlip title={`${selected.size} ${selected.size === 1 ? "rate" : "rates"} to approve`} lines={sending.slice(0, 5).map(entry => ({ label: entry.roomTypeName, note: `${dateLabel(entry.targetDate)}, now ${peso(entry.sellingRate ?? entry.baseRate)}`, value: peso(Number(rates[recommendationKey(entry)]) || 0), hot: true }))} />
-      {sending.length > 5 && <p>And {sending.length - 5} more.</p>}
-    </>} closeOnOverlayClick={!submitting} closeOnEscape={!submitting} showCloseButton={!submitting} footer={<>
-      <span className={styles.reviewCount}>{selected.size} of {reviewRows.length} selected</span>
-      <button type="button" className="btn btn-soft" onClick={() => setOpen(false)} disabled={submitting}>Cancel</button>
-      <button type="button" className="btn btn-accent" onClick={() => void submit()} disabled={submitting || selected.size === 0}>{submitting ? "Sending…" : selected.size ? `Send ${selected.size} ${selected.size === 1 ? "rate" : "rates"} to Owner` : "Send to Owner"}</button>
-    </>}>
-      <div className={styles.reviewRows}>
-        {reviewRows.map((entry) => {
-          const key = recommendationKey(entry);
-          const checked = selected.has(key);
-          const name = `${entry.roomTypeName} on ${dateLabel(entry.targetDate)}`;
-          const setRate = (value: string) => setRates((current) => ({ ...current, [key]: value }));
-          const rate = Number(rates[key]);
-          return <article className={styles.reviewRow} data-selected={checked} key={key}>
-            <div className={styles.reviewHead}>
-              <label className={styles.reviewSelect}><input type="checkbox" checked={checked} disabled={submitting} onChange={() => toggle(key)} /><span><b>{entry.roomTypeName}</b><small>{dateLabel(entry.targetDate)} · Base {peso(entry.baseRate)}</small></span></label>
-              <span className={styles.reviewRate}><span aria-hidden="true">₱</span><input type="number" inputMode="decimal" aria-label={`Nightly rate for ${name} (₱)`} min={entry.floorRate} max={entry.ceilingRate} step="0.01" value={rates[key] ?? ""} onChange={(event) => setRate(event.target.value)} disabled={!checked || submitting} /></span>
+    {canManage && dialog === "edit" && <Modal isOpen title="Review selection" description={`${sending.length} of ${MAX_RATE_PROPOSALS} nights selected`}
+      confirmDiscard={false} onClose={close} footer={<>
+        <ModalCloseButton>{sending.length ? "Keep editing later" : "Choose nights"}</ModalCloseButton>
+        <button type="button" className="btn btn-accent" disabled={!sending.length} onClick={() => {
+          if (invalid) {
+            setFailure("Use an amount within each range with up to two decimal places.");
+            firstInvalid.current?.focus();
+            return;
+          }
+          setDialog("confirm");
+        }}>Continue <ArrowRight size={15} aria-hidden /></button>
+      </>}>
+      {sending.length === 0 && <p>No nights selected.</p>}
+      {sending.map(entry => {
+        const code = recommendationKey(entry);
+        const name = `${entry.roomTypeName} on ${dateLabel(entry.targetDate)}`;
+        const text = draft[code].value;
+        const edit = (value: string) => {
+          setDraft(current => ({ ...current, [code]: { ...current[code], value } }));
+          setFailure("");
+        };
+        return <article key={code} className={ui.edit}>
+          <div className={ui.row}>
+            <span><strong>{entry.roomTypeName}</strong><small>{dateLabel(entry.targetDate)} · {occupancyText(entry)}</small></span>
+            <button type="button" className="btn btn-soft btn-sm" aria-label={`Remove ${name}`} onClick={() => toggle(entry)}><X size={16} aria-hidden /></button>
+          </div>
+          <div className={ui.row}>
+            <label>Proposed rate (₱)
+              <input className="form-input" type="text" inputMode="decimal" aria-label={`Nightly rate for ${name} (₱)`}
+                ref={entry === invalid ? firstInvalid : undefined} aria-invalid={!validRate(entry, text)} aria-describedby={`limits-${code}`}
+                value={text} onChange={event => edit(event.target.value)} />
+            </label>
+            <div><small>Current {peso(entry.sellingRate)}</small>
+              <button type="button" className={ui.reset} onClick={() => edit(entry.recommendedRate.toFixed(2))}>Use {peso(entry.recommendedRate)}</button>
             </div>
-            <input className={styles.reviewSlider} type="range" aria-label={`Slide the rate for ${name}`} aria-valuetext={peso(rate || 0)} min={entry.floorRate} max={entry.ceilingRate} step="1" value={rate || entry.floorRate} onChange={(event) => setRate(event.target.value)} disabled={!checked || submitting} />
-            <p className={styles.reviewLimits}><span>Lowest {peso(entry.floorRate)}</span><span>Highest {peso(entry.ceilingRate)}</span></p>
-            <small>{scopeName(entry)} {occupancyText(entry)}</small>
-          </article>;
-        })}
-      </div>
-      {feedback && <ModalNote tone="bad" role="alert">{feedback}</ModalNote>}
-    </Modal>
+          </div>
+          <input className={ui.slider} type="range" min={entry.floorRate} max={entry.ceilingRate} step="0.01"
+            aria-label={`Slide the rate for ${name}`} value={validRate(entry, text) ? text : entry.floorRate}
+            onChange={event => edit(event.target.value)} />
+          <small id={`limits-${code}`}>Allowed {peso(entry.floorRate)} – {peso(entry.ceilingRate)} · Up to two decimals</small>
+        </article>;
+      })}
+      {failure && <ModalNote tone="bad" role="alert">{failure}</ModalNote>}
+    </Modal>}
+
+    {canManage && dialog === "confirm" && <Modal isOpen title="Send for Owner review?" onClose={close}
+      closeOnOverlayClick={!submitting} closeOnEscape={!submitting} showCloseButton={!submitting} focusableBody
+      footer={<>
+        <button type="button" disabled={submitting} className="btn btn-soft" onClick={() => { setFailure(""); setDialog("edit"); }}>Edit rates</button>
+        <button type="button" className="btn btn-accent" onClick={() => void submit()} disabled={submitting}>
+          {submitting ? "Sending…" : `Send ${sending.length} ${sending.length === 1 ? "rate" : "rates"} to Owner`}
+        </button>
+      </>}>
+      {sending.map(entry => <div key={recommendationKey(entry)} className={`${ui.row} ${ui.confirm}`}>
+        <span><b>{entry.roomTypeName}</b><small>{dateLabel(entry.targetDate)}</small></span>
+        <span><small>Current {peso(entry.sellingRate)}</small><b>{peso(Number(draft[recommendationKey(entry)].value))} per night</b></span>
+      </div>)}
+      <p className={ui.note}>Rates stay the same until the Owner approves each proposal. Existing bookings and holds keep their agreed prices.</p>
+      {failure && <ModalNote tone="bad" role="alert">{failure}</ModalNote>}
+    </Modal>}
   </>;
 }
 
-/** What approved rate changes did, next to similar nights that kept their price. */
 export function PastPriceChanges({ learning }: { learning: readonly PriceLearning[] }) {
   return <ForecastCard title="Did past rate changes help?">
     {!learning.length && <p className={styles.description}>No approved rate change has enough similar nights to compare yet.</p>}
@@ -336,12 +518,14 @@ export function PastPriceChanges({ learning }: { learning: readonly PriceLearnin
 }
 
 /** One row per room type, one column per night: how full each type is, so prices can differ by type. */
-export function RoomTypeDemand({ nights }: { nights: readonly RoomTypeNight[] }) {
+export function RoomTypeDemand({ nights, entries = [], onSelect }: {
+  nights: readonly RoomTypeNight[]; entries?: ReviewedRate[]; onSelect?: (entry: ReviewedRate) => void;
+}) {
   const types = [...new Set(nights.map(night => night.roomType))];
   const dates = [...new Set(nights.map(night => night.date))].sort();
   const cell = (type: string, date: string) => nights.find(night => night.roomType === type && night.date === date);
   const level = (value: number) => value >= 80 ? "high" : value >= 50 ? "moderate" : "low";
-  return <ForecastCard fold title="Demand by room type">
+  return <>
     <div className={`${styles.table} ${styles.typeDemand}`} tabIndex={0} role="region" aria-label="Occupancy by room type and night">
       <table>
         <thead><tr><th scope="col">Room type</th>{dates.map(date => <th scope="col" key={date}>{forecastDay(date)}</th>)}</tr></thead>
@@ -351,11 +535,16 @@ export function RoomTypeDemand({ nights }: { nights: readonly RoomTypeNight[] })
             const night = cell(type, date);
             if (!night) return <td key={date}>—</td>;
             const value = night.expectedPct ?? night.bookedPct;
-            return <td key={date} data-level={level(value)}><b>{value}%</b><small>{night.basis === "prediction" ? `${night.booked} booked` : `${night.booked} of ${night.rooms}`}</small></td>;
+            const entry = entries.find(row => row.roomTypeName === type && row.targetDate === date);
+            const content = <><b>{value}%</b><small>{night.basis === "prediction" ? `${night.booked} booked` : `${night.booked} of ${night.rooms}`}</small></>;
+            return <td key={date} data-level={level(value)}>
+              {entry && onSelect ? <button type="button" className={ui.demand} aria-label={`${type}, ${dateLabel(date)}, ${occupancyText(entry)}`}
+                onClick={() => onSelect(entry)}>{content}</button> : content}
+            </td>;
           })}
         </tr>)}</tbody>
       </table>
     </div>
     <p className={styles.description}>Percent shows expected occupancy when there is enough history, otherwise rooms already booked. 80% or more is high demand, 50% to 79% moderate.</p>
-  </ForecastCard>;
+  </>;
 }

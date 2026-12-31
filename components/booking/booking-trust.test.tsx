@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { GuestReviews, PaymentMethods, RatingBadge } from "./booking-trust";
 import { buildBookingReviews } from "@/lib/stay-reviews";
 
@@ -31,6 +31,33 @@ describe("booking reviews", () => {
     expect(screen.getByText("4 reviews")).toBeTruthy();
     expect(screen.getByRole("img", { name: "2 out of 5 stars" })).toBeTruthy();
     expect(screen.getAllByText("Verified stay")).toHaveLength(3);
+  });
+
+  it("reads complete comments and pages between verified reviews without unmasking guests", () => {
+    const reviews = buildBookingReviews(rows);
+    render(<GuestReviews id="r" title="What guests say" summary={reviews.hotel} reviews={reviews.latest} />);
+    fireEvent.click(screen.getByRole("button", { name: "Read review by Ana R." }));
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByText(rows[2].comment)).toBeTruthy();
+    fireEvent.click(dialog.getByRole("button", { name: "Next review" }));
+    expect(dialog.getByText(rows[0].comment)).toBeTruthy();
+    expect(dialog.queryByText(/Santos/)).toBeNull();
+    fireEvent.click(dialog.getByRole("button", { name: "Close dialog" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("changes both the score and comments together and explains a hotel-wide fallback", () => {
+    const reviews = buildBookingReviews(rows);
+    const rooms = [{ name: "Deluxe King", photos: [] }, { name: "Ocean Suite", photos: [] }];
+    render(<GuestReviews id="r" title="What guests say" rooms={rooms} summary={reviews.hotel} reviews={reviews.latest} catalog={reviews} />);
+    const filter = screen.getByRole("combobox", { name: "Reviews by room type" });
+    fireEvent.change(filter, { target: { value: "Deluxe King" } });
+    expect(screen.getByText("1 review")).toBeTruthy();
+    expect(screen.queryByText(rows[0].comment)).toBeNull();
+    fireEvent.change(filter, { target: { value: "Ocean Suite" } });
+    expect(screen.getByText("4 reviews")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toMatch(/Showing hotel reviews/);
+    expect(screen.getByText(rows[0].comment)).toBeTruthy();
   });
 
   it("renders nothing without reviews", () => {

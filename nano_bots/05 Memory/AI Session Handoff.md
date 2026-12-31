@@ -1,5 +1,14 @@
 # AI Session Handoff
 
+## Reservation history, reviews and pricing (2026-12-31)
+
+[[2026-12-31 - Haven Insights]] on `codex/haven-insights` from `ccf04f67`.
+Timeline with Desk search, Postcard with Spotlight and Gallery, Calendar
+with Trends and a shared rate-plan desk. Typecheck, scoped lint, production
+build, 5,437 tests and offline Edge checks passed. Removed the temporary
+previews, archive, scripts and review images. All 169 post-cleanup tests passed.
+Local changes only. No live writes or deployment.
+
 ## Group bookings, holds and reservation changes (2026-12-31)
 
 [[2026-12-31 - Haven Journeys]] on `codex/haven-journeys` from `f9a42e83`.

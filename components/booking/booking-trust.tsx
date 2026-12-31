@@ -1,16 +1,12 @@
 import Image from "next/image";
-import { BadgeCheck, Banknote, CreditCard, Star } from "lucide-react";
-import type { PublishedReview, RatingSummary } from "@/lib/stay-reviews";
+import { ReviewScope, Stars } from "./review-reader";
+import { Banknote, CreditCard, Star } from "lucide-react";
+import type { BookingReviews, PublishedReview, RatingSummary } from "@/lib/stay-reviews";
 import "./booking-trust.css";
 
 const reviewWord = (count: number) => `${count} ${count === 1 ? "review" : "reviews"}`;
 
-export function Stars({ rating, size = 15 }: { rating: number; size?: number }) {
-  const rounded = Math.round(rating);
-  return <span className="trust-stars" role="img" aria-label={`${rating} out of 5 stars`}>
-    {[1, 2, 3, 4, 5].map(star => <Star key={star} size={size} aria-hidden="true" fill={star <= rounded ? "currentColor" : "none"} />)}
-  </span>;
-}
+export { Stars };
 
 /** One line under a room type: average rating from completed stays of that type. */
 export function RatingBadge({ summary }: { summary?: RatingSummary }) {
@@ -23,33 +19,18 @@ export function RatingBadge({ summary }: { summary?: RatingSummary }) {
   </span>;
 }
 
-export function GuestReviews({ id, title, summary, reviews, scope }: {
+export function GuestReviews({ id, title, summary, reviews, scope, rooms, catalog }: {
   id: string; title: string; summary: RatingSummary; reviews: PublishedReview[]; scope?: string;
+  rooms?: { name: string; photos: string[] }[];
+  catalog?: Pick<BookingReviews, "byType" | "latestByType">;
 }) {
   if (!summary.count || !reviews.length) return null;
-  return <section className="trust-reviews" aria-labelledby={id}>
-    <header>
-      <div>
-        <h2 id={id}>{title}</h2>
-        <p>{scope ?? "From guests who completed a stay with us."}</p>
-      </div>
-      <div className="trust-score">
-        <strong>{summary.average.toFixed(1)}</strong>
-        <span><Stars rating={summary.average} /><small>{reviewWord(summary.count)}</small></span>
-      </div>
-    </header>
-    <ul>
-      {reviews.map(review => <li key={review.id}>
-        <Stars rating={review.rating} size={14} />
-        <p>“{review.comment}”</p>
-        <footer>
-          <b>{review.guestName}</b>
-          <span>{review.roomType}{review.stayLabel ? ` · ${review.stayLabel}` : ""}</span>
-          <span className="trust-verified"><BadgeCheck size={13} aria-hidden="true" />Verified stay</span>
-        </footer>
-      </li>)}
-    </ul>
-  </section>;
+  const options = catalog && rooms?.map(({ name }) => ({
+    name, summary: catalog.byType[name], reviews: catalog.latestByType[name] ?? [],
+  }));
+  return <ReviewScope id={id} title={title} summary={summary} reviews={reviews} scope={scope}
+    photos={Object.fromEntries((rooms ?? []).map(room => [room.name, room.photos.find(url => url.trim()) || ""]))}
+    options={options} />;
 }
 
 /** Ways to pay: online wallets for the deposit, cash or card at the hotel for the balance. */

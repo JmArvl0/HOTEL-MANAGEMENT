@@ -30,43 +30,106 @@ describe("PastPriceChanges", () => {
   });
 });
 
+const nextDate = { ...recommendation, targetDate: "2026-09-19", recommendedRate: 6380, percentageChange: 10,
+  occupancyBasis: "fact", projectedOccupancy: 50, demandTier: "moderate", reasoning: "Confirmed bookings only." };
+const modelRunId = "11111111-1111-4111-8111-111111111111";
+const endpoint = "/api/analytics/pricing-recommendations";
+
+function pricing(overrides = {}, statuses = [201]) {
+  const request = vi.fn(async (...[url]: [RequestInfo | URL, RequestInit?]) => {
+    if (String(url).endsWith("/propose")) {
+      const status = statuses.shift() ?? 500;
+      return { ok: status === 201, status, json: async () => status === 201 ? { data: { submitted: 1 } }
+        : { error: status === 409 ? "The pricing forecast changed. Refresh and review the latest recommendations." : "Select valid recommendations and rates before submitting." } };
+    }
+    return { ok: true, json: async () => ({ data: { modelRunId, recommendations: [recommendation, nextDate], ...overrides } }) };
+  });
+  vi.stubGlobal("fetch", request);
+  return request;
+}
+
 describe("PredictivePricingPanel", () => {
-  it("separates prediction from facts and exposes transparent demand reasoning", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ data: { modelRunId: "11111111-1111-4111-8111-111111111111", modelVersion: "dynamic-pricing-v1", confidence: { level: "medium", basis: "Supported forecast." }, recommendations: [recommendation] } }) })));
-    render(<PredictivePricingPanel />);
+  it("links the selected room and night to trends, evidence, and AI without exposing proposal controls to the Owner", async () => {
+    pricing({ recommendations: [recommendation, nextDate, { ...nextDate, roomTypeId: "king", roomTypeName: "King" }] });
+    render(<PredictivePricingPanel role="owner" explain={key => <span>{key}</span>} />);
     expect(screen.getByLabelText("Loading predictive pricing")).toBeTruthy();
-    await waitFor(() => expect(screen.getByRole("heading", { name: "Suggested rates by stay date" })).toBeTruthy());
+    expect((await screen.findByRole("button", { name: "Calendar" })).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByText("85% expected")).toBeTruthy();
-    expect(screen.getAllByText("Current selling rate").length).toBeTruthy();
-    expect(screen.getByText("Raise +20%")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Add to proposal" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Why this rate?" }));
     expect(screen.getByText(/85% projected Friday occupancy/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    fireEvent.click(screen.getByRole("button", { name: "Occupancy" }));
+    fireEvent.click(screen.getByRole("button", { name: /Garden Twin, .*50% booked/ }));
+    expect(screen.getByText("garden:2026-09-19")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Trends" }));
+    const night = screen.getByRole("button", { name: /suggested .*50% booked/ });
+    expect(night.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.keyDown(night, { key: "ArrowLeft" });
+    expect(screen.getByText("garden:2026-09-18")).toBeTruthy();
+    fireEvent.change(screen.getByRole("combobox", { name: "Room type" }), { target: { value: "king" } });
+    expect(screen.getByText("king:2026-09-19")).toBeTruthy();
   });
 
-  it("lets a Manager fine-tune a recommendation before submitting it to Owner", async () => {
-    const nextDate = { ...recommendation, targetDate: "2026-09-19", percentageChange: 10 };
-    const fetchMock = vi.fn(async (...[input]: [RequestInfo | URL, RequestInit?]) => {
-      if (String(input).endsWith("/propose")) return { ok: true, json: async () => ({ data: { submitted: 1 } }) };
-      return { ok: true, json: async () => ({ data: { modelRunId: "11111111-1111-4111-8111-111111111111", modelVersion: "dynamic-pricing-v1", confidence: { level: "medium", basis: "Supported forecast." }, recommendations: [recommendation, nextDate] } }) };
-    });
-    vi.stubGlobal("fetch", fetchMock);
-    render(<PredictivePricingPanel canPropose />);
-    await waitFor(() => expect(screen.getByRole("heading", { name: "Suggested rates by stay date" })).toBeTruthy());
-    const filter = screen.getByRole<HTMLSelectElement>("combobox", { name: /Filter by stay date/ });
-    fireEvent.click(screen.getByRole("button", { name: /See rates for Sep 18/ }));
-    expect(filter.value).toBe(recommendation.targetDate);
-    expect(screen.getAllByRole("checkbox")).toHaveLength(1);
-    fireEvent.click(screen.getByRole("checkbox", { name: /Select Garden Twin/ }));
-    fireEvent.change(filter, { target: { value: nextDate.targetDate } });
-    expect(screen.getByText("1 rate · 1 selected")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Review rate proposals/ }));
+  it("keeps a Manager's edits across view changes and sends only confirmed, valid rates", async () => {
+    const request = pricing();
+    render(<PredictivePricingPanel role="manager" canPropose />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add to proposal" }));
+    fireEvent.click(screen.getByRole("button", { name: "Trends" }));
+    fireEvent.click(screen.getByRole("button", { name: /suggested .*50% booked/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Review selection/ }));
     const rate = screen.getByLabelText(/Nightly rate for Garden Twin/);
+    for (const value of ["100", "7999", "7100.255"]) {
+      fireEvent.change(rate, { target: { value } });
+      fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+      expect(screen.getByRole("alert").textContent).toContain("two decimal places");
+    }
     fireEvent.change(rate, { target: { value: "7100.25" } });
+    fireEvent.click(screen.getByRole("button", { name: "Keep editing later" }));
+    fireEvent.click(screen.getByRole("button", { name: /Review selection/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getByText("₱7,100.25 per night")).toBeTruthy();
+    expect(request).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "Send 1 rate to Owner" }));
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/analytics/pricing-recommendations/propose", expect.objectContaining({ method: "POST" })));
-    const post = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/propose"));
-    expect(JSON.parse(String(post?.[1]?.body)).recommendations).toEqual([
+    await waitFor(() => expect(screen.getByText(/proposal sent to the Owner/)).toBeTruthy());
+    expect(request.mock.calls[1][0]).toBe(`${endpoint}/propose`);
+    expect(JSON.parse(String(request.mock.calls[1][1]?.body))).toEqual({ modelRunId, recommendations: [
       { roomTypeId: recommendation.roomTypeId, targetDate: recommendation.targetDate, nightlyRate: 7100.25, reviewKey: recommendation.reviewKey }
-    ]);
-    await waitFor(() => expect(screen.getByText(/proposal sent to Owner\/Admin review/i)).toBeTruthy());
+    ] });
+    expect(screen.queryByRole("button", { name: /Review selection/ })).toBeNull();
+  });
+
+  it("allows retry after a failure and clears stale proposals after a conflict", async () => {
+    const request = pricing({}, [400, 409]);
+    render(<PredictivePricingPanel canPropose />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add to proposal" }));
+    fireEvent.click(screen.getByRole("button", { name: /Review selection/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send 1 rate to Owner" }));
+    expect(await screen.findByText("Select valid recommendations and rates before submitting.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Send 1 rate to Owner" }));
+    expect(await screen.findByText("The pricing forecast changed. Refresh and review the latest recommendations.")).toBeTruthy();
+    expect(request.mock.calls.map(([url]) => url)).toEqual([endpoint, endpoint + "/propose", endpoint + "/propose", endpoint]);
+    expect(screen.queryByRole("button", { name: /Review selection/ })).toBeNull();
+  });
+
+  it("keeps pending nights out of a new proposal even outside the recent outcomes window", async () => {
+    pricing({ outcomes: [], recommendations: [{ ...recommendation, pendingPlanId: "older-plan" }, nextDate] });
+    render(<PredictivePricingPanel role="manager" canPropose />);
+    expect(await screen.findByRole("button", { name: "View proposal" })).toBeTruthy();
+    expect(screen.queryByText("Add to proposal")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Garden Twin, .*19/ }));
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Add to proposal" }).disabled).toBe(false);
+  });
+
+  it("shows an existing pending proposal and blocks new proposals without a snapshot", async () => {
+    pricing({ modelRunId: null, outcomes: [{ id: "pending", date: recommendation.targetDate, roomType: "Garden Twin", status: "pending", proposedRate: 6960, recordedNights: 0, recordedAverage: null }] });
+    render(<PredictivePricingPanel role="manager" canPropose />);
+    expect(await screen.findByRole("button", { name: "View proposal" })).toBeTruthy();
+    expect(screen.queryByText("Add to proposal")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Garden Twin, .*19/ }));
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Add to proposal" }).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Outcomes" }));
+    expect(screen.getByText(/pending · ₱6,960/)).toBeTruthy();
   });
 });
