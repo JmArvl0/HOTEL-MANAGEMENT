@@ -1911,7 +1911,10 @@ Staff operations (each a named RPC with row locks + audit, §10):
   on the check-in date; legacy or already-passed requests fall back to an 8-hour window);
   records the active room assignment), **change room** (cross-type = upgrade needing
   owner/admin/manager), **extend stay** (in-house only; extra nights — the checkout *date* moves,
-  distinct from late checkout which is a same-day time exception. Front Desk's Extend stay dialog
+  distinct from late checkout which is a same-day time exception. Floors and Compare share
+  a room selection across assignment, transfer and arrival. For approved moves the desk
+  can browse candidates for the original window or enter a room number or ID. Execution
+  validates the actual dates, room type and availability. Front Desk's Calendar dialog
   previews every figure from `front_desk_extend_stay_preview` (nights, per-night rates, additional
   lodging, projected folio total, room conflict — never client-derived); `front_desk_extend_stay`
   posts one idempotent `extension` folio charge at the room type's current per-night resolver rates
@@ -2620,7 +2623,9 @@ across filters and pagination. Narrow layouts wait for selection before
 loading details. Selecting any part of a guest row opens the inline profile.
 The guest button also supports keyboard selection. The profile shows current
 and historical stays, saved preferences, identity/contact details, financial
-summary where permitted, operational flags and a dedicated Requests tab. Profile editing uses the
+summary where permitted, the Guest Flags Desk and a dedicated Requests tab. The Desk
+shows operational instructions to Front Desk. Manager and Owner can review Do Not Rent
+exceptions for a selected reservation here or in reservation details. Profile editing uses the
 existing protected staff actions. Guest profiles do not offer staff rebooking;
 customers choose new stays through the guest booking flow.
 The Front Office workflow

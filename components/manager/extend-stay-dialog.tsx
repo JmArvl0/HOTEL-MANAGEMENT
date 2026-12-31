@@ -9,23 +9,28 @@ import { userMessage } from "@/lib/errors";
 // the room conflicts with a future stay, the dialog hands off to the Manager
 // exception (stay_extension) with the chosen dates and reason — no re-entry.
 import { useEffect, useRef, useState } from "react";
-import { Minus, Plus } from "lucide-react";
-import { Modal } from "@/components/ui/Modal";
-import { ModalNote, SideSlip } from "@/components/ui/modal-parts";
+import { ArrowRight, CarFront, CheckCircle2, Minus, Plus, TriangleAlert } from "lucide-react";
+import { Modal, ModalCloseButton } from "@/components/ui/Modal";
+import { ModalNote } from "@/components/ui/modal-parts";
+import { ExtensionCalendar } from "@/components/shared/extension-calendar";
+import { StayAdjustmentSwitch } from "./stay-adjustment-switch";
 import { ExceptionReview } from "./exception-intake";
 import { cashMoney } from "@/lib/cash-shift-display";
-import { formatStayDate } from "@/lib/format";
+import { formatStayDate, formatStayDay } from "@/lib/format";
 import type { RecordItem } from "@/lib/types";
 
-const money = (v: unknown) => new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", maximumFractionDigits: 0 }).format(Number(v || 0));
+const pesos = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", maximumFractionDigits: 0 });
+const money = (amount: number) => Number.isInteger(amount) ? pesos.format(amount) : cashMoney(amount);
+const maxNights = 365;
 const human = (v: unknown) => String(v ?? "").replaceAll("_", " ");
 const day = (v: unknown) => String(v ?? "").slice(0, 10);
 const retryMessage = "Could not confirm the extension. Retry with the same details.";
 
 type Preview = { currentCheckOut: string; requestedCheckOut: string; nights: number; rate: number | null; nightlyRates?: { date: string; rate: number }[]; additionalAmount: number; projectedTotal: number; balance: number; roomConflict: boolean; roomHeld: boolean; roomNumber: string; roomType: string };
 
-export default function ExtendStayDialog({ reservation, transportation, onClose, onDone }: {
+export default function ExtendStayDialog({ reservation, transportation, onLateCheckout, onClose, onDone }: {
   reservation: RecordItem;
+  onLateCheckout?: () => void;
   /** Departure trips on record — flagged only, never rescheduled by an extension. */
   transportation?: RecordItem[];
   onClose: () => void;
@@ -34,7 +39,8 @@ export default function ExtendStayDialog({ reservation, transportation, onClose,
 }) {
   const currentOut = day(reservation.check_out);
   const [nights, setNights] = useState(1);
-  const checkOut = nights > 0 ? addDay(currentOut, nights) : "";
+  const hasDate = Boolean(currentOut && Number.isFinite(Date.parse(currentOut)));
+  const checkOut = nights > 0 && hasDate ? addDay(currentOut, nights) : "";
   const [reason, setReason] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [previewError, setPreviewError] = useState("");
@@ -57,6 +63,10 @@ export default function ExtendStayDialog({ reservation, transportation, onClose,
         const body = await readResponse(res).catch(() => ({}));
         if (controller.signal.aborted) return;
         if (!res.ok) { setPreviewError(userMessage(body.error, "Unable to preview this extension.")); return; }
+        if (body.data?.requestedCheckOut !== checkOut || body.data.currentCheckOut !== currentOut) {
+          setPreviewError("Checkout changed. Reopen the reservation to check the latest dates.");
+          return;
+        }
         setPreview(body.data as Preview);
       } catch {
         if (!controller.signal.aborted) setPreviewError("Unable to preview this extension.");
@@ -68,16 +78,17 @@ export default function ExtendStayDialog({ reservation, transportation, onClose,
   }, [checkOut, currentOut, reservation.id, previewVersion]);
 
   // Departure transportation booked for the old checkout date — flag only.
-  const departureTrip = (transportation ?? []).find((trip) => day(trip.pickup_date) === currentOut);
+  const departureTrips = (transportation ?? []).filter((trip) => hasDate && day(trip.pickup_date) === currentOut);
 
-  const valid = Boolean(checkOut > currentOut && reason.trim().length >= 3 && preview?.requestedCheckOut === checkOut);
+  const valid = Boolean(checkOut > currentOut && reason.trim().length >= 3 && !previewError && !refreshing && preview?.requestedCheckOut === checkOut);
   const roomHeld = preview?.roomHeld ?? false;
   const needsManager = conflict || Boolean(preview?.roomConflict);
-  const current = preview && !previewError ? preview : null;
+  const current = preview && !previewError && !refreshing ? preview : null;
   const feedback = previewError || (conflict ? "" : error) || (roomHeld ? STAY_EXTENSION_HOLD_MESSAGE : "");
   const nightWord = (count: number) => count === 1 ? "night" : "nights";
 
   const chooseNights = (value: number) => {
+    if (value === nights) return;
     setNights(value);
     setPreview(null);
     setPreviewError("");
@@ -92,7 +103,7 @@ export default function ExtendStayDialog({ reservation, transportation, onClose,
   };
 
   const submit = async () => {
-    if (busy || roomHeld || !valid) return;
+    if (busy || roomHeld || needsManager || !reviewing || !valid) return;
     const payload = { checkOut, reason: reason.trim() };
     const signature = JSON.stringify([reservation.id, payload]);
     if (retry.current?.signature !== signature) retry.current = { signature, key: crypto.randomUUID() };
@@ -102,10 +113,14 @@ export default function ExtendStayDialog({ reservation, transportation, onClose,
       const body = await readResponse(res).catch(() => ({}));
       if (!res.ok) {
         if (body.code === "ROOM_HELD_FOR_GUEST") {
+          setReviewing(false);
           setPreview((current) => current && { ...current, roomHeld: true });
           return;
         }
-        setConflict(body.code === "EXTENSION_REQUIRES_ROOM_CHANGE");
+        if (body.code === "EXTENSION_REQUIRES_ROOM_CHANGE") {
+          setReviewing(false);
+          setConflict(true);
+        }
         setError(body.outcome === "unknown" ? retryMessage : userMessage(body.error, retryMessage));
         return;
       }
@@ -139,55 +154,108 @@ export default function ExtendStayDialog({ reservation, transportation, onClose,
       }}/>;
   }
 
-  const place = [`Room ${human(current?.roomNumber ?? reservation.room_number ?? "not assigned")}`, human(current?.roomType ?? reservation.room_type)].filter(Boolean).join(", ");
-  return <Modal isOpen className="stay-extension" onClose={busy ? () => {} : onClose} title="Extend stay" description={`${human(reservation.guest_name)}, ${place}`} confirmDiscard={requested === null} aside={<div className="modal-stack" aria-live="polite" aria-busy={!current && !previewError}>
-    <h3>Updated stay</h3>
-    <SideSlip title={place} sub={current ? `Original checkout · ${formatStayDate(currentOut)}` : undefined}
-      lines={current ? [
-        { label: "New checkout", value: formatStayDate(current.requestedCheckOut) },
-        { label: `${current.nights} more ${nightWord(current.nights)}`, note: current.rate != null ? `${money(current.rate)} each` : (current.nightlyRates ?? []).map((night) => money(night.rate)).join(", "), value: money(current.additionalAmount), hot: true },
-        { label: "Balance today", value: money(current.balance) },
-      ] : [{ label: `${nights || "No"} more ${nightWord(nights)}`, value: previewError ? "Not checked" : "Checking…", hot: true }]}
-      total={current ? ["New bill total", money(current.projectedTotal)] : undefined} />
-    {current && <p>{needsManager ? "The bill changes only when the approved extension is applied." : "Added to the folio. No payment required now."}</p>}
-  </div>} footer={
-    <div className="prompt-actions">
-      {requested !== null
-        ? <button type="button" className="btn btn-accent" onClick={onClose}>Done</button>
-        : <>
-          <button type="button" className="btn btn-soft" onClick={onClose} disabled={busy}>Cancel</button>
+  const room = human(current?.roomNumber ?? reservation.room_number);
+  const place = [room && "Room " + room, human(current?.roomType ?? reservation.room_type)].filter(Boolean).join(" · ");
+  const sent = requested !== null;
+  const editing = !reviewing && !sent;
+  const changed = Boolean(reason || nights !== 1);
+  const dateLabel = checkOut ? formatStayDate(checkOut) : "—";
+
+  return <Modal isOpen className="stay-extension stay-adjustment" size={editing ? "xl" : "md"}
+    onClose={onClose} closeOnEscape={!busy} closeOnOverlayClick={false} showCloseButton={!busy}
+    title={sent ? "Extension requested" : reviewing ? "Review extension" : "Extend stay"}
+    description={[reservation.guest_name, place].filter(Boolean).join(" · ")}
+    confirmDiscard={!sent} unsaved={changed && !sent} footer={
+      <div className="stay-action-row">
+        {sent ? <button type="button" className="btn btn-accent" onClick={onClose}>Done</button> : <>
+          {reviewing
+            ? <button type="button" className="btn btn-soft" onClick={() => setReviewing(false)} disabled={busy}>Edit</button>
+            : <ModalCloseButton disabled={busy}>Cancel</ModalCloseButton>}
           {roomHeld || previewError
             ? <button type="button" className="btn btn-accent" onClick={refreshAvailability} disabled={refreshing}>{refreshing ? "Checking…" : "Check again"}</button>
-            : needsManager
-              ? <button type="button" className="btn btn-accent" onClick={() => setReviewing(true)} disabled={busy || !valid}>Review exception</button>
-              : <button type="button" className="btn btn-accent" onClick={submit} disabled={busy || !valid}>{busy ? "Extending…" : checkOut ? `Extend to ${formatStayDate(checkOut)}` : "Extend stay"}</button>}
+            : reviewing
+              ? <button key="apply" type="button" className="btn btn-accent" onClick={submit} disabled={busy || !valid}>{busy ? "Extending…" : "Extend to " + dateLabel}</button>
+              : <button key="review" type="button" className="btn btn-accent" onClick={() => setReviewing(true)} disabled={!valid}>
+                  {needsManager ? "Review exception" : "Review extension"} <ArrowRight size={17} aria-hidden/>
+                </button>}
         </>}
-    </div>
-  }>
-    <div className="modal-stack">
-      {requested !== null && <ModalNote title="Sent to the Manager" tone="ok" role="status">Track this request in Approvals &amp; Escalations.</ModalNote>}
-      {feedback && <ModalNote tone="bad" role="alert">{feedback}</ModalNote>}
-      {current && !roomHeld && requested === null && (needsManager
-        ? <ModalNote title={`Room ${human(current.roomNumber)} is booked on these nights`} tone="warn" role="status">The Manager can approve a move to another {human(current.roomType)}.</ModalNote>
-        : <ModalNote title={`Room ${human(current.roomNumber)} is free until ${formatStayDate(current.requestedCheckOut)}`} tone="ok" role="status">The guest keeps the same room.</ModalNote>)}
-      {departureTrip && <ModalNote title={`A ride is booked for ${formatStayDate(currentOut)}`} tone="warn">It won&apos;t move on its own. {human(departureTrip.service_type)}, {human(departureTrip.pickup_location)} to {human(departureTrip.dropoff_location)}.</ModalNote>}
-      {requested === null && <>
-        <div className="modal-field">
-          <label htmlFor="extend-nights">How many more nights?</label>
-          <div className="modal-stepper">
-            <button type="button" aria-label="One night less" disabled={busy || refreshing || nights <= 1} onClick={() => chooseNights(nights - 1)}><Minus size={18} aria-hidden="true" /></button>
-            <input id="extend-nights" type="number" inputMode="numeric" min={1} max={365} value={nights || ""} disabled={busy || refreshing} aria-describedby="extend-nights-hint"
-              onChange={(event) => chooseNights(Math.min(365, Math.max(0, Math.floor(Number(event.target.value)) || 0)))} />
-            <button type="button" aria-label="One night more" disabled={busy || refreshing || nights >= 365} onClick={() => chooseNights(nights + 1)}><Plus size={18} aria-hidden="true" /></button>
+      </div>
+    }>
+    <div className="stay-adjustment-grid" data-editing={editing}>
+      {editing && <div className="stay-adjustment-fields">
+        {onLateCheckout && <StayAdjustmentSwitch nights dirty={changed} onSwitch={onLateCheckout}/>}
+        <div className="stay-adjustment-picker">
+          <div><label htmlFor="extend-nights">New checkout</label>
+            <strong>{checkOut ? formatStayDay(checkOut) : "Choose a date"}</strong>
           </div>
-          <small id="extend-nights-hint">Checkout is {formatStayDate(currentOut)} now. For a later time on the same day, use Late checkout.</small>
+          <div className="modal-stepper">
+            <button type="button" aria-label="One night less" disabled={refreshing || nights <= 1} onClick={() => chooseNights(nights - 1)}><Minus size={18} aria-hidden/></button>
+            <span>
+              <input id="extend-nights" aria-label="How many more nights?" type="number" inputMode="numeric" min={1} max={maxNights} value={nights || ""} disabled={refreshing}
+                onChange={event => chooseNights(Math.min(maxNights, Math.max(0, Math.floor(Number(event.target.value)) || 0)))} />
+              {nightWord(nights)}
+            </span>
+            <button type="button" aria-label="One night more" disabled={refreshing || nights >= maxNights} onClick={() => chooseNights(nights + 1)}><Plus size={18} aria-hidden/></button>
+          </div>
         </div>
-        <label className="modal-field">Reason<textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Example: Guest asked to stay longer" disabled={busy} required minLength={3} maxLength={500} /></label>
-      </>}
+        <ExtensionCalendar current={currentOut} value={checkOut} maxNights={maxNights} disabled={refreshing}
+          onChange={date => chooseNights((Date.parse(date) - Date.parse(currentOut)) / 86400000)}/>
+      </div>}
+      <div className="stay-adjustment-result" ref={editing ? undefined : focusSummary} tabIndex={editing ? undefined : -1}>
+        {sent && <ModalNote title="Sent to the Manager" tone="ok" role="status">Track this request in Approvals &amp; Escalations.</ModalNote>}
+        {feedback && <ModalNote tone="bad" role="alert">{feedback}</ModalNote>}
+        {!hasDate ? <ModalNote tone="bad" role="alert">Checkout is missing. Reopen this reservation.</ModalNote> : <>
+          <div className="stay-adjustment-change">
+            <div><span>Current</span><strong>{formatStayDate(currentOut)}</strong></div>
+            <ArrowRight size={18} aria-hidden/>
+            <div><span>{needsManager ? "Requested" : "New checkout"}</span><strong>{dateLabel}</strong></div>
+          </div>
+          {!checkOut && <ModalNote tone="warn" role="alert">Select a later date or enter 1 to {maxNights} nights.</ModalNote>}
+          {!current && checkOut && !previewError && <p role="status">Checking room and rates…</p>}
+        </>}
+        {current && <>
+          <div className="stay-extension-bill" aria-live="polite">
+            <div><span>Extra lodging</span><span>{current.nights} more {nightWord(current.nights)}</span></div>
+            <strong>{money(current.additionalAmount)}</strong>
+            <div><span>Projected bill</span><b>{money(current.projectedTotal)}</b></div>
+          </div>
+          <details className="stay-adjustment-details">
+            <summary>Rate details</summary>
+            <dl>
+              {current.rate != null
+                ? <div><dt>Nightly rate</dt><dd>{money(current.rate)} each</dd></div>
+                : (current.nightlyRates ?? []).map(night => <div key={night.date}><dt>{formatStayDate(night.date)}</dt><dd>{money(night.rate)}</dd></div>)}
+              <div><dt>Balance today</dt><dd>{money(current.balance)}</dd></div>
+            </dl>
+          </details>
+          {!roomHeld && !sent && <div className="stay-adjustment-status" data-warning={needsManager} role="status">
+            {needsManager ? <TriangleAlert size={18} aria-hidden/> : <CheckCircle2 size={18} aria-hidden/>}
+            <div>{needsManager
+              ? <><b>Room {room} is booked on these nights</b>The Manager can approve a move to another {human(current.roomType)}.</>
+              : <b>Room {room} is free until {dateLabel}</b>}
+            </div>
+          </div>}
+        </>}
+        {departureTrips.length > 0 && <details className="stay-adjustment-details stay-adjustment-ride">
+          <summary><CarFront size={19} aria-hidden/>Ride on {formatStayDate(currentOut)} stays booked</summary>
+          <p>It won&apos;t move on its own.</p>
+          {departureTrips.map((trip, index) => <p key={String(trip.id ?? index)}>{human(trip.service_type)} · {human(trip.pickup_location)} to {human(trip.dropoff_location)}</p>)}
+        </details>}
+        {editing
+          ? <label className="modal-field">Reason<textarea rows={2} value={reason} onChange={e => setReason(e.target.value)}
+              placeholder="Why is the guest staying longer?" required minLength={3} maxLength={500}/></label>
+          : <div className="stay-adjustment-reason"><b>Reason</b>{reason.trim()}</div>}
+        {current && !roomHeld && <p className="stay-adjustment-hint">
+          {needsManager ? "The bill changes only when the approved extension is applied." : "Extra lodging goes on the folio. No payment required now."}
+        </p>}
+      </div>
     </div>
   </Modal>;
 }
 
+function focusSummary(node: HTMLDivElement | null) {
+  node?.focus();
+}
 function addDay(date: string, days: number) {
   const d = new Date(`${date}T00:00:00Z`);
   if (Number.isNaN(d.getTime())) return date;

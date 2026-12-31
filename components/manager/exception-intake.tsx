@@ -10,6 +10,7 @@ import { canRequestApprovalType } from "@/lib/permissions";
 import { ROOM_TYPE_CHANGE_REASONS } from "@/lib/room-type-change-reasons";
 import type { RecordItem } from "@/lib/types";
 import { useHotelResource } from "./hotel-operations-client";
+import { ExtensionCalendar } from "@/components/shared/extension-calendar";
 import styles from "./staff-booking-dialog.module.css";
 import "./exception-intake.css";
 
@@ -114,15 +115,17 @@ function Stay({ reservation }: { reservation: RecordItem }) {
   </div>;
 }
 
-export function ExceptionIntake({ reservation, checkoutOnly, balance, onClose, onSent }: {
+export function ExceptionIntake({ reservation, checkoutOnly, upgradeInitially, balance, onClose, onSent }: {
   reservation: RecordItem;
   checkoutOnly?: boolean;
+  upgradeInitially?: boolean;
   balance: number | null;
   onClose: () => void;
   onSent: () => void;
 }) {
   const form = useId();
-  const [kind, choose] = useState<Kind | "">(checkoutOnly ? "checkout_exception" : "");
+  const [kind, choose] = useState<Kind | "">(checkoutOnly ? "checkout_exception" :
+    upgradeInitially && reservation.status === "checked_in" ? "room_upgrade" : "");
   const [reason, explain] = useState("");
   const [code, setCode] = useState("");
   const [roomType, requestRoom] = useState("");
@@ -166,7 +169,7 @@ export function ExceptionIntake({ reservation, checkoutOnly, balance, onClose, o
 
   function close() {
     if (discard) setDiscard(false);
-    else if ((!checkoutOnly && kind) || reason.trim() || arrangement.trim()) setDiscard(true);
+    else if ((!checkoutOnly && kind && !(upgradeInitially && upgrade && !roomType && !code)) || reason.trim() || arrangement.trim()) setDiscard(true);
     else onClose();
   }
   function preview(e: FormEvent) {
@@ -236,7 +239,10 @@ export function ExceptionIntake({ reservation, checkoutOnly, balance, onClose, o
         <label className={styles.field}>New check-in<input type="date" required value={checkIn} onChange={e => setIn(e.target.value)}/></label>
         <label className={styles.field}>New checkout<input type="date" min={checkIn} required value={checkOut} onChange={e => setOut(e.target.value)}/></label>
       </div>}
-      {extend && <label className={styles.field}>New checkout<input type="date" required min={originalOut} value={checkOut} onChange={e => setOut(e.target.value)}/></label>}
+      {extend && <>
+        <ExtensionCalendar current={originalOut} value={checkOut} onChange={setOut} />
+        <label className={styles.field}>New checkout<input type="date" required min={originalOut} value={checkOut} onChange={e => setOut(e.target.value)}/></label>
+      </>}
       {(modify || upgrade) && <label className={styles.field}>Requested room type
         {types.length ? <select required value={roomType} onChange={e => requestRoom(e.target.value)}>
           <option value="">Choose a room type</option>

@@ -1,0 +1,22 @@
+.room-log {
+  --log-rule:var(--modal-line,var(--st-border-color,#d4dfe5));
+  min-width:0;
+  color:var(--modal-ink,var(--st-text-primary,inherit));
+  font:500 14px/1.5 var(--font-sans,sans-serif);
+  overflow-wrap:anywhere;
+  border-block:1px solid var(--log-rule);
+}
+.room-log > summary, .room-log article > div, .room-log article > div > span {display:flex;align-items:center;gap:8px}
+.room-log > summary {min-height:46px;cursor:pointer;font-weight:640;list-style:none}
+.room-log > summary::-webkit-details-marker {display:none}
+.room-log > summary svg:last-child {margin-left:auto}
+.room-log[open] > summary svg:last-child {transform:rotate(180deg)}
+.room-log article {position:relative;padding:0 0 17px 24px}
+.room-log article::before {content:"";position:absolute;top:8px;left:4px;width:9px;height:9px;border-radius:50%;border:2px solid currentColor}
+.room-log article:not(:last-child)::after {content:"";position:absolute;top:21px;bottom:-3px;left:8px;width:1px;background:var(--log-rule)}
+.room-log article > div {flex-wrap:wrap}
+.room-log article > div strong {margin-right:auto}
+.room-log article > div > span {gap:4px;text-transform:capitalize}
+.room-log small {display:block;color:var(--modal-muted,var(--st-text-secondary,inherit));font:450 13px/1.55 var(--font-sans,sans-serif)}
+.room-log p {margin:5px 0 9px}
+.room-log summary:focus-visible {outline:2px solid currentColor;outline-offset:2px}

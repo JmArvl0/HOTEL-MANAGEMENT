@@ -62,6 +62,28 @@ it("keeps decline details visible and does not offer a withdrawal or a misleadin
 
 const occupied = { id: "current", confirmation_number: "TEST", room_type: "King", status: "checked_in", room_number: "410", check_out: "2026-12-31" };
 
+it("previews the date change across New Year and sends a request, never a room assignment", async () => {
+  const send = vi.fn().mockResolvedValue(Response.json({ data: [] }));
+  vi.stubGlobal("fetch", send);
+  render(<GuestRequestForm reservations={[occupied]} options={portalOptions()} />);
+  for (const name of ["Stay extension request", "Room change request", "Review tray"]) {
+    fireEvent.click(screen.getByRole("button", { name }));
+  }
+  const sheet = within(await screen.findByRole("dialog"));
+  fireEvent.click(sheet.getByRole("button", { name: "Near the lift" }));
+  const calendar = within(sheet.getByRole("group",{name:"Choose new checkout"}));
+  fireEvent.click(calendar.getByRole("button", {name:/January 2, 2027|2 January 2027/}));
+  expect(sheet.getByText("2 extra nights")).toBeTruthy();
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.click(sheet.getByRole("button", {name:"Submit request"}));
+  await screen.findByText("Submitted — Front Desk will review");
+  expect(send.mock.calls[0][0]).toBe("/api/account/requests");
+  expect(JSON.parse(send.mock.calls[0][1].body)).toMatchObject({
+    reservationId: "current", requestTypes: ["room_change","stay_extension"],
+    requestedCheckOut: "2027-01-02", description: "Room preference · Near the lift",
+  });
+});
+
 it("keeps one live tray across categories, search, quantity changes and service editing", async () => {
   const send = vi.fn().mockResolvedValue(Response.json({ data: [] }));
   vi.stubGlobal("fetch", send);

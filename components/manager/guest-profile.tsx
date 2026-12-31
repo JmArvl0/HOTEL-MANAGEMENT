@@ -300,7 +300,9 @@ export function GuestProfileDetails({ flags = [], onViewRoom, profile, role, tod
       </>}
       {tab === "Stays" && <StayHistory profile={profile} role={role} reservationButton={reservationButton} />}
       {tab === "Requests" && <ServiceHistory profile={profile} role={role} requestsOnly />}
-      {tab === "Guest flags" && <GuestFlagsPanel guestId={guest.id} role={role} onChanged={onFlagsChanged} />}
+      {tab === "Guest flags" && canEditGuestProfile(role) && <GuestFlagsPanel key={guest.id + role}
+        guestId={guest.id} guestName={String(guest.name || "Unnamed guest")} role={role} onChanged={onFlagsChanged}
+        stays={stays} featuredId={featured?.id} onViewReservation={onViewReservation} />}
     </div>
   </div>;
 }

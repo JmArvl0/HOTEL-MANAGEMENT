@@ -3,7 +3,7 @@
 // The server quote decides the normal time, the fee, who may approve and whether the room is free.
 // This form only shows it, records the guest's answer, and sends the choice back to be checked again.
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, BedDouble, History } from "lucide-react";
+import { ArrowRight, BedDouble, History, ShieldCheck } from "lucide-react";
 import { Modal, ModalCloseButton } from "@/components/ui/Modal";
 import { ModalNote, ModalRows, ModalTiles } from "@/components/ui/modal-parts";
 import { userMessage } from "@/lib/errors";
@@ -15,15 +15,17 @@ import {
 import type { RecordItem } from "@/lib/types";
 import { hotelRequest } from "./hotel-operations-client";
 import { pesoExact } from "./manager-dashboard-shared";
+import { StayAdjustmentSwitch } from "./stay-adjustment-switch";
 
 import "./stay-time-dialog.css";
 
 type Answer = "agreed" | "waiver" | "declined";
 const statusLabel = { approved: "Approved", escalated: "Waiting for review", rejected: "Not approved", declined: "Guest declined the fee", superseded: "Replaced by a later request" };
 
-export default function StayTimeDialog({ reservation, kind, onClose, onDone }: {
+export default function StayTimeDialog({ reservation, kind, onExtraNights, onClose, onDone }: {
   reservation: RecordItem;
   kind: StayTimeKind;
+  onExtraNights?: () => void;
   onClose: () => void;
   onDone: (message: string) => void | Promise<void>;
 }) {
@@ -81,6 +83,7 @@ export default function StayTimeDialog({ reservation, kind, onClose, onDone }: {
   const action = due && answer === "declined" ? "Record response" : direct ? `Approve ${title.toLowerCase()}` : approver ? `Send to ${stayTimeRole(approver)}` : "Send request";
 
   function changeTime(value: string) {
+    if (value === time) return;
     setTime(value);
     setQuoted(null);
     setRestAgreed(false);
@@ -136,9 +139,10 @@ export default function StayTimeDialog({ reservation, kind, onClose, onDone }: {
   const fees = waiving ? rest : total;
   const review = reviewing && usable;
   const when = early ? "check-in" : "checkout";
-  return <Modal isOpen onClose={onClose} title={review ? "Review · " + title : title}
-    description={[reservation.guest_name, reservation.confirmation_number, !early && "Same day only"].filter(Boolean).join(" · ")}
-    className="staff-task-dialog stay-time-dialog" unsaved={step !== "entry"} closeOnEscape={!busy} closeOnOverlayClick={false} showCloseButton={!busy}
+  const changed = Boolean(time || reason || waiverReason || step !== "entry");
+  return <Modal isOpen onClose={onClose} size={review ? "md" : "xl"} title={review ? "Review · " + title : title}
+    description={[reservation.guest_name, reservation.confirmation_number].filter(Boolean).join(" · ")}
+    className="stay-adjustment stay-time-dialog" unsaved={changed} closeOnEscape={!busy} closeOnOverlayClick={false} showCloseButton={!busy}
     footer={<div className="st-time-actions">
       {review
         ? <button className="btn btn-soft" type="button" onClick={() => setStep("edit")} disabled={busy}>Edit</button>
@@ -147,27 +151,47 @@ export default function StayTimeDialog({ reservation, kind, onClose, onDone }: {
         ? <button key="save" type="button" className="btn btn-accent" onClick={() => void submit()} disabled={busy || !ready}>{busy ? "Saving…" : action}</button>
         : <button key="review" type="button" className="btn btn-accent" onClick={() => setStep("review")} disabled={!ready}>Review {declined ? "response" : "request"} <ArrowRight size={16} aria-hidden="true"/></button>}
     </div>}>
-    <div className="st-time-stack">
-      {error && <ModalNote tone="bad" role="alert">{error}</ModalNote>}
+    <div className="stay-adjustment-grid" data-editing={!review && !!base}>
       {!base && !error && <p role="status">Checking hotel times…</p>}
-      {base && <>
+      {base && <div className="stay-adjustment-fields st-time-stack">
+        {!review && !early && onExtraNights && <StayAdjustmentSwitch nights={false} dirty={changed} onSwitch={onExtraNights}/>}
         <div className="st-time-who">
           <strong><BedDouble size={17} aria-hidden/>{formatStayDate(base.date)} · {base.roomNumber ? `Room ${base.roomNumber}` : "Room not assigned"}</strong>
           {!review && <span>Front Desk limit · <b>{base.frontDeskMinutes
             ? `${early ? "From" : "Until"} ${limitClock(kind, base.standardTime, base.frontDeskMinutes)}`
             : "Manager review required"}</b></span>}
         </div>
-        {!review && <label className="modal-field">{early ? "Arrival time" : "New checkout time"}
-          <input type="time" autoFocus={step === "edit"} value={time} min={early ? undefined : base.standardTime} max={early ? base.standardTime : undefined} onChange={event => changeTime(event.target.value)} disabled={busy} required />
-        </label>}
-        <div className="st-time-compare" role="status">
+        {!review && <>
+          <label className="modal-field">{early ? "Arrival time" : "New checkout time"}
+            <input type="time" autoFocus={step === "edit"} value={time} min={early ? undefined : base.standardTime} max={early ? base.standardTime : undefined} onChange={event => changeTime(event.target.value)} disabled={busy} required />
+          </label>
+          <TimeChoices standard={base.standardTime} early={early} time={time} onChoose={changeTime}/>
+          {base.history.length > 0 && <details className="stay-adjustment-details"><summary><History size={17} aria-hidden/>Earlier requests</summary>
+            <ul className="st-time-history">{base.history.map(item => <li key={item.id}>
+              <div><b>{formatHotelDateTime(item.requestedFor)}</b>
+                <strong>{statusLabel[item.status]}{item.decidedRole && " by " + stayTimeRole(item.decidedRole)}</strong></div>
+              {item.status !== "declined" && <span>{feeOutcomeLabel[item.feeOutcome]}</span>}
+              {item.feeAmount > 0 && <span>{pesoExact(item.feeAmount)}
+                {item.waivedAmount > 0 && " · " + pesoExact(item.waivedAmount) + " waived"}
+                {item.feeHeld ? " · Fee on hold for Manager" : item.charged ? " · On bill" : ""}
+              </span>}
+            </li>)}</ul>
+          </details>}
+        </>}
+      </div>}
+      <div className="stay-adjustment-result st-time-stack">
+        {error && <ModalNote tone="bad" role="alert">{error}</ModalNote>}
+        {base && <>
+        <div className="stay-adjustment-change" role="status">
           <div><span>Normal {when}</span><strong>{clockLabel(base.standardTime)}</strong></div>
-          <ArrowRight size={17} aria-hidden="true" />
+          <ArrowRight size={18} aria-hidden/>
           <div><span>{declined ? "Declined" : "Requested"}</span><strong>{time ? clockLabel(time) : "—"}</strong></div>
-          {usable && <div><span>{stayTimeLength(usable.minutes ?? 0)} {early ? "early" : "late"}</span>
-            <strong>{due ? pesoExact(total) : "No fee"}</strong>
-          </div>}
         </div>
+        {!time && <p className="stay-adjustment-hint">Choose a time to check the room and fee.</p>}
+        {usable && <div className="stay-extension-bill" aria-live="polite">
+          <div><span>{declined ? "Declined fee" : "Quoted fee"}</span><span>{stayTimeLength(usable.minutes ?? 0)} {early ? "early" : "late"}</span></div>
+          <strong>{due ? pesoExact(total) : "No fee"}</strong>
+        </div>}
         {time && !quote && !error && <p role="status">Checking room and fee…</p>}
         {blocker && <ModalNote tone="bad" role="alert">{STAY_TIME_ERRORS[blocker] ?? "This time cannot be used. Choose another time."}</ModalNote>}
         {usable && (review ? <div className="st-time-stack" ref={focusReview} tabIndex={-1}>
@@ -183,12 +207,15 @@ export default function StayTimeDialog({ reservation, kind, onClose, onDone }: {
           <ModalNote>{declined ? `No fee or time change. ${early ? "Check-in" : "Checkout"} stays at ${clockLabel(base.standardTime)}.`
             : direct ? "This applies the new time to the booking." : "The current time stays in effect until Front Desk applies the approval."}</ModalNote>
         </div> : <>
-          {!declined && <div className="st-time-rule" role="status">
-            <strong>{direct ? "You can approve this" : `Needs ${stayTimeRole(approver)} approval`}</strong>
-            <span>{feeText}</span>
-          </div>}
+          {!declined && <><div className="stay-adjustment-status" role="status" data-warning={!direct}>
+            <ShieldCheck size={18} aria-hidden/><strong>{direct ? "You can approve this" : `Needs ${stayTimeRole(approver)} approval`}</strong>
+          </div>
+            {due ? <details className="stay-adjustment-details">
+              <summary>Rate details</summary><p>{feeText}</p>
+            </details> : <p className="stay-adjustment-hint">{feeText}</p>}
+          </>}
           {due && <ModalTiles legend="Guest response" value={answer ?? ""} onChange={value => { setAnswer(value as Answer); setRestAgreed(false); }}
-            disabled={busy} options={[
+            disabled={busy} columns={1} options={[
               { value: "agreed", label: "Guest agreed to the fee" },
               { value: "waiver", label: "Ask to waive the fee" },
               { value: "declined", label: "Guest declined the fee" },
@@ -201,22 +228,30 @@ export default function StayTimeDialog({ reservation, kind, onClose, onDone }: {
           </>}
           <label className="modal-field">Reason<textarea rows={2} value={reason} onChange={event => setReason(event.target.value)} placeholder="At least 3 characters" minLength={3} maxLength={500} disabled={busy} required /></label>
         </>)}
-        {!review && base.history.length > 0 && <details className="modal-more"><summary><History size={16} aria-hidden/>Earlier requests ({base.history.length})</summary>
-          <ul className="st-time-history">{base.history.map(item => <li key={item.id}>
-            <div><b>{formatHotelDateTime(item.requestedFor)}</b>
-              <strong>{statusLabel[item.status]}{item.decidedRole && " by " + stayTimeRole(item.decidedRole)}</strong></div>
-            {item.status !== "declined" && <span>{feeOutcomeLabel[item.feeOutcome]}</span>}
-            {item.feeAmount > 0 && <span>{pesoExact(item.feeAmount)}
-              {item.waivedAmount > 0 && " · " + pesoExact(item.waivedAmount) + " waived"}
-              {item.feeHeld ? " · Fee on hold for Manager" : item.charged ? " · On bill" : ""}
-            </span>}
-          </li>)}</ul></details>}
-      </>}
-      {error && !quote && <button type="button" className="btn btn-soft" onClick={() => { setError(""); setVersion(value => value + 1); }}>Try again</button>}
+        </>}
+        {error && !quote && <button type="button" className="btn btn-soft" onClick={() => { setError(""); setVersion(value => value + 1); }}>Try again</button>}
+      </div>
     </div>
   </Modal>;
 }
 
 function focusReview(node: HTMLDivElement | null) {
   node?.focus();
+}
+
+/** Shortcuts are relative to the hotel's actual policy. Only the chosen time is quoted. */
+function TimeChoices({ standard, early, time, onChoose }: {
+  standard: string; early: boolean; time: string; onChoose: (value: string) => void;
+}) {
+  const [hour, minute] = standard.split(":").map(Number);
+  const start = hour * 60 + minute;
+  const choices = [30, 60, 90, 120, 180, 240, 300, 360].flatMap(length => {
+    const at = start + (early ? -length : length);
+    if (at < 0 || at >= 24 * 60) return [];
+    const value = [Math.floor(at / 60), at % 60].map(part => String(part).padStart(2, "0")).join(":");
+    return <button key={length} type="button" aria-pressed={value === time} onClick={() => onChoose(value)}>
+      <span>{stayTimeLength(length)}</span>{" "}<strong>{clockLabel(value)}</strong>
+    </button>;
+  });
+  return choices.length ? <div role="group" aria-label={early ? "Earlier arrival" : "Later checkout"} className="stay-time-choices">{choices}</div> : null;
 }

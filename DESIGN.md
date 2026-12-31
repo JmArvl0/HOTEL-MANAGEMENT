@@ -8,6 +8,21 @@ This doc and `app/ui-primitives.css` are the current system.
 a check for clean rooms, and a calendar for arrivals and booking. Pair status
 icons with text so staff can read the state without relying on color.
 
+**Guest flags.** Desk pairs the active flag list with its instructions and expiry.
+On narrow screens open the selected flag in a sheet. Keep restricted notes
+and Do Not Rent exceptions inside Manager and Owner review. Confirm the
+reservation, purpose and expiry before granting an exception.
+
+**Room assignment.** Start on Floors. Compare the same selection against the
+current room or booked type without resetting filters. Show the guest and
+destination again before confirming a move. In Approvals, distinguish
+candidates for a move from rooms verified for the new dates.
+
+**Stay changes.** Calendar shows the booked and requested checkout dates.
+Use server quotes for extra lodging, fees and the projected folio. Separate
+extra nights from late checkout. Show guests their request without promising
+availability or a price. Keep early check-in on the arrival flow.
+
 **In-house occupants.** Floors groups rooms by their configured floor.
 Keep unassigned stays visible. Register is the sortable list for the same
 selection and filters. Emergency view always includes every checked-in stay.

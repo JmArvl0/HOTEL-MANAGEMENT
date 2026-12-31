@@ -65,11 +65,17 @@ const fillReason = () => {
   fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "Guest asked to stay three more nights" } });
 };
 
+const review = async () => {
+  const button = () => screen.getByRole("button", { name: "Review extension" }) as HTMLButtonElement;
+  await waitFor(() => expect(button().disabled).toBe(false));
+  fireEvent.click(button());
+};
+
 describe("ExtendStayDialog", () => {
   it("renders the current stay from the reservation and previews server-calculated figures", async () => {
     const fetchMock = serve([routes.preview()]);
     render(<ExtendStayDialog reservation={reservation} onClose={() => {}} onDone={() => {}} />);
-    expect(screen.getByText(/Checkout is Sep 12, 2026 now/)).toBeTruthy();
+    expect(screen.getByText("Sep 12, 2026")).toBeTruthy();
     expect(screen.getByText(/Ana Cruz/)).toBeTruthy();
     await pickNights(3);
     await waitFor(() => expect(screen.getByText(/Room 302 is free until/)).toBeTruthy());
@@ -84,7 +90,7 @@ describe("ExtendStayDialog", () => {
   it("keeps submit disabled until the server preview and a reason exist", async () => {
     serve([routes.preview()]);
     render(<ExtendStayDialog reservation={reservation} onClose={() => {}} onDone={() => {}} />);
-    const submit = () => screen.getByRole("button", { name: /^Extend to/ });
+    const submit = () => screen.getByRole("button", { name: "Review extension" });
     await pickNights(3);
     expect((submit() as HTMLButtonElement).disabled).toBe(true); // no reason yet
     fillReason();
@@ -99,6 +105,8 @@ describe("ExtendStayDialog", () => {
     const onDone = vi.fn();
     render(<ExtendStayDialog reservation={reservation} onClose={() => {}} onDone={onDone} />);
     await pickNights(3); fillReason();
+    await review();
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
     await waitFor(() => expect((screen.getByRole("button", { name: /^Extend to/ }) as HTMLButtonElement).disabled ?? true).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: /^Extend to/ }));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
@@ -125,6 +133,7 @@ describe("ExtendStayDialog", () => {
     await pickNights(3);
     fillReason();
     const submit = () => screen.getByRole("button", { name: "Extend to Sep 15, 2026" });
+    await review();
     await waitFor(() => expect((submit() as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(submit());
     expect((await screen.findByRole("alert")).textContent).toMatch(/retry with the same details/i);
@@ -150,6 +159,7 @@ describe("ExtendStayDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Check again" }));
     await screen.findByText(/Room 302 is free until/);
     expect(screen.queryByRole("alert")).toBeNull();
+    await review();
     expect((screen.getByRole("button", { name: "Extend to Sep 15, 2026" }) as HTMLButtonElement).disabled).toBe(false);
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
       "/api/front-desk/reservations/RSV-1045/extend-preview?checkOut=2026-09-15",
@@ -177,6 +187,7 @@ describe("ExtendStayDialog", () => {
     await pickNights(3);
     fillReason();
     await screen.findByText(/Room 302 is free until/);
+    await review();
     fireEvent.click(screen.getByRole("button", { name: "Extend to Sep 15, 2026" }));
     expect((await screen.findByRole("alert")).textContent).toBe(STAY_EXTENSION_HOLD_MESSAGE);
     expect(screen.queryByText(/Room 302 is free until/)).toBeNull();
@@ -186,6 +197,7 @@ describe("ExtendStayDialog", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Check again" }));
     await screen.findByText(/Room 302 is free until/);
+    await review();
     fireEvent.click(screen.getByRole("button", { name: "Extend to Sep 15, 2026" }));
     await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
     const [first, retry] = fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
@@ -222,6 +234,7 @@ describe("ExtendStayDialog", () => {
     render(<ExtendStayDialog reservation={reservation} onClose={() => {}} onDone={() => {}} />);
     await pickNights(3); fillReason();
     await screen.findByText(/Room 302 is free until/);
+    await review();
     fireEvent.click(screen.getByRole("button", { name: /^Extend to/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Review exception" }));
     fireEvent.click(screen.getByRole("button", { name: "Send to Manager" }));
@@ -240,7 +253,38 @@ describe("ExtendStayDialog", () => {
     serve([routes.preview()]);
     const transportation = [{ id: "TR-1", service_type: "hotel_transfer", pickup_date: "2026-09-12", pickup_location: "Hotel", dropoff_location: "Airport" }];
     render(<ExtendStayDialog reservation={reservation} transportation={transportation} onClose={() => {}} onDone={() => {}} />);
+    fireEvent.click(screen.getByText(/Ride on Sep 12, 2026 stays booked/));
     expect(screen.getByText(/won't move on its own/i)).toBeTruthy();
     expect(screen.getByText(/Hotel.*Airport/)).toBeTruthy();
+  });
+
+  it("quotes the selected day, keeps exact amounts and lets the desk edit before posting", async () => {
+    const rates = [{ date: "2026-09-12", rate: 11600 }, { date: "2026-09-13", rate: 12200.75 }, { date: "2026-09-14", rate: 11200 }];
+    const fetchMock = serve([routes.preview({ data: { ...previewBody.data, nightlyRates: rates, rate: null, additionalAmount: 35000.75, projectedTotal: 58200.75 } })]);
+    render(<ExtendStayDialog reservation={reservation} onClose={() => {}} onDone={() => {}}/>);
+    fireEvent.click(screen.getByRole("button", { name: /September 15, 2026/ }));
+    expect(screen.getByDisplayValue("3")).toBeTruthy();
+    fillReason();
+    expect(await screen.findByText("₱35,000.75")).toBeTruthy();
+    expect(screen.getByText("₱58,200.75")).toBeTruthy();
+    fireEvent.click(screen.getByText("Rate details"));
+    expect(screen.getByText("₱12,200.75")).toBeTruthy();
+    await review();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.getByDisplayValue("Guest asked to stay three more nights")).toBeTruthy();
+    expect(fetchMock.mock.calls.every(([, init]) => !init?.method)).toBe(true);
+  });
+
+  it("asks before abandoning a calendar selection to request late checkout", () => {
+    const onLateCheckout = vi.fn();
+    render(<ExtendStayDialog reservation={reservation} onLateCheckout={onLateCheckout} onClose={() => {}} onDone={() => {}}/>);
+    fireEvent.click(screen.getByRole("button", { name: /September 15, 2026/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Late checkout" }));
+    expect(onLateCheckout).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+    expect(screen.getByDisplayValue("3")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Late checkout" }));
+    fireEvent.click(screen.getByRole("button", { name: "Discard and switch" }));
+    expect(onLateCheckout).toHaveBeenCalledOnce();
   });
 });

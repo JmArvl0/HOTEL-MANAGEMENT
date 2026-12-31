@@ -152,15 +152,18 @@ it.each(["front_desk", "manager"] as const)("shows dated activity and respects %
 });
 
 it.each(["front_desk", "manager", "owner"] as const)("limits restricted flags and management actions for %s", async role => {
-  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data: { items: [{
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data: { guestId: "g1", mayManage: role !== "front_desk", items: [{
     id: "flag1", flagType: "security_alert", instructions: "Contact duty manager", restrictedNote: "Private incident note",
+    version: 1, expiresAt: null, createdAt: "2026-12-28T12:30:00Z",
   }] } })));
   showProfile(role);
   fireEvent.click(screen.getByRole("tab", { name: "Guest flags" }));
   expect(await screen.findByText("Contact duty manager")).toBeTruthy();
   const canManage = role !== "front_desk";
   expect(Boolean(screen.queryByText(/Private incident note/))).toBe(canManage);
-  expect(Boolean(screen.queryByText("Add operational flag"))).toBe(canManage);
+  expect(Boolean(screen.queryByRole("button", { name: "Add flag" }))).toBe(canManage);
+  clickButton("Flag details");
+  expect(Boolean(within(screen.getByRole("dialog", { name: "Flag details" })).queryByText("Private incident note"))).toBe(canManage);
   expect(Boolean(screen.queryByRole("button", { name: "Revoke flag" }))).toBe(canManage);
 });
 

@@ -10,6 +10,8 @@ import { Modal, ModalCloseButton } from "@/components/ui/Modal";
 import { countedItems, RequestGallery, RequestTray, ServiceDrawing } from "./guest-request-gallery";
 import "./guest-requests.css";
 import { RequestQuantity } from "./request-quantity";
+import { RoomWishes, RequestedCheckout } from "./stay-request-fields";
+import { clock } from "./concierge-ticket";
 import { initialServiceStay, ServiceStayField, ServiceSubmitted, type ServiceStay } from "./service-stay";
 import { useServiceSheet } from "./use-service-sheet";
 import type { RequestOption } from "@/lib/request-options";
@@ -32,20 +34,28 @@ export function GuestRequestForm({ reservations, options, scope, featured, openI
   const [selected, setSelected] = useState<string[]>([]);
   const [review, setReview] = useState(false);
   const [checkOut, setCheckOut] = useState("");
+  const [preference, prefer] = useState("");
+  const [leaveBy, setLeaveBy] = useState("");
   const [counts, setCounts] = useState<Record<string, number>>({});
   const quantityNote = options
     .filter(({ value }) => selected.includes(value) && countedItems.has(value))
     .map(({ label, value }) => label + " × " + (counts[value] ?? 1))
     .join(", ");
-  const noteLimit = maxDescriptionLength - (quantityNote ? quantityNote.length + 1 : 0);
+  const changes = selected.some(type => ["room_change","stay_extension","late_check_out"].includes(type));
+  const instructions = [quantityNote, preference && preference !== "Other" && "Room preference · " + preference,
+    leaveBy && "Late checkout · Leave by " + clock(leaveBy)].filter(Boolean).join("\n");
+  const noteLimit = maxDescriptionLength - (instructions ? instructions.length + 1 : 0);
   const [note, setNote] = useState("");
   const [repair, setRepair] = useState<RepairDraft>({});
   const maintenance = selected.includes("maintenance");
   const asked = options.filter(({ value }) => selected.includes(value));
   const [submitted, setSubmitted] = useState<ServiceStay | null>(null);
 
-  const departure = Date.parse(stay?.check_out + "T00:00:00Z");
-  const minCheckOut = Number.isFinite(departure) ? new Date(departure + 86400000).toISOString().slice(0, 10) : undefined;
+  function resetStayDetails() {
+    prefer("");
+    setLeaveBy("");
+    setCheckOut("");
+  }
 
   function updateCount(value: string, next: number) {
     setCounts(prev => ({ ...prev, [value]: next }));
@@ -57,6 +67,8 @@ export function GuestRequestForm({ reservations, options, scope, featured, openI
       setRepair({});
     }
     if (value === "stay_extension") setCheckOut("");
+    if (value === "room_change") prefer("");
+    if (value === "late_check_out") setLeaveBy("");
     if (countedItems.has(value)) setCounts(prev => ({ ...prev, [value]: 1 }));
     setSelected((prev) => (prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value]));
   }
@@ -71,7 +83,7 @@ export function GuestRequestForm({ reservations, options, scope, featured, openI
       ...(maintenance ? { repair: repairPayload(repair, note) } : {}),
       reservationId: String(form.get("reservationId")),
       requestTypes: asked.map(option => option.value),
-      description: [quantityNote, String(form.get("description") ?? "").trim()].filter(Boolean).join("\n") || undefined,
+      description: [instructions, String(form.get("description") ?? "").trim()].filter(Boolean).join("\n") || undefined,
       ...(selected.includes("stay_extension") ? { requestedCheckOut } : {}),
     };
     if ((payload.description?.length ?? 0) > maxDescriptionLength) {
@@ -83,7 +95,7 @@ export function GuestRequestForm({ reservations, options, scope, featured, openI
     setSubmitted(stay);
     setRepair({});
     setReview(false);
-    setCheckOut("");
+    resetStayDetails();
     setSelected([]);
     setCounts({});
     setNote("");
@@ -96,7 +108,7 @@ export function GuestRequestForm({ reservations, options, scope, featured, openI
     setOpen(false);
     setRepair({});
     setReview(false);
-    setCheckOut("");
+    resetStayDetails();
     setSelected([]);
     setCounts({});
     setNote("");
@@ -180,7 +192,7 @@ export function GuestRequestForm({ reservations, options, scope, featured, openI
       : <form id={formId} tabIndex={-1} aria-label={stepTitle} className="cgr-form" onSubmit={submit} inert={loading}>
         <ServiceStayField stays={reservations} selected={stay} onChange={event => {
           setStayId(event.target.value);
-          setCheckOut("");
+          resetStayDetails();
           clearErrors();
         }} />
         <FormFieldError errors={fields} field="requestTypes" prefix="request" />
@@ -199,20 +211,21 @@ export function GuestRequestForm({ reservations, options, scope, featured, openI
                 onChange={value => updateCount(option.value, value)} />}
             </li>)}
           </ul>
-          {selected.includes("stay_extension") && <label>Requested new check-out
-            <input name="requestedCheckOut" type="date" min={minCheckOut} value={checkOut} onChange={e => setCheckOut(e.target.value)}
-              required {...formFieldProps(fields, "requestedCheckOut", "request")} />
-            <small>Front Desk will confirm availability and any additional charges.</small>
-            <FormFieldError errors={fields} field="requestedCheckOut" prefix="request" />
+          {selected.includes("room_change") && <RoomWishes value={preference} onChange={prefer} />}
+          {selected.includes("stay_extension") && <RequestedCheckout current={stay?.check_out} value={checkOut} onChange={setCheckOut} errors={fields} />}
+          {selected.includes("late_check_out") && <label>Preferred departure time (optional)
+            <input type="time" value={leaveBy} onChange={event => setLeaveBy(event.target.value)} />
           </label>}
+          {changes && <small>Front Desk will confirm availability and any extra cost. Your booking stays the same until then.</small>}
+          {changes && asked.length > 1 && <small>These instructions go to all selected services.</small>}
           {maintenance ? <RepairFields draft={repair} setDraft={setRepair} issue={note} setIssue={setNote} role="guest" disabled={loading}>
-            <label>What needs attention?
+            <label>What needs attention?{preference === "Other" && " Include your room preference."}
               <textarea name="description" rows={3} value={note} onChange={e => setNote(e.target.value)}
                 maxLength={noteLimit} placeholder="Describe the issue or add instructions" {...formFieldProps(fields, "description", "request")} />
               <FormFieldError errors={fields} field="description" prefix="request" />
             </label>
-          </RepairFields> : <label>Instructions (optional)
-            <textarea name="description" rows={3} value={note} onChange={e => setNote(e.target.value)}
+          </RepairFields> : <label>{preference === "Other" ? "What would you prefer?" : "Instructions (optional)"}
+            <textarea name="description" rows={3} value={note} required={preference === "Other"} onChange={e => setNote(e.target.value)}
               maxLength={noteLimit} placeholder="Add a delivery time or instructions for all services" {...formFieldProps(fields, "description", "request")} />
             <FormFieldError errors={fields} field="description" prefix="request" />
           </label>}
