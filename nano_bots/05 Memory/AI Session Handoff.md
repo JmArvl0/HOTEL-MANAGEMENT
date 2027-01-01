@@ -1,5 +1,15 @@
 # AI Session Handoff
 
+## Public Booking Policy (2026-12-31)
+
+[[2026-12-31 - Booking Policy My Dates]] on `codex/haven-booking-policy`
+from `5fa7178a` covers My Dates, Answers search and the arrival guide.
+Build, scoped lint, typecheck, five-width demo Edge QA and all 5,444 tests
+passed on the final run. Policy previews and review images removed.
+Homepage and Gallery choices remain pending in the root checkout.
+All 47 policy, FAQ and public navigation checks passed again before
+merge. No live record changes or deployment.
+
 ## Reservation history, reviews and pricing (2026-12-31)
 
 [[2026-12-31 - Haven Insights]] on `codex/haven-insights` from `ccf04f67`.

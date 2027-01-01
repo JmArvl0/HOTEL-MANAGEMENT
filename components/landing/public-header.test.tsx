@@ -34,6 +34,11 @@ describe("public header", () => {
     expect(primary().getByRole("link", { name: "FAQ" }).getAttribute("href")).toBe("/#faq");
   });
 
+  it("keeps the FAQ shortcut on the policy page for the same stay", () => {
+    render(header({ page: "policy" }));
+    expect(primary().getByRole("link", { name: "FAQ" }).getAttribute("href")).toBe("#faq");
+  });
+
   it("leaves out sections the hotel turned off", () => {
     render(header({ page: "home", hidden: ["gallery", "faq"] }));
     expect(primary().queryByRole("link", { name: "Gallery" })).toBeNull();
