@@ -62,7 +62,11 @@ export function PublicHeader({ page, stay: pageStay, results = ROOMS, name = "Ha
   const { bar, section, far } = useScrollPlace(home, sections);
   const account = signedIn ? { href: "/account", label: "My account" } : { href: "/login", label: "Log in" };
   const roomsHref = kept ? `${ROOMS}?${stayQuery(kept)}` : ROOMS;
-  const hrefOf = (link: typeof LINKS[number]) => link.page === "rooms" ? roomsHref : home && link.href.startsWith("/#") ? link.href.slice(1) : link.href;
+  const hrefOf = (link: typeof LINKS[number]) => {
+    if (link.page === "rooms") return roomsHref;
+    if (page === "policy" && link.section === "faq") return "#faq";
+    return home && link.href.startsWith("/#") ? link.href.slice(1) : link.href;
+  };
   const current = (link: typeof LINKS[number]) => link.page && link.page === page ? "page" as const : home && section && link.section === section ? "location" as const : undefined;
 
   useEffect(() => { if (pageStay) savePublicStay(pageStay); }, [pageStay]);

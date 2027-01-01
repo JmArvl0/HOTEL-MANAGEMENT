@@ -996,16 +996,22 @@ nearby photos first scroll into view they settle from a 1.12 zoom over 1.3s
 (`scale` property, so hover's `transform` is unaffected). Touch devices skip the
 hover effects, and the existing reduced-motion rule disables all of it.
 
-**Booking policy (2026-12-24).** `/booking-policy` (`booking-policy-page.tsx`) opens with a sticky bar
-that answers Pay, Cancel, Arrive and Leave and jumps to each section, on every screen size. Paying
-shows the deposit share, the hold and the steps to confirmation. Cancelling has a slider for the
-cancel day. It shows what comes back, and the exact dates in hotel time once the guest has chosen a
-stay. `refundTiers` follows the whole-day tiers of `cancel_reservation`. The section ids
-`before-you-reserve`, `cancellation-refunds` and `arrival-departure` are kept; `departure` is new.
-Deposit, hold, taxes, tiers, times, timezone, age and ID rules come from the existing policy readers,
-and the support email from published Website Content. There is no new policy source or migration.
-The compact footer links to Booking policy and Privacy. `/terms` redirects to `/booking-policy`.
-`/privacy` is its own page, styled by `guest-privacy.css`.
+**Booking policy (2026-12-31).** The public `/booking-policy` page opens with My Dates.
+It shares the header stay editor, public policy readers and published website content.
+The cancellation timeline uses hotel calendar days. It starts at the hotel’s current date
+when there is a usable stay, disables elapsed refund periods and shows relative days without
+a stay. The sticky Pay, Cancel, Arrive and Leave links retain `before-you-reserve`,
+`cancellation-refunds`, `arrival-departure` and `departure`. Guide opens on arrival and also
+covers booking, time at the hotel and checkout. Answers searches the policy and, when
+enabled, the published hotel FAQ, including custom questions. The policy header's FAQ
+shortcut stays on this page. Homepage FAQ behavior is unchanged.
+
+The payment and refund sheets are local estimates. The existing cached room catalog supplies
+eligible base rates. Guests can instead enter a room total for payment or the verified amount
+already paid for refunds. No quote, hold, payment, refund or reservation is written. Final
+prices depend on availability and offers. Existing bookings keep their saved policy. The
+compact footer retains Booking policy and Privacy. `/terms` redirects to `/booking-policy`
+and `/privacy` is separate.
 
 **Before you arrive FAQ (2026-11-12).** The reference-style FAQ preserves
 policy-derived answers and Website Content custom questions. Five shortcuts open

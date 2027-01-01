@@ -299,12 +299,13 @@ above the form. Rooms & suites and its decorative arch begin after this stage.
 Narrow layouts let the stage grow with the booking form. The booking terms
 are on the dedicated booking policy page, accessible from the footer.
 
-**Booking policy (2026-12-24).** The Owner picked Option A of three previews. A large Playfair title
-sits above a sticky white bar with four short answers, which is also the page navigation. Sections
-have the heading on the left and content on the right, split by thin lines, and become one column at
-1000px. Pine marks the deposit and the current section. Refund tiers use green, amber and stone, always
-with words. Only the refund slider and the help panel are white cards. Text is at least 13px, targets
-are 44px, and the page is light only like the other public pages.
+**Booking policy (2026-12-31).** My Dates pairs a published room image and deposit terms
+with a selectable cancellation timeline. On phones, show deadlines first. Use explicit
+refund labels with pine, amber and rust, and mark elapsed periods with their end dates.
+Keep the date editor shared with public booking. The calculators use centered sheets on
+desktop and bottom sheets on mobile. Below the sticky policy shortcuts, Guide starts on
+arrival. Answers has question search, topic filters, expandable replies and Front Desk
+contact. Preserve the light ivory canvas, display headings and keyboard focus.
 
 **Amenities & dining (2026-11-12).** The supplied reference owns this section:
 centered Playfair heading, sprout divider, ivory/navy/gold palette, subtle
